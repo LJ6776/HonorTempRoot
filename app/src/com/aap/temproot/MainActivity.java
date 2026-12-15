@@ -1159,18 +1159,27 @@ public class MainActivity extends Activity {
         chainTime.setLineSpacing(0f, 1.25f);
         chainTime.setPadding(0, dp(4), 0, dp(2));
         chainCard.addView(chainTime);
-        addNote(chainCard, "CVE-2026-53361 / 98260 为实验备用链，在 AAP-AN00 上尚未验证成功，"
-                + "失败可能导致重启，请谨慎。\n"
-                + "USB 调试模式目前只支持 99491。");
+        addNote(chainCard, tr(
+                "CVE-2026-53361 / 98260 为实验备用链，在 AAP-AN00 上尚未验证成功，"
+                        + "失败可能导致重启，请谨慎。\nUSB 调试模式目前只支持 99491。",
+                "CVE-2026-53361 / 98260 are experimental fallback chains and are not yet "
+                        + "verified on AAP-AN00. A failure may reboot the phone.\n"
+                        + "USB command mode currently supports 99491 only."));
 
         LinearLayout chcard = addCard(root);
         addSection(chcard, tr("运行通道", "Execution channel"));
         channelList = new LinearLayout(this);
         channelList.setOrientation(LinearLayout.VERTICAL);
         chcard.addView(channelList);
-        addNote(chcard, "Shizuku：启动并授权 Shizuku 后使用。\n"
-                + "无线调试：在开发者选项开启无线调试，首次输入配对码完成配对，然后输入连接端口即可免 Shizuku 运行。\n"
-                + "USB 调试：复制命令到电脑终端运行，由电脑通过 USB ADB 直接完成提权，不需要 Shizuku。");
+        addNote(chcard, tr(
+                "Shizuku：启动并授权 Shizuku 后使用。\n"
+                        + "无线调试：在开发者选项开启无线调试，首次输入配对码完成配对，然后输入连接端口即可免 Shizuku 运行。\n"
+                        + "USB 调试：复制命令到电脑终端运行，由电脑通过 USB ADB 直接完成提权，不需要 Shizuku。",
+                "Shizuku: start and authorize Shizuku first.\n"
+                        + "Wireless debugging: enable wireless debugging in Developer options, "
+                        + "pair with the code, then enter the connect port to run without Shizuku.\n"
+                        + "USB debugging: copy the command and run it on the PC over USB ADB; "
+                        + "Shizuku is not required."));
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1211,25 +1220,40 @@ public class MainActivity extends Activity {
         managerList = new LinearLayout(this);
         managerList.setOrientation(LinearLayout.VERTICAL);
         mcard.addView(managerList);
-        addNote(mcard, "KernelSU 使用内置官方载荷；其他管理器会在提权时从已安装的 APK 中提取匹配的 ksud 和 LKM。未安装项可点击打开下载页，安装后重新打开 APP 即可选择。切换后从下一次提权开始生效。");
+        addNote(mcard, tr(
+                "KernelSU 使用内置官方载荷；其他管理器会在提权时从已安装的 APK 中提取匹配的 ksud 和 LKM。未安装项可点击打开下载页，安装后重新打开 APP 即可选择。切换后从下一次提权开始生效。",
+                "KernelSU uses the bundled official payload. Other managers use ksud and the "
+                        + "LKM extracted from their installed APKs. Tap an uninstalled manager "
+                        + "to open its download page; reopen the app after installing. Switching "
+                        + "takes effect from the next root run."));
 
         // ---- 内核载荷 ----
         LinearLayout kcard = addCard(root);
         addSection(kcard, tr("内核载荷", "Kernel payload"));
         String kernel = currentKernel();
-        addPair(kcard, "设备", deviceName(), C_TEXT);
-        kernelValue = addPair(kcard, "当前内核", kernel, C_TEXT);
-        vulnValue = addPair(kcard, "当前漏洞链", "", C_TEXT);
-        payloadValue = addPair(kcard, "载荷来源", "", C_TEXT);
-        modeValue = addPair(kcard, "利用模式", "", C_TEXT);
-        addNote(kcard, "已验证 1 个 · 上游实验适配 " + (KERNELS.length - 1) + " 个");
-        addNote(kcard, "主链 99491 仅 g142 内置完整载荷；备用链 53361 支持 g142，"
-                + "98260 支持 g142 / g3a7ac / gfde。机型/内核完整列表在“检查数据库”中。");
+        addPair(kcard, tr("设备", "Device"), deviceName(), C_TEXT);
+        kernelValue = addPair(kcard, tr("当前内核", "Current kernel"), kernel, C_TEXT);
+        vulnValue = addPair(kcard, tr("当前漏洞链", "Selected chain"), "", C_TEXT);
+        payloadValue = addPair(kcard, tr("载荷来源", "Payload source"), "", C_TEXT);
+        modeValue = addPair(kcard, tr("利用模式", "Exploit mode"), "", C_TEXT);
+        addNote(kcard, tr("已验证 1 个 · 上游实验适配 " + (KERNELS.length - 1) + " 个",
+                "1 verified · " + (KERNELS.length - 1) + " upstream experimental"));
+        addNote(kcard, tr(
+                "主链 99491 仅 g142 内置完整载荷；备用链 53361 支持 g142，"
+                        + "98260 支持 g142 / g3a7ac / gfde。机型/内核完整列表在“检查数据库”中。",
+                "Main chain 99491 includes a complete payload for g142 only. Fallback chain "
+                        + "53361 supports g142; 98260 supports g142 / g3a7ac / gfde. See "
+                        + "\"Check database\" for the full model/kernel list."));
 
         // ---- 清理 ----
         LinearLayout ccard = addCard(root);
         addSection(ccard, tr("临时文件清理", "Temporary file cleanup"));
-        addNote(ccard, "清理 /data/local/tmp 中由临时 root 产生的文件：99491/53361 工作目录、脚本、载荷缓存，以及 MagicRoot/TimerRoot 等工具残留和启动镜像转储。\n不会删除 /data/adb、KernelSU 管理器数据和个人文件；当前开机的安全标记会保留。");
+        addNote(ccard, tr(
+                "清理 /data/local/tmp 中由临时 root 产生的文件：99491/53361 工作目录、脚本、载荷缓存，以及 MagicRoot/TimerRoot 等工具残留和启动镜像转储。\n不会删除 /data/adb、KernelSU 管理器数据和个人文件；当前开机的安全标记会保留。",
+                "Removes temporary-root files under /data/local/tmp: 99491/53361 work dirs, "
+                        + "scripts, payload caches, MagicRoot/TimerRoot leftovers, and boot "
+                        + "image dumps.\n/data/adb, manager data, and personal files are kept; "
+                        + "the current-boot safety marker is preserved."));
         cleanBtn = makeButton(tr("清理临时文件", "Clean temporary files"), C_BTN, C_TEXT);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1280,9 +1304,12 @@ public class MainActivity extends Activity {
         final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
         final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361"};
         final String[] subtitles = {
-                "主链 · 公开 2026-11-19 · g142 已验证",
-                "实验备用 · 公开 2026-10-06 · g142/g3a7ac/gfde",
-                "实验备用 · 公开 2026-07-04 · 仅 g142"
+                tr("主链 · 公开 2026-11-19 · g142 已验证",
+                        "Main · published 2026-11-19 · g142 verified"),
+                tr("实验备用 · 公开 2026-10-06 · g142/g3a7ac/gfde",
+                        "Fallback · published 2026-10-06 · g142/g3a7ac/gfde"),
+                tr("实验备用 · 公开 2026-07-04 · 仅 g142",
+                        "Fallback · published 2026-07-04 · g142 only")
         };
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
@@ -1338,21 +1365,38 @@ public class MainActivity extends Activity {
     private void refreshChainSupport() {
         if (chainSupport == null) return;
         if (CHAIN_53361.equals(selectedChain)) {
-            chainSupport.setText("支持机型（CVE-2026-53361）：\n"
-                    + "仅 g142 固件：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）、"
-                    + "荣耀 Magic9（MLY-AN00，仅 g142 版本）\n"
-                    + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功");
+            chainSupport.setText(tr("支持机型（CVE-2026-53361）：\n"
+                            + "仅 g142 固件：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）、"
+                            + "荣耀 Magic9（MLY-AN00，仅 g142 版本）\n"
+                            + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功",
+                    "Supported models (CVE-2026-53361):\n"
+                            + "g142 firmware only: Honor WIN (AAP-AN00), Honor MagicPad 3 Pro "
+                            + "13.3-inch (YLP-W00), Honor Magic9 (MLY-AN00, g142 only)\n"
+                            + "Requires official KernelSU; not yet verified on AAP-AN00"));
         } else if (CHAIN_98260.equals(selectedChain)) {
-            chainSupport.setText("支持机型（CVE-2026-98260）：\n"
-                    + "已验证：荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00，g142 / g3a7ac / gfde）\n"
-                    + "实验适配：荣耀 WIN（AAP-AN00，g142）、荣耀 Magic9（MLY-AN00，g142 / g3a7ac）、"
-                    + "荣耀 Magic8 Pro（BKQ-AN10，g3a7ac）、荣耀 WIN RT2（BRT-AN00，g3a7ac）\n"
-                    + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功");
+            chainSupport.setText(tr("支持机型（CVE-2026-98260）：\n"
+                            + "已验证：荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00，g142 / g3a7ac / gfde）\n"
+                            + "实验适配：荣耀 WIN（AAP-AN00，g142）、荣耀 Magic9（MLY-AN00，g142 / g3a7ac）、"
+                            + "荣耀 Magic8 Pro（BKQ-AN10，g3a7ac）、荣耀 WIN RT2（BRT-AN00，g3a7ac）\n"
+                            + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功",
+                    "Supported models (CVE-2026-98260):\n"
+                            + "Verified: Honor MagicPad 3 Pro 13.3-inch (YLP-W00, "
+                            + "g142 / g3a7ac / gfde)\n"
+                            + "Experimental: Honor WIN (AAP-AN00, g142), Honor Magic9 "
+                            + "(MLY-AN00, g142 / g3a7ac), Honor Magic8 Pro (BKQ-AN10, g3a7ac), "
+                            + "Honor WIN RT2 (BRT-AN00, g3a7ac)\n"
+                            + "Requires official KernelSU; not yet verified on AAP-AN00"));
         } else {
-            chainSupport.setText("支持机型（CVE-2026-99491）：\n"
-                    + "已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）\n"
-                    + "实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、"
-                    + "荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70");
+            chainSupport.setText(tr("支持机型（CVE-2026-99491）：\n"
+                            + "已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）\n"
+                            + "实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、"
+                            + "荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70",
+                    "Supported models (CVE-2026-99491):\n"
+                            + "Verified: Honor WIN (AAP-AN00), Honor MagicPad 3 Pro 13.3-inch "
+                            + "(YLP-W00)\n"
+                            + "Experimental: Honor Magic9, Honor Magic9 Pro Max, "
+                            + "Honor Magic8 Pro Air, Honor Magic8 Pro, Honor WIN RT, "
+                            + "Honor WIN RT2, Honor GT, Honor X70"));
         }
     }
 
@@ -1393,6 +1437,39 @@ public class MainActivity extends Activity {
         String cveDate = cveDateForChain(selectedChain);
         long patchDiff = dayDiff(cveDate, patch);
         long buildDiff = dayDiff(cveDate, buildDate);
+        if (englishUi) {
+            StringBuilder en = new StringBuilder();
+            en.append("Age reference (date-only estimate; verify on the device)\n");
+            en.append("Security patch ").append(patch)
+                    .append(" · system build ").append(buildDate).append("\n");
+            en.append(cve).append(" published ").append(cveDate);
+            if (patchDiff != Long.MIN_VALUE) {
+                en.append("\nSecurity patch is ").append(Math.abs(patchDiff))
+                        .append(" days ").append(patchDiff >= 0 ? "after" : "before")
+                        .append(" publication");
+                if (buildDiff != Long.MIN_VALUE) {
+                    en.append("; system build is ").append(Math.abs(buildDiff))
+                            .append(" days ").append(buildDiff >= 0 ? "after" : "before")
+                            .append(" publication");
+                }
+                if (buildDiff != Long.MIN_VALUE) {
+                    en.append("\nRough estimate: ");
+                    if (patchDiff < 0 && buildDiff < 0) {
+                        en.append("possibly unpatched");
+                    } else if (patchDiff > 0 && buildDiff > 0) {
+                        en.append("possibly patched, verify on device");
+                    } else if (patchDiff == 0 || buildDiff == 0) {
+                        en.append("dates are close, verify on device");
+                    } else {
+                        en.append("date signals disagree, verify on device");
+                    }
+                }
+            } else {
+                en.append("\nSecurity patch date unknown; cannot estimate");
+            }
+            chainTime.setText(en.toString());
+            return;
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("时效性参考（仅按日期粗略判断，最终以实机验证为准）\n");
         sb.append("本机安全补丁 ").append(patch)
@@ -1549,8 +1626,9 @@ public class MainActivity extends Activity {
         }
         if (managerSummary != null) {
             managerSummary.setText(sel == null
-                    ? "当前选择：无（请先安装兼容管理器）"
-                    : "当前选择：" + sel.name + "  " + sel.version);
+                    ? tr("当前选择：无（请先安装兼容管理器）",
+                            "Selected: none (install a compatible manager)")
+                    : tr("当前选择：", "Selected: ") + sel.name + "  " + sel.version);
         }
 
         for (int i = 0; i < managers.size(); i++) {
@@ -1566,7 +1644,9 @@ public class MainActivity extends Activity {
 
             TextView t = new TextView(this);
             t.setText((on ? "● " : (m.installed ? "○ " : "↓ ")) + m.name + "  "
-                    + (m.installed ? m.version : "未安装 · 点击下载") + "\n   " + m.pkg);
+                    + (m.installed ? m.version
+                    : tr("未安装 · 点击下载", "not installed · tap to download"))
+                    + "\n   " + m.pkg);
             t.setTextColor(on ? C_ACCENT : (m.installed ? C_TEXT : C_WARN));
             t.setTextSize(12);
             t.setTypeface(Typeface.MONOSPACE);
@@ -1624,8 +1704,8 @@ public class MainActivity extends Activity {
         channelList.removeAllViews();
         final String[] names = {
                 "Shizuku",
-                "无线调试（免 Shizuku）",
-                "USB 调试（电脑命令）"
+                tr("无线调试（免 Shizuku）", "Wireless debugging (no Shizuku)"),
+                tr("USB 调试（电脑命令）", "USB debugging (PC command)")
         };
         final int[] modes = {Shell.MODE_SHIZUKU, Shell.MODE_ADB, Shell.MODE_USB};
         for (int i = 0; i < modes.length; i++) {
@@ -2181,9 +2261,10 @@ public class MainActivity extends Activity {
             } catch (Throwable t) {
                 label = pkg;
             }
-            return "已安装：" + label + " " + (pi.versionName == null ? "" : pi.versionName);
+            return tr("已安装：", "Installed: ") + label + " "
+                    + (pi.versionName == null ? "" : pi.versionName);
         } catch (Throwable t) {
-            return "未安装";
+            return tr("未安装", "Not installed");
         }
     }
 
@@ -2196,29 +2277,37 @@ public class MainActivity extends Activity {
         scroll.addView(content);
 
         TextView note = new TextView(this);
-        note.setText("Shizuku 与 Shizuku-Next 使用同一个包名，安装前需要先卸载另一个。\n"
-                + "管理器下载会打开对应的官方发布页；已安装的软件也保留下载/更新入口。");
+        note.setText(tr(
+                "Shizuku 与 Shizuku-Next 使用同一个包名，安装前需要先卸载另一个。\n"
+                        + "管理器下载会打开对应的官方发布页；已安装的软件也保留下载/更新入口。",
+                "Shizuku and Shizuku-Next share the same package name; uninstall one before "
+                        + "installing the other.\nManager buttons open the official release "
+                        + "pages; installed apps still keep a download/update entry."));
         note.setTextColor(C_MUTED);
         note.setTextSize(11);
         note.setLineSpacing(0f, 1.25f);
         content.addView(note);
 
         String shizukuStatus = packageInstallSummary("moe.shizuku.privileged.api");
-        addDownloadEntry(content, "Shizuku（官方）", "moe.shizuku.privileged.api",
+        addDownloadEntry(content, tr("Shizuku（官方）", "Shizuku (official)"),
+                "moe.shizuku.privileged.api",
                 shizukuStatus, SHIZUKU_URL);
-        addDownloadEntry(content, "Shizuku-Next（分支）", "moe.shizuku.privileged.api",
-                shizukuStatus + "（与 Shizuku 同包名）", SHIZUKU_NEXT_URL);
+        addDownloadEntry(content, tr("Shizuku-Next（分支）", "Shizuku-Next (fork)"),
+                "moe.shizuku.privileged.api",
+                shizukuStatus + tr("（与 Shizuku 同包名）", " (same package as Shizuku)"),
+                SHIZUKU_NEXT_URL);
 
         for (ManagerInfo m : managers) {
             addDownloadEntry(content, m.name, m.pkg,
-                    m.installed ? "已安装：" + m.name + " " + m.version : "未安装",
+                    m.installed ? tr("已安装：", "Installed: ") + m.name + " " + m.version
+                            : tr("未安装", "Not installed"),
                     m.url);
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("运行软件下载")
+                .setTitle(tr("运行软件下载", "Runtime tools download"))
                 .setView(scroll)
-                .setPositiveButton("关闭", null)
+                .setPositiveButton(tr("关闭", "Close"), null)
                 .show();
     }
 
@@ -2251,7 +2340,7 @@ public class MainActivity extends Activity {
         textCol.addView(meta);
         row.addView(textCol);
 
-        Button download = makeButton("下载", C_BTN, C_TEXT);
+        Button download = makeButton(tr("下载", "Download"), C_BTN, C_TEXT);
         download.setTextSize(12);
         download.setPadding(dp(12), dp(8), dp(12), dp(8));
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
