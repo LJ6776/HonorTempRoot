@@ -41,6 +41,8 @@ import android.view.animation.AccelerateInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -1064,8 +1066,13 @@ public class MainActivity extends Activity {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        Button powerBtn = makeIconButton("⏻");
-        powerBtn.setTextColor(C_RED);
+        ImageButton powerBtn = new ImageButton(this);
+        int powerIcon = getResources().getIdentifier("ic_power", "drawable", getPackageName());
+        if (powerIcon != 0) powerBtn.setImageResource(powerIcon);
+        powerBtn.setColorFilter(C_RED);
+        powerBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        powerBtn.setBackground(iconButtonBackground());
+        powerBtn.setPadding(dp(10), dp(10), dp(10), dp(10));
         powerBtn.setContentDescription(tr("电源菜单", "Power menu"));
         powerBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
