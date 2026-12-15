@@ -1509,30 +1509,35 @@ public class MainActivity extends Activity {
         if (vulnValue != null) {
             if (CHAIN_53361.equals(selectedChain)) {
                 vulnValue.setText(matched
-                        ? "CVE-2026-53361（实验备用）"
-                        : "当前内核未匹配 53361 支持的 g142");
+                        ? tr("CVE-2026-53361（实验备用）", "CVE-2026-53361 (experimental fallback)")
+                        : tr("当前内核未匹配 53361 支持的 g142",
+                                "Current kernel is not g142 supported by 53361"));
                 vulnValue.setTextColor(matched ? C_WARN : C_RED);
             } else if (CHAIN_98260.equals(selectedChain)) {
                 vulnValue.setText(matched
-                        ? "CVE-2026-98260（实验备用）"
-                        : "当前内核未匹配 98260 支持的版本");
+                        ? tr("CVE-2026-98260（实验备用）", "CVE-2026-98260 (experimental fallback)")
+                        : tr("当前内核未匹配 98260 支持的版本",
+                                "Current kernel is not supported by 98260"));
                 vulnValue.setTextColor(matched ? C_WARN : C_RED);
             } else {
                 vulnValue.setText(matched
-                        ? "CVE-2026-99491（KASLR 辅助 CVE-2026-98499）"
-                        : "未匹配内置载荷");
+                        ? tr("CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
+                                "CVE-2026-99491 (KASLR assist CVE-2026-98499)")
+                        : tr("未匹配内置载荷", "No matching bundled payload"));
                 vulnValue.setTextColor(matched ? C_ACCENT : C_RED);
             }
         }
         if (modeValue != null) {
             if (CHAIN_53361.equals(selectedChain)) {
-                modeValue.setText("AF_UNIX GC → cred → LKM（实验）");
+                modeValue.setText(tr("AF_UNIX GC → cred → LKM（实验）",
+                        "AF_UNIX GC → cred → LKM (experimental)"));
                 modeValue.setTextColor(C_WARN);
             } else if (CHAIN_98260.equals(selectedChain)) {
-                modeValue.setText("timerqueue UAF → cred → LKM（实验）");
+                modeValue.setText(tr("timerqueue UAF → cred → LKM（实验）",
+                        "timerqueue UAF → cred → LKM (experimental)"));
                 modeValue.setTextColor(C_WARN);
             } else {
-                modeValue.setText("real_cred（已验证）");
+                modeValue.setText(tr("real_cred（已验证）", "real_cred (verified)"));
                 modeValue.setTextColor(C_TEXT);
             }
         }
@@ -1677,23 +1682,29 @@ public class MainActivity extends Activity {
 
         if (payloadValue != null) {
             if (sel == null) {
-                payloadValue.setText("未检测到已安装的管理器");
+                payloadValue.setText(tr("未检测到已安装的管理器",
+                        "No installed root manager detected"));
                 payloadValue.setTextColor(C_RED);
             } else if (!CHAIN_99491.equals(selectedChain)) {
                 if (KERNELSU_PKG.equals(sel.pkg)) {
                     payloadValue.setText(CHAIN_98260.equals(selectedChain)
-                            ? "CVE-2026-98260 内嵌 harness + KernelSU LKM"
-                            : "CVE-2026-53361 内嵌 harness（g142）+ KernelSU LKM");
+                            ? tr("CVE-2026-98260 内嵌 harness + KernelSU LKM",
+                            "CVE-2026-98260 embedded harness + KernelSU LKM")
+                            : tr("CVE-2026-53361 内嵌 harness（g142）+ KernelSU LKM",
+                            "CVE-2026-53361 embedded harness (g142) + KernelSU LKM"));
                     payloadValue.setTextColor(C_WARN);
                 } else {
-                    payloadValue.setText("备用链仅支持 KernelSU 官方管理器");
+                    payloadValue.setText(tr("备用链仅支持 KernelSU 官方管理器",
+                            "Fallback chains require official KernelSU"));
                     payloadValue.setTextColor(C_RED);
                 }
             } else if (KERNELSU_PKG.equals(sel.pkg)) {
-                payloadValue.setText("KernelSU 3.3.2 LKM（32767，内置官方载荷）");
+                payloadValue.setText(tr("KernelSU 3.3.2 LKM（32767，内置官方载荷）",
+                        "KernelSU 3.3.2 LKM (32767, bundled official payload)"));
                 payloadValue.setTextColor(C_TEXT);
             } else {
-                payloadValue.setText("运行时从 " + sel.name + " APK 提取 ksud + LKM");
+                payloadValue.setText(tr("运行时从 " + sel.name + " APK 提取 ksud + LKM",
+                        "Extract ksud + LKM from the " + sel.name + " APK at run time"));
                 payloadValue.setTextColor(C_TEXT);
             }
         }
