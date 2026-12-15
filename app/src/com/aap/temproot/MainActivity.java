@@ -7,6 +7,7 @@ import android.app.Dialog;
 import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -23,10 +24,12 @@ import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.system.Os;
 import android.system.StructUtsname;
 import android.text.InputType;
@@ -43,12 +46,16 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
 import java.text.SimpleDateFormat;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -66,18 +73,26 @@ public class MainActivity extends Activity {
             "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k";
     private static final int MIN_UPTIME_SEC = 300;
 
-    private static final int C_BG = Color.parseColor("#090B0D");
-    private static final int C_CARD = Color.parseColor("#101316");
-    private static final int C_STROKE = Color.parseColor("#1E252B");
-    private static final int C_TEXT = Color.parseColor("#ECF0F2");
-    private static final int C_MUTED = Color.parseColor("#7E8993");
-    private static final int C_ACCENT = Color.parseColor("#A8D5BA");
-    private static final int C_ACCENT_DIM = Color.parseColor("#2A4035");
-    private static final int C_WARN = Color.parseColor("#D8B36C");
-    private static final int C_RED = Color.parseColor("#D88F8F");
-    private static final int C_BTN = Color.parseColor("#171C20");
-    private static final int C_ROW = Color.parseColor("#0D1013");
-    private static final int C_ROW_CURRENT = Color.parseColor("#15211A");
+    private static int C_BG = Color.parseColor("#090B0D");
+    private static int C_CARD = Color.parseColor("#101316");
+    private static int C_STROKE = Color.parseColor("#1E252B");
+    private static int C_TEXT = Color.parseColor("#ECF0F2");
+    private static int C_MUTED = Color.parseColor("#7E8993");
+    private static int C_ACCENT = Color.parseColor("#A8D5BA");
+    private static int C_ACCENT_DIM = Color.parseColor("#2A4035");
+    private static int C_ACCENT_FG = Color.parseColor("#090B0D");
+    private static int C_WARN = Color.parseColor("#D8B36C");
+    private static int C_RED = Color.parseColor("#D88F8F");
+    private static int C_BTN = Color.parseColor("#171C20");
+    private static int C_ROW = Color.parseColor("#0D1013");
+    private static int C_ROW_CURRENT = Color.parseColor("#15211A");
+    private static int C_BG_TOP = Color.parseColor("#0C1013");
+    private static int C_CARD_TOP = Color.parseColor("#12171A");
+    private static int C_CARD_BOTTOM = Color.parseColor("#0E1215");
+    private static int C_BTN_DISABLED = Color.parseColor("#111518");
+    private static int C_BTN_PRESSED = Color.parseColor("#20272D");
+    private static int C_ACCENT_DISABLED = Color.parseColor("#3B4F43");
+    private static int C_ACCENT_PRESSED = Color.parseColor("#93C3A8");
 
     // release, device/source label, status, verified flag
     private static final String[][] KERNELS = {
@@ -104,7 +119,11 @@ public class MainActivity extends Activity {
             {"6.1.157-android14-11-g19a495a97bff",
                     "上游实验适配", "实验适配", "0"},
             {"6.1.157-android14-11-g2646292297b1",
-                    "上游实验适配", "实验适配", "0"}
+                    "上游实验适配", "实验适配", "0"},
+            {"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k",
+                    "HOneClick 公开适配", "实验适配", "0"},
+            {"6.6.139-android15-8-g160d27909d27-abogki586174352-4k",
+                    "HOneClick 公开适配", "实验适配", "0"}
     };
 
     // device name, model code, verification note, kernel short build
@@ -125,6 +144,30 @@ public class MainActivity extends Activity {
             {"荣耀 GT", "AMG-AN00", "实验适配", "g264"},
             {"荣耀 X70", "MTN-AN00", "实验适配", "g19a"}
     };
+    // model name, model code, kernel short build
+    private static final String[][] MODEL_VERSIONS = {
+            {"荣耀 WIN", "AAP-AN00", "g142"},
+            {"荣耀 WIN", "AAP-AN00", "g890797"},
+            {"荣耀 MagicPad 3 Pro 13.3 英寸", "YLP-W00", "g142"},
+            {"荣耀 MagicPad 3 Pro 13.3 英寸", "YLP-W00", "g3a7ac"},
+            {"荣耀 MagicPad 3 Pro 13.3 英寸", "YLP-W00", "gfde"},
+            {"荣耀 MagicPad 3 Pro 13.3 英寸", "YLP-W00", "g890797"},
+            {"荣耀 Magic9", "MLY-AN00", "g142"},
+            {"荣耀 Magic9", "MLY-AN00", "g3a7ac"},
+            {"荣耀 Magic9", "MLY-AN00", "g890797"},
+            {"荣耀 Magic9 Pro Max", "WKL-AN20 / WKL-AN80", "g928"},
+            {"荣耀 Magic9 Pro Max", "WKL-AN20 / WKL-AN80", "gfee"},
+            {"荣耀 Magic8 Pro Air", "LDY-AN00", "g4b36"},
+            {"荣耀 Magic8 Pro Air", "LDY-AN00", "g890797"},
+            {"荣耀 Magic8 Pro", "BKQ-AN10", "g3a7ac"},
+            {"荣耀 Magic8 Pro", "BKQ-AN10", "g890797"},
+            {"荣耀 WIN RT", "AAK-AN00", "g082e5"},
+            {"荣耀 WIN RT", "AAK-AN00", "g160d279"},
+            {"荣耀 WIN RT2", "BRT-AN00", "g3a7ac"},
+            {"荣耀 WIN RT2", "BRT-AN00", "g890797"},
+            {"荣耀 GT", "AMG-AN00", "g264"},
+            {"荣耀 X70", "MTN-AN00", "g19a"}
+    };
     private static final String AAP_MODEL = "AAP-AN00";
     private static final String CHAIN_99491 = "cve99491";
     private static final String CHAIN_53361 = "cve53361";
@@ -133,6 +176,7 @@ public class MainActivity extends Activity {
     private static final String CVE_DATE_98260 = "2026-10-06";
     private static final String CVE_DATE_53361 = "2026-07-04";
     private static final String UPDATE_REPO = "LJ6776/HonorTempRoot";
+    private static final String GITHUB_URL = "https://github.com/LJ6776/HonorTempRoot";
     private static final String SHIZUKU_URL =
             "https://github.com/RikkaApps/Shizuku/releases/latest";
     private static final String SHIZUKU_NEXT_URL =
@@ -174,6 +218,12 @@ public class MainActivity extends Activity {
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport;
     private TextView chainTime;
     private TextView kernelValue;
+    private TextView quickModelValue;
+    private TextView quickModelCaption;
+    private String targetModelName = "荣耀 WIN";
+    private String targetModelCode = "AAP-AN00";
+    private String targetKernelShort = "g142";
+    private String targetKernelRelease = REL;
     private LinearLayout managerList, channelList, chainList;
     private final List<ManagerInfo> managers = new ArrayList<>();
     private int selectedManager = -1;
@@ -196,10 +246,71 @@ public class MainActivity extends Activity {
     private TextView execLog, execTitle, execStatus;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final StringBuilder buf = new StringBuilder();
+    private static boolean englishUi;
+    private static boolean lightTheme;
+
+    private static String tr(String zh, String en) {
+        return englishUi ? en : zh;
+    }
+
+    private void applyPalette() {
+        SharedPreferences pref = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        englishUi = pref.getBoolean("ui_english", false);
+        lightTheme = pref.getBoolean("ui_light", false);
+        if (lightTheme) {
+            C_BG = Color.parseColor("#F4F2ED");
+            C_BG_TOP = Color.parseColor("#FBFAF7");
+            C_CARD = Color.parseColor("#FFFFFF");
+            C_CARD_TOP = Color.parseColor("#FFFFFF");
+            C_CARD_BOTTOM = Color.parseColor("#F9F7F2");
+            C_STROKE = Color.parseColor("#E2DED4");
+            C_TEXT = Color.parseColor("#1D2328");
+            C_MUTED = Color.parseColor("#6B757F");
+            C_ACCENT = Color.parseColor("#2F7C5D");
+            C_ACCENT_DIM = Color.parseColor("#D6E7DC");
+            C_ACCENT_FG = Color.parseColor("#FFFFFF");
+            C_WARN = Color.parseColor("#9A6510");
+            C_RED = Color.parseColor("#B23A3A");
+            C_BTN = Color.parseColor("#EDF0F2");
+            C_ROW = Color.parseColor("#F1F3F5");
+            C_ROW_CURRENT = Color.parseColor("#E3F1E9");
+            C_BTN_DISABLED = Color.parseColor("#DFE4E8");
+            C_BTN_PRESSED = Color.parseColor("#E2E8ED");
+            C_ACCENT_DISABLED = Color.parseColor("#B9C9BF");
+            C_ACCENT_PRESSED = Color.parseColor("#286A4F");
+        } else {
+            C_BG = Color.parseColor("#090B0D");
+            C_BG_TOP = Color.parseColor("#0C1013");
+            C_CARD = Color.parseColor("#101316");
+            C_CARD_TOP = Color.parseColor("#12171A");
+            C_CARD_BOTTOM = Color.parseColor("#0E1215");
+            C_STROKE = Color.parseColor("#1E252B");
+            C_TEXT = Color.parseColor("#ECF0F2");
+            C_MUTED = Color.parseColor("#7E8993");
+            C_ACCENT = Color.parseColor("#A8D5BA");
+            C_ACCENT_DIM = Color.parseColor("#2A4035");
+            C_ACCENT_FG = Color.parseColor("#090B0D");
+            C_WARN = Color.parseColor("#D8B36C");
+            C_RED = Color.parseColor("#D88F8F");
+            C_BTN = Color.parseColor("#171C20");
+            C_ROW = Color.parseColor("#0D1013");
+            C_ROW_CURRENT = Color.parseColor("#15211A");
+            C_BTN_DISABLED = Color.parseColor("#111518");
+            C_BTN_PRESSED = Color.parseColor("#20272D");
+            C_ACCENT_DISABLED = Color.parseColor("#3B4F43");
+            C_ACCENT_PRESSED = Color.parseColor("#93C3A8");
+        }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
+        boolean lightPref = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getBoolean("ui_light", false);
+        setTheme(lightPref
+                ? android.R.style.Theme_Material_Light_NoActionBar
+                : android.R.style.Theme_Material_NoActionBar);
         super.onCreate(b);
+        applyPalette();
         Shell.init(this);
         Shell.setMode(getSharedPreferences("temp_root", Context.MODE_PRIVATE)
                 .getInt("channel", Shell.MODE_SHIZUKU));
@@ -208,6 +319,7 @@ public class MainActivity extends Activity {
         if (!CHAIN_53361.equals(selectedChain) && !CHAIN_98260.equals(selectedChain)) {
             selectedChain = CHAIN_99491;
         }
+        loadTargetSelection();
         SharedPreferences bootPrefs = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         if (bootPrefs.getInt("adb_cleanup_v13", 0) < 1) {
             // Remove stale test pairing endpoints left by the development harness.
@@ -324,6 +436,54 @@ public class MainActivity extends Activity {
         return Build.MANUFACTURER + " " + Build.MODEL;
     }
 
+    private static String kernelReleaseForShort(String shortCode) {
+        for (String[] k : KERNELS) {
+            if (k[0].contains("-" + shortCode)) return k[0];
+        }
+        return "";
+    }
+
+    private void loadTargetSelection() {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        String savedName = sp.getString("target_model_name", null);
+        String savedCode = sp.getString("target_model_code", null);
+        String savedShort = sp.getString("target_kernel_short", null);
+        String savedRelease = sp.getString("target_kernel_release", null);
+        if (savedName != null && savedCode != null && savedShort != null
+                && savedRelease != null && !savedRelease.isEmpty()) {
+            targetModelName = savedName;
+            targetModelCode = savedCode;
+            targetKernelShort = savedShort;
+            targetKernelRelease = savedRelease;
+            return;
+        }
+        String actual = currentKernel();
+        for (String[] r : MODEL_VERSIONS) {
+            if (!r[1].equals(Build.MODEL)) continue;
+            String release = kernelReleaseForShort(r[2]);
+            if (actual.equals(release)) {
+                targetModelName = r[0];
+                targetModelCode = r[1];
+                targetKernelShort = r[2];
+                targetKernelRelease = release;
+                return;
+            }
+        }
+        targetModelName = tr("当前设备", "Current device");
+        targetModelCode = Build.MODEL;
+        targetKernelShort = "—";
+        targetKernelRelease = actual;
+    }
+
+    private void saveTargetSelection() {
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putString("target_model_name", targetModelName)
+                .putString("target_model_code", targetModelCode)
+                .putString("target_kernel_short", targetKernelShort)
+                .putString("target_kernel_release", targetKernelRelease)
+                .apply();
+    }
+
     private GradientDrawable rounded(int color, int strokeColor) {
         return rounded(color, strokeColor, 16);
     }
@@ -339,7 +499,7 @@ public class MainActivity extends Activity {
     private GradientDrawable cardBackground() {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.parseColor("#12171A"), Color.parseColor("#0E1215")});
+                new int[]{C_CARD_TOP, C_CARD_BOTTOM});
         g.setCornerRadius(dp(22));
         g.setStroke(dp(1), C_STROKE);
         return g;
@@ -349,10 +509,10 @@ public class MainActivity extends Activity {
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{-android.R.attr.state_enabled},
                 rounded(bg == C_ACCENT
-                                ? Color.parseColor("#3B4F43") : Color.parseColor("#111518"),
+                                ? C_ACCENT_DISABLED : C_BTN_DISABLED,
                         0, 15));
         int pressed = (bg == C_ACCENT)
-                ? Color.parseColor("#93C3A8") : Color.parseColor("#20272D");
+                ? C_ACCENT_PRESSED : C_BTN_PRESSED;
         states.addState(new int[]{android.R.attr.state_pressed},
                 rounded(pressed, 0, 15));
         states.addState(new int[0],
@@ -371,9 +531,9 @@ public class MainActivity extends Activity {
     private Drawable iconButtonBackground() {
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{-android.R.attr.state_enabled},
-                circleButtonBackground(Color.parseColor("#111518")));
+                circleButtonBackground(C_BTN_DISABLED));
         states.addState(new int[]{android.R.attr.state_pressed},
-                circleButtonBackground(Color.parseColor("#20272D")));
+                circleButtonBackground(C_BTN_PRESSED));
         states.addState(new int[0], circleButtonBackground(C_BTN));
         return states;
     }
@@ -516,6 +676,345 @@ public class MainActivity extends Activity {
         card.addView(row, lp);
     }
 
+    private LinearLayout makeQuickCardBase() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(rounded(C_CARD, C_STROKE, 18));
+        int p = dp(12);
+        card.setPadding(p, p, p, p);
+        card.setClickable(true);
+        card.setFocusable(true);
+        return card;
+    }
+
+    private TextView quickText(String text, int color, int sizeSp) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextColor(color);
+        v.setTextSize(sizeSp);
+        v.setLineSpacing(0f, 1.1f);
+        return v;
+    }
+
+    private void updateQuickModel() {
+        if (quickModelValue != null) {
+            quickModelValue.setText(targetModelName);
+        }
+        if (quickModelCaption != null) {
+            quickModelCaption.setText(targetKernelShort + " · "
+                    + tr("点击切换", "Tap to change"));
+        }
+    }
+
+    private void addQuickRow(LinearLayout root) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+
+        LinearLayout model = makeQuickCardBase();
+        TextView ml = quickText(tr("选择机型", "SELECT MODEL"), C_MUTED, 9);
+        ml.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        model.addView(ml);
+        quickModelValue = quickText(targetModelName, C_TEXT, 14);
+        quickModelValue.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        quickModelValue.setPadding(0, dp(6), 0, 0);
+        model.addView(quickModelValue);
+        quickModelCaption = quickText("", C_MUTED, 9);
+        quickModelCaption.setPadding(0, dp(4), 0, 0);
+        model.addView(quickModelCaption);
+        model.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showModelChooser();
+            }
+        });
+        LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        l1.rightMargin = dp(7);
+        row.addView(model, l1);
+
+        LinearLayout db = makeQuickCardBase();
+        TextView dl = quickText(tr("检查数据库", "DATABASE"), C_MUTED, 9);
+        dl.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        db.addView(dl);
+        TextView dv = quickText(tr("机型 / 内核", "Models / kernels"), C_TEXT, 14);
+        dv.setPadding(0, dp(6), 0, 0);
+        db.addView(dv);
+        TextView dc = quickText(tr("支持列表", "supported list"), C_MUTED, 9);
+        dc.setPadding(0, dp(4), 0, 0);
+        db.addView(dc);
+        db.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showDatabaseDialog();
+            }
+        });
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        l2.rightMargin = dp(7);
+        row.addView(db, l2);
+
+        LinearLayout adapt = makeQuickCardBase();
+        TextView al = quickText(tr("适配手机", "SELF-ADAPT"), C_MUTED, 9);
+        al.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        adapt.addView(al);
+        TextView av = quickText(tr("提取 boot", "Extract boot"), C_TEXT, 14);
+        av.setPadding(0, dp(6), 0, 0);
+        adapt.addView(av);
+        TextView ac = quickText(tr("自助适配", "local toolchain"), C_MUTED, 9);
+        ac.setPadding(0, dp(4), 0, 0);
+        adapt.addView(ac);
+        adapt.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showAdaptDialog();
+            }
+        });
+        row.addView(adapt, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = dp(14);
+        root.addView(row, rlp);
+        updateQuickModel();
+    }
+
+    private void showModelChooser() {
+        final List<String> names = new ArrayList<>();
+        for (String[] r : MODEL_VERSIONS) {
+            if (!names.contains(r[0])) names.add(r[0]);
+        }
+        final String[] items = names.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle(tr("选择机型", "Choose model"))
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        showKernelChooser(names.get(which));
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private void showKernelChooser(final String modelName) {
+        final List<String> shorts = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
+        for (String[] r : MODEL_VERSIONS) {
+            if (!r[0].equals(modelName)) continue;
+            String release = kernelReleaseForShort(r[2]);
+            String status = kernelStatus(release);
+            shorts.add(r[2]);
+            labels.add(r[2] + " · " + trStatus(status) + "\n" + release);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(modelName + " · " + tr("内核版本", "kernel version"))
+                .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        String shortCode = shorts.get(which);
+                        String release = kernelReleaseForShort(shortCode);
+                        String code = "";
+                        for (String[] r : MODEL_VERSIONS) {
+                            if (r[0].equals(modelName) && r[2].equals(shortCode)) {
+                                code = r[1];
+                                break;
+                            }
+                        }
+                        targetModelName = modelName;
+                        targetModelCode = code;
+                        targetKernelShort = shortCode;
+                        targetKernelRelease = release;
+                        saveTargetSelection();
+                        updateQuickModel();
+                        append("\n[*] " + tr("已选择机型", "Selected model") + ": "
+                                + modelName + " / " + shortCode + "\n");
+                        Toast.makeText(MainActivity.this,
+                                tr("已选择，正在检查 Shizuku", "Selected; checking Shizuku"),
+                                Toast.LENGTH_SHORT).show();
+                        check();
+                    }
+                })
+                .setNegativeButton(tr("返回", "Back"), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        showModelChooser();
+                    }
+                })
+                .show();
+    }
+
+    private static String kernelStatus(String release) {
+        for (String[] k : KERNELS) {
+            if (k[0].equals(release)) return k[2];
+        }
+        return "未在数据库";
+    }
+
+    private String trStatus(String status) {
+        if ("已验证".equals(status)) return tr("已验证", "verified");
+        if ("实验适配".equals(status)) return tr("实验适配", "experimental");
+        return tr(status, "not in database");
+    }
+
+    private void showDatabaseDialog() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(tr("当前设备", "Current device")).append(": ").append(deviceName()).append("\n");
+        sb.append(tr("当前内核", "Current kernel")).append(": ").append(currentKernel()).append("\n");
+        sb.append(tr("当前内核状态", "Kernel status")).append(": ")
+                .append(trStatus(kernelStatus(currentKernel()))).append("\n\n");
+        sb.append(tr("漏洞链支持", "Chain support")).append(":\n");
+        sb.append("99491: ").append(supportsKernel(CHAIN_99491, currentKernel())
+                ? tr("支持", "supported") : tr("不支持", "not supported")).append("\n");
+        sb.append("98260: ").append(supportsKernel(CHAIN_98260, currentKernel())
+                ? tr("支持", "supported") : tr("不支持", "not supported")).append("\n");
+        sb.append("53361: ").append(supportsKernel(CHAIN_53361, currentKernel())
+                ? tr("支持", "supported") : tr("不支持", "not supported")).append("\n\n");
+        sb.append(tr("机型 / 内核库", "Model / kernel database")).append(":\n");
+        for (String[] r : MODEL_VERSIONS) {
+            String release = kernelReleaseForShort(r[2]);
+            sb.append("· ").append(r[0]).append(" (").append(r[1]).append(")  ")
+                    .append(r[2]).append(" · ").append(trStatus(kernelStatus(release)))
+                    .append("\n");
+        }
+        sb.append("\n").append(tr("当前目标", "Selected target")).append(": ")
+                .append(targetModelName).append(" / ").append(targetKernelShort);
+        ScrollView scroll = new ScrollView(this);
+        TextView tv = new TextView(this);
+        tv.setText(sb.toString());
+        tv.setTextColor(C_TEXT);
+        tv.setTextSize(12);
+        tv.setLineSpacing(0f, 1.25f);
+        int p = dp(18);
+        tv.setPadding(p, p, p, p);
+        scroll.addView(tv);
+        new AlertDialog.Builder(this)
+                .setTitle(tr("检查数据库", "Check database"))
+                .setView(scroll)
+                .setPositiveButton(tr("关闭", "Close"), null)
+                .show();
+    }
+
+    private void showAdaptDialog() {
+        if (!Shell.ready()) {
+            showDialog(tr("适配手机", "Self-adapt"),
+                    tr("请先连接 Shizuku 或无线调试，再尝试提取当前 boot.img。",
+                            "Connect Shizuku or wireless debugging before extracting boot.img."));
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(tr("自助适配", "Self-adapt"))
+                .setMessage(tr(
+                        "将连接当前 Shizuku/Shell 通道，尝试读取当前槽位的 boot.img，"
+                                + "并在 /sdcard/Download/DSH-Go/自助适配/ 下生成 boot.img、设备信息与校验文件。\n\n"
+                                + "Shizuku 只有 shell 权限；如果当前没有临时 root，读取 boot 分区会失败。\n"
+                                + "该工具不会仅凭 boot.img 自动生成新的漏洞利用，生成的文件主要用于备份和后续适配。",
+                        "The app will use the current Shizuku/shell channel to try reading the "
+                                + "current slot's boot.img and create boot.img, device info, and a "
+                                + "verification file under /sdcard/Download/DSH-Go/self-adapt/.\n\n"
+                                + "Shizuku has shell-only privileges. Without temporary root, reading "
+                                + "the boot partition will fail. This tool does not automatically "
+                                + "generate a new exploit from boot.img; files are for backup and "
+                                + "manual adaptation."))
+                .setPositiveButton(tr("开始", "Start"), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        startSelfAdapt();
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private void startSelfAdapt() {
+        append("\n--- " + tr("自助适配", "Self-adapt") + " ---\n");
+        Toast.makeText(this, tr("正在尝试提取当前 boot…", "Trying to extract current boot…"),
+                Toast.LENGTH_SHORT).show();
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                new Thread(new Runnable() {
+                    public void run() {
+                        final String base = "/sdcard/Download/DSH-Go/自助适配/"
+                                + Build.MODEL + "/" + currentKernel();
+                        String slot = firstLine(Shell.exec("getprop ro.boot.slot_suffix")).trim();
+                        String boot = "/dev/block/by-name/boot" + slot;
+                        String cmd = "mkdir -p '" + base + "'; "
+                                + "(su -c 'dd if=" + boot + " of=\"" + base
+                                + "/boot.img\" bs=1M' 2>&1 || dd if=" + boot
+                                + " of=\"" + base + "/boot.img\" bs=1M 2>&1)";
+                        final String out = Shell.exec(cmd);
+                        boolean ok = Shell.exec("test -s '" + base + "/boot.img' && echo OK")
+                                .contains("OK");
+                        if (ok) {
+                            String sha = firstLine(Shell.exec("sha256sum '" + base
+                                    + "/boot.img' 2>/dev/null"));
+                            String info = "{\n"
+                                    + "  \"model\": \"" + Build.MODEL + "\",\n"
+                                    + "  \"device\": \"" + deviceName() + "\",\n"
+                                    + "  \"kernel\": \"" + currentKernel() + "\",\n"
+                                    + "  \"security_patch\": \"" + Build.VERSION.SECURITY_PATCH + "\",\n"
+                                    + "  \"slot\": \"" + slot + "\",\n"
+                                    + "  \"target_model\": \"" + targetModelName + "\",\n"
+                                    + "  \"target_kernel\": \"" + targetKernelRelease + "\",\n"
+                                    + "  \"boot_sha256\": \"" + sha + "\"\n"
+                                    + "}\n";
+                            Shell.exec("cat > '" + base + "/adapt-info.json' <<'EOF'\n"
+                                    + info + "EOF\n");
+                            Shell.exec("cat > '" + base + "/README.txt' <<'EOF'\n"
+                                    + tr("自助适配资料：\n\n"
+                                    + "boot.img：当前槽位 boot 分区镜像。\n"
+                                    + "adapt-info.json：设备、内核、目标机型和 SHA-256。\n"
+                                    + "README.txt：本说明。\n\n"
+                                    + "注意：这不会自动生成新的漏洞利用或 profile。\n",
+                                    "Self-adapt files:\n\n"
+                                    + "boot.img: current slot boot image.\n"
+                                    + "adapt-info.json: device, kernel, target model, SHA-256.\n"
+                                    + "README.txt: this note.\n\n"
+                                    + "Note: this does not generate a new exploit or profile.\n")
+                                    + "EOF\n");
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    append("[*] " + tr("已保存", "Saved") + ": " + base + "\n");
+                                    new AlertDialog.Builder(MainActivity.this)
+                                            .setTitle(tr("适配资料已生成", "Adapt files created"))
+                                            .setMessage(tr("已生成：", "Created:") + "\n"
+                                                    + base + "/boot.img\n"
+                                                    + base + "/adapt-info.json\n"
+                                                    + base + "/README.txt\n\n"
+                                                    + tr("注意：不会自动生成新的漏洞利用。",
+                                                    "Note: no new exploit is generated."))
+                                            .setPositiveButton(tr("知道了", "OK"), null)
+                                            .show();
+                                }
+                            });
+                        } else {
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    append("[-] " + tr("boot 提取失败", "boot extraction failed")
+                                            + ": " + firstLine(out) + "\n");
+                                    new AlertDialog.Builder(MainActivity.this)
+                                            .setTitle(tr("需要临时 root", "Temporary root required"))
+                                            .setMessage(tr(
+                                                    "当前 Shizuku 只有 shell 权限，不能读取 boot 分区。\n\n"
+                                                            + "请先完成一次临时 root 再试，或把 boot.img 手动放入：\n"
+                                                            + base + "\n\n"
+                                                            + "错误信息：" + firstLine(out),
+                                                    "Shizuku has shell-only privileges and cannot "
+                                                            + "read the boot partition.\n\n"
+                                                            + "Complete a temporary root first, or "
+                                                            + "place boot.img manually in:\n"
+                                                            + base + "\n\nError: " + firstLine(out)))
+                                            .setPositiveButton(tr("继续提权", "Continue rooting"),
+                                                    new DialogInterface.OnClickListener() {
+                                                        public void onClick(DialogInterface d, int w) {
+                                                            run();
+                                                        }
+                                                    })
+                                            .setNegativeButton(tr("关闭", "Close"), null)
+                                            .show();
+                                }
+                            });
+                        }
+                    }
+                }).start();
+            }
+        }, 150);
+    }
+
     private void addModelRow(LinearLayout card, String name, String code,
                              String note, String kernelShort) {
         boolean current = Build.MODEL != null
@@ -554,7 +1053,7 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor("#0C1013"), C_BG}));
+                new int[]{C_BG_TOP, C_BG}));
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -565,23 +1064,25 @@ public class MainActivity extends Activity {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
+        Button powerBtn = makeIconButton("⏻");
+        powerBtn.setTextColor(C_RED);
+        powerBtn.setContentDescription(tr("电源菜单", "Power menu"));
+        powerBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showPowerMenu();
+            }
+        });
+        topRow.addView(powerBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        View topSpacer = new View(this);
+        topRow.addView(topSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
         Button settingsBtn = makeIconButton("⚙");
-        settingsBtn.setContentDescription("设置");
+        settingsBtn.setContentDescription(tr("设置", "Settings"));
         settingsBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 showSettingsDialog();
             }
         });
         topRow.addView(settingsBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        View topSpacer = new View(this);
-        topRow.addView(topSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        TextView topVersion = new TextView(this);
-        topVersion.setText(appVersionLabel());
-        topVersion.setTextColor(C_MUTED);
-        topVersion.setTextSize(10);
-        topVersion.setTypeface(Typeface.MONOSPACE);
-        topVersion.setGravity(Gravity.END);
-        topRow.addView(topVersion);
         LinearLayout.LayoutParams topRowLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -597,7 +1098,7 @@ public class MainActivity extends Activity {
         root.addView(eyebrow);
 
         TextView title = new TextView(this);
-        title.setText("荣耀临时 root 工具");
+        title.setText(tr("荣耀临时 root 工具", "Honor Temp Root"));
         title.setTextColor(C_TEXT);
         title.setTextSize(29);
         title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
@@ -605,7 +1106,8 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("仅本次开机有效 · 重启后需重新执行");
+        sub.setText(tr("仅本次开机有效 · 重启后需重新执行",
+                "Valid for this boot only · rerun after reboot"));
         sub.setTextColor(C_MUTED);
         sub.setTextSize(12);
         sub.setLetterSpacing(0.02f);
@@ -613,7 +1115,7 @@ public class MainActivity extends Activity {
         root.addView(sub);
 
         TextView statusLabel = new TextView(this);
-        statusLabel.setText("当前状态");
+        statusLabel.setText(tr("当前状态", "Current status"));
         statusLabel.setTextColor(C_MUTED);
         statusLabel.setTextSize(10);
         statusLabel.setLetterSpacing(0.1f);
@@ -625,7 +1127,7 @@ public class MainActivity extends Activity {
         root.addView(statusLabel, stlp);
 
         status = new TextView(this);
-        status.setText("等待操作");
+        status.setText(tr("等待操作", "Waiting"));
         status.setTextColor(C_MUTED);
         status.setTextSize(14);
         status.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -637,9 +1139,11 @@ public class MainActivity extends Activity {
         slp.bottomMargin = dp(12);
         root.addView(status, slp);
 
+        addQuickRow(root);
+
         // ---- 漏洞链 ----
         LinearLayout chainCard = addCard(root);
-        addSection(chainCard, "漏洞链");
+        addSection(chainCard, tr("漏洞链", "Exploit chains"));
         chainList = new LinearLayout(this);
         chainList.setOrientation(LinearLayout.VERTICAL);
         chainCard.addView(chainList);
@@ -660,7 +1164,7 @@ public class MainActivity extends Activity {
                 + "USB 调试模式目前只支持 99491。");
 
         LinearLayout chcard = addCard(root);
-        addSection(chcard, "运行通道");
+        addSection(chcard, tr("运行通道", "Execution channel"));
         channelList = new LinearLayout(this);
         channelList.setOrientation(LinearLayout.VERTICAL);
         chcard.addView(channelList);
@@ -670,8 +1174,8 @@ public class MainActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        checkBtn = makeButton("1. 检查 Shizuku", C_BTN, C_TEXT);
-        permBtn = makeButton("2. 请求授权", C_BTN, C_TEXT);
+        checkBtn = makeButton(tr("1. 检查 Shizuku", "1. Check Shizuku"), C_BTN, C_TEXT);
+        permBtn = makeButton(tr("2. 请求授权", "2. Request permission"), C_BTN, C_TEXT);
         LinearLayout.LayoutParams rlp1 = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         rlp1.rightMargin = dp(8);
@@ -685,8 +1189,11 @@ public class MainActivity extends Activity {
         rowlp.bottomMargin = dp(8);
         root.addView(row, rowlp);
 
-        runBtn = makeButton("3. 开始提权", C_ACCENT, C_BG);
-        runBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        runBtn = makeButton(tr("开始提权", "Start root"), C_ACCENT, C_ACCENT_FG);
+        runBtn.setTextSize(20);
+        runBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        runBtn.setMinHeight(dp(72));
+        runBtn.setPadding(dp(18), dp(18), dp(18), dp(18));
         LinearLayout.LayoutParams runlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -695,7 +1202,7 @@ public class MainActivity extends Activity {
 
         // ---- 临时 root 管理工具 ----
         LinearLayout mcard = addCard(root);
-        addSection(mcard, "临时 root 管理工具");
+        addSection(mcard, tr("临时 root 管理工具", "Temporary root manager"));
         managerSummary = new TextView(this);
         managerSummary.setTextColor(C_TEXT);
         managerSummary.setTextSize(12);
@@ -706,24 +1213,9 @@ public class MainActivity extends Activity {
         mcard.addView(managerList);
         addNote(mcard, "KernelSU 使用内置官方载荷；其他管理器会在提权时从已安装的 APK 中提取匹配的 ksud 和 LKM。未安装项可点击打开下载页，安装后重新打开 APP 即可选择。切换后从下一次提权开始生效。");
 
-        // ---- 支持机型 ----
-        LinearLayout modelCard = addCard(root);
-        addSection(modelCard, "支持机型");
-        addNote(modelCard, "已验证机型（当前 APP 内置 g142 完整载荷）：");
-        for (String[] m : MODELS) {
-            addModelRow(modelCard, m[0], m[1], m[2], m[3]);
-        }
-        addNote(modelCard, "实验适配机型（来自公开机型/内核映射，当前未内置对应内核的完整载荷，"
-                + "需要匹配 profile/LKM 并实机验证）：");
-        for (String[] m : EXPERIMENTAL_MODELS) {
-            addModelRow(modelCard, m[0], m[1], m[2], m[3]);
-        }
-        addNote(modelCard, "主链 99491 当前只有 g142 为完整验证载荷；实验机型是否可用取决于"
-                + "实际内核 build，不能仅凭机型名判断。");
-
         // ---- 内核载荷 ----
         LinearLayout kcard = addCard(root);
-        addSection(kcard, "内核载荷");
+        addSection(kcard, tr("内核载荷", "Kernel payload"));
         String kernel = currentKernel();
         addPair(kcard, "设备", deviceName(), C_TEXT);
         kernelValue = addPair(kcard, "当前内核", kernel, C_TEXT);
@@ -731,18 +1223,14 @@ public class MainActivity extends Activity {
         payloadValue = addPair(kcard, "载荷来源", "", C_TEXT);
         modeValue = addPair(kcard, "利用模式", "", C_TEXT);
         addNote(kcard, "已验证 1 个 · 上游实验适配 " + (KERNELS.length - 1) + " 个");
-        addSection(kcard, "支持内核");
-        for (String[] k : KERNELS) {
-            addKernelRow(kcard, kernel, k);
-        }
-        addNote(kcard, "以上为 CVE-2026-99491 的内核 profile：仅 g142 内置完整载荷，其他内核仅用于展示适配。"
-                + "备用链 53361 支持 g142，98260 支持 g142 / g3a7ac / gfde；管理器 LKM 由所选管理器提供。");
+        addNote(kcard, "主链 99491 仅 g142 内置完整载荷；备用链 53361 支持 g142，"
+                + "98260 支持 g142 / g3a7ac / gfde。机型/内核完整列表在“检查数据库”中。");
 
         // ---- 清理 ----
         LinearLayout ccard = addCard(root);
-        addSection(ccard, "临时文件清理");
+        addSection(ccard, tr("临时文件清理", "Temporary file cleanup"));
         addNote(ccard, "清理 /data/local/tmp 中由临时 root 产生的文件：99491/53361 工作目录、脚本、载荷缓存，以及 MagicRoot/TimerRoot 等工具残留和启动镜像转储。\n不会删除 /data/adb、KernelSU 管理器数据和个人文件；当前开机的安全标记会保留。");
-        cleanBtn = makeButton("清理临时文件", C_BTN, C_TEXT);
+        cleanBtn = makeButton(tr("清理临时文件", "Clean temporary files"), C_BTN, C_TEXT);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -751,7 +1239,7 @@ public class MainActivity extends Activity {
 
         // ---- 日志 ----
         LinearLayout lcard = addCard(root);
-        addSection(lcard, "运行日志");
+        addSection(lcard, tr("运行日志", "Run log"));
         log = new TextView(this);
         log.setTextColor(C_TEXT);
         log.setTextSize(10);
@@ -1204,17 +1692,17 @@ public class MainActivity extends Activity {
     private void updateChannelButtons() {
         if (checkBtn == null || permBtn == null) return;
         if (Shell.isAdb()) {
-            checkBtn.setText("1. 配对无线调试");
-            permBtn.setText("2. 连接无线调试");
-            if (runBtn != null) runBtn.setText("3. 开始提权");
+            checkBtn.setText(tr("1. 配对无线调试", "1. Pair wireless debugging"));
+            permBtn.setText(tr("2. 连接无线调试", "2. Connect wireless debugging"));
+            if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
         } else if (Shell.isUsb()) {
-            checkBtn.setText("1. USB 调试说明");
-            permBtn.setText("2. 复制 Windows 命令");
-            if (runBtn != null) runBtn.setText("3. 复制 Linux/macOS 命令");
+            checkBtn.setText(tr("1. USB 调试说明", "1. USB debugging help"));
+            permBtn.setText(tr("2. 复制 Windows 命令", "2. Copy Windows command"));
+            if (runBtn != null) runBtn.setText(tr("复制 Linux/macOS 命令", "Copy Linux/macOS command"));
         } else {
-            checkBtn.setText("1. 检查 Shizuku");
-            permBtn.setText("2. 请求授权");
-            if (runBtn != null) runBtn.setText("3. 开始提权");
+            checkBtn.setText(tr("1. 检查 Shizuku", "1. Check Shizuku"));
+            permBtn.setText(tr("2. 请求授权", "2. Request permission"));
+            if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
         }
     }
 
@@ -1352,58 +1840,327 @@ public class MainActivity extends Activity {
     private void showSettingsDialog() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(20);
+        int p = dp(18);
         box.setPadding(p, p, p, p);
 
-        TextView info = new TextView(this);
-        String patch = Build.VERSION.SECURITY_PATCH;
-        if (patch == null || patch.isEmpty()) patch = "未知";
-        String buildDate = "未知";
-        try {
-            buildDate = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                    .format(new Date(Build.TIME));
-        } catch (Throwable ignored) {}
-        info.setText("软件版本：" + appVersionLabel()
-                + "\n更新日期：" + appUpdateDate()
-                + "\n应用包名：" + getPackageName()
-                + "\n安全补丁：" + patch + "\n系统构建：" + buildDate
-                + "\n\n临时 root 仅当前开机有效。");
-        info.setTextColor(C_TEXT);
-        info.setTextSize(12);
-        info.setLineSpacing(0f, 1.25f);
-        info.setPadding(dp(14), dp(14), dp(14), dp(14));
-        info.setBackground(rounded(C_ROW, C_STROKE, 14));
-        box.addView(info);
-
-        Button downloads = makeButton("运行软件下载", C_BTN, C_TEXT);
-        box.addView(downloads, dialogButtonParams());
-        downloads.setOnClickListener(new View.OnClickListener() {
+        addSettingsButton(box, tr("运行软件下载", "Runtime tools download"),
+                new View.OnClickListener() {
             public void onClick(View v) {
                 showRuntimeDownloadsDialog();
             }
         });
-
-        Button update = makeButton("软件更新", C_BTN, C_TEXT);
-        box.addView(update, dialogButtonParams());
-        update.setOnClickListener(new View.OnClickListener() {
+        addSettingsButton(box, tr("语言：简体中文", "Language: English"),
+                new View.OnClickListener() {
             public void onClick(View v) {
-                checkForUpdate();
+                showLanguageDialog();
             }
         });
-
-        Button about = makeButton("关于本软件", C_BTN, C_TEXT);
-        box.addView(about, dialogButtonParams());
-        about.setOnClickListener(new View.OnClickListener() {
+        addSettingsButton(box, lightTheme
+                        ? tr("主题：浅色", "Theme: Light")
+                        : tr("主题：深色", "Theme: Dark"),
+                new View.OnClickListener() {
+            public void onClick(View v) {
+                showThemeDialog();
+            }
+        });
+        addSettingsButton(box, tr("发送日志", "Share logs"),
+                new View.OnClickListener() {
+            public void onClick(View v) {
+                shareLogs();
+            }
+        });
+        addSettingsButton(box, tr("日志保存位置", "Log save location"),
+                new View.OnClickListener() {
+            public void onClick(View v) {
+                showLogLocationDialog();
+            }
+        });
+        addSettingsButton(box, tr("清除缓存", "Clear cache"),
+                new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearCache();
+            }
+        });
+        addSettingsButton(box, tr("关于", "About"),
+                new View.OnClickListener() {
             public void onClick(View v) {
                 showAboutDialog();
             }
         });
 
         new AlertDialog.Builder(this)
-                .setTitle("设置")
+                .setTitle(tr("设置", "Settings"))
                 .setView(box)
-                .setPositiveButton("关闭", null)
+                .setPositiveButton(tr("关闭", "Close"), null)
                 .show();
+    }
+
+    private void addSettingsButton(LinearLayout box, String label, View.OnClickListener click) {
+        Button b = makeButton(label, C_BTN, C_TEXT);
+        box.addView(b, dialogButtonParams());
+        b.setOnClickListener(click);
+    }
+
+    private void showLanguageDialog() {
+        final String[] items = {"简体中文", "English"};
+        new AlertDialog.Builder(this)
+                .setTitle(tr("语言", "Language"))
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putBoolean("ui_english", which == 1).apply();
+                        recreate();
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private void showThemeDialog() {
+        final String[] items = {tr("深色", "Dark"), tr("浅色", "Light")};
+        new AlertDialog.Builder(this)
+                .setTitle(tr("主题", "Theme"))
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putBoolean("ui_light", which == 1).apply();
+                        recreate();
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private String logLocation() {
+        return getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getString("log_location", "app");
+    }
+
+    private File appLogDir() {
+        File base = getExternalFilesDir(null);
+        return new File(base == null ? getFilesDir() : base, "logs");
+    }
+
+    private String logFileName() {
+        return "honortemproot-"
+                + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date())
+                + ".txt";
+    }
+
+    private String logSnapshot() {
+        return "HonorTempRoot " + appVersionLabel() + "\n"
+                + "Device: " + deviceName() + "\n"
+                + "Kernel: " + currentKernel() + "\n"
+                + "--------------------------------\n"
+                + (buf.length() == 0 ? tr("暂无日志", "(no logs)") : buf.toString());
+    }
+
+    private void shareLogs() {
+        String text = logSnapshot();
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "HonorTempRoot " + appVersionLabel());
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        try {
+            startActivity(Intent.createChooser(send, tr("发送日志", "Share logs")));
+        } catch (Throwable t) {
+            showDialog(tr("发送失败", "Share failed"), String.valueOf(t));
+        }
+    }
+
+    private boolean saveLogFile(String location) {
+        String text = logSnapshot();
+        String name = logFileName();
+        try {
+            if ("download".equals(location)) {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/DSH-Go/logs");
+                Uri uri = getContentResolver().insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) throw new IllegalStateException("MediaStore insert failed");
+                OutputStream out = getContentResolver().openOutputStream(uri);
+                if (out == null) throw new IllegalStateException("openOutputStream failed");
+                try {
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                } finally {
+                    out.close();
+                }
+                Toast.makeText(this, tr("日志已保存到 DSH-Go/logs", "Log saved to DSH-Go/logs"),
+                        Toast.LENGTH_LONG).show();
+            } else {
+                File dir = appLogDir();
+                if (!dir.exists() && !dir.mkdirs()) {
+                    throw new IllegalStateException("mkdir " + dir);
+                }
+                File file = new File(dir, name);
+                FileOutputStream out = new FileOutputStream(file);
+                try {
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                } finally {
+                    out.close();
+                }
+                Toast.makeText(this, tr("日志已保存：", "Log saved: ") + file.getAbsolutePath(),
+                        Toast.LENGTH_LONG).show();
+            }
+            return true;
+        } catch (Throwable t) {
+            showDialog(tr("保存日志失败", "Failed to save log"), String.valueOf(t));
+            return false;
+        }
+    }
+
+    private void showLogLocationDialog() {
+        final String[] items = {
+                tr("应用日志目录", "App log directory"),
+                tr("DSH-Go 日志目录", "DSH-Go log directory")
+        };
+        int checked = "download".equals(logLocation()) ? 1 : 0;
+        new AlertDialog.Builder(this)
+                .setTitle(tr("日志保存位置", "Log save location"))
+                .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        String loc = which == 1 ? "download" : "app";
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putString("log_location", loc).apply();
+                        ((AlertDialog) d).dismiss();
+                        saveLogFile(loc);
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private void confirmClearCache() {
+        new AlertDialog.Builder(this)
+                .setTitle(tr("清除缓存", "Clear cache"))
+                .setMessage(tr("将删除 APP 缓存和已解压的提权载荷，不会删除日志、适配资料或用户文件。",
+                        "App cache and extracted root payloads will be removed. Logs, adapt files, and user files are kept."))
+                .setPositiveButton(tr("清除", "Clear"), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        clearCacheNow();
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private void clearCacheNow() {
+        deleteRecursive(getCacheDir());
+        deleteRecursive(getExternalCacheDir());
+        File ext = getExternalFilesDir(null);
+        if (ext != null) {
+            deleteRecursive(new File(ext, "bin"));
+            deleteRecursive(new File(ext, "bin53361"));
+            deleteRecursive(new File(ext, "bin98260"));
+        }
+        append("\n[*] " + tr("已清除缓存", "Cache cleared") + "\n");
+        Toast.makeText(this, tr("已清除缓存", "Cache cleared"), Toast.LENGTH_SHORT).show();
+    }
+
+    private static void deleteRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) for (File c : children) deleteRecursive(c);
+        }
+        try { f.delete(); } catch (Throwable ignored) {}
+    }
+
+    private void showPowerMenu() {
+        final String[] labels = new String[]{
+                tr("关机", "Power off"),
+                tr("重启", "Reboot"),
+                tr("软重启", "Soft reboot"),
+                tr("关闭屏幕", "Turn screen off"),
+                tr("重启至恢复模式", "Reboot to recovery"),
+                tr("重启至 Fastboot", "Reboot to fastboot")
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(tr("电源", "Power"))
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        confirmPowerAction(which);
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private void confirmPowerAction(final int which) {
+        String title;
+        String message;
+        final String cmd;
+        switch (which) {
+            case 0:
+                title = tr("关机", "Power off");
+                message = tr("将关闭手机；临时 root 和本次开机的内核模块状态会丢失。确认继续？",
+                        "The phone will power off. Temporary root and the current boot's kernel module state will be lost. Continue?");
+                cmd = "svc power shutdown";
+                break;
+            case 1:
+                title = tr("重启", "Reboot");
+                message = tr("将重启手机；临时 root 会失效。确认继续？",
+                        "The phone will reboot. Temporary root will be lost. Continue?");
+                cmd = "svc power reboot";
+                break;
+            case 2:
+                title = tr("软重启", "Soft reboot");
+                message = tr("将重启 Android 框架（软重启）；部分设备需要 root 权限才能执行。确认继续？",
+                        "Android framework will soft reboot. Some devices require root. Continue?");
+                cmd = "setprop ctl.restart zygote";
+                break;
+            case 3:
+                title = tr("关闭屏幕", "Turn screen off");
+                message = tr("只关闭屏幕，不会结束当前进程。确认继续？",
+                        "Only the screen will be turned off. Running processes stay alive. Continue?");
+                cmd = "input keyevent 223";
+                break;
+            case 4:
+                title = tr("重启至恢复模式", "Reboot to recovery");
+                message = tr("将重启到 Recovery；临时 root 会失效。确认继续？",
+                        "The phone will reboot to recovery. Temporary root will be lost. Continue?");
+                cmd = "svc power reboot recovery";
+                break;
+            default:
+                title = tr("重启至 Fastboot", "Reboot to fastboot");
+                message = tr("将重启到 Fastboot / Bootloader；临时 root 会失效。确认继续？",
+                        "The phone will reboot to fastboot/bootloader. Temporary root will be lost. Continue?");
+                cmd = "svc power reboot fastboot";
+                break;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(tr("执行", "Run"), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        executePowerAction(cmd, title);
+                    }
+                })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+    }
+
+    private void executePowerAction(final String cmd, final String title) {
+        if (!Shell.ready()) {
+            showDialog(tr("无法执行", "Cannot run"),
+                    tr("请先连接 Shizuku 或无线调试。",
+                            "Connect Shizuku or wireless debugging first."));
+            return;
+        }
+        append("\n--- " + title + " ---\n");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    String out = Shell.exec("su -c '" + cmd + "' 2>/dev/null || " + cmd);
+                    append(firstLine(out) + "\n");
+                } catch (Throwable t) {
+                    append("[-] " + title + ": " + t + "\n");
+                }
+            }
+        }).start();
     }
 
     private LinearLayout.LayoutParams dialogButtonParams() {
@@ -1635,23 +2392,56 @@ public class MainActivity extends Activity {
     }
 
     private void showAboutDialog() {
-        String msg = "荣耀临时 root 工具\n"
-                + "软件版本：" + appVersionLabel() + "\n"
-                + "应用包名：" + getPackageName() + "\n\n"
-                + "说明：主链为 CVE-2026-99491；备用链为 CVE-2026-53361（g142）和 "
-                + "CVE-2026-98260（g142/g3a7ac/gfde）。\n"
-                + "99491 仅 g142 完整验证；98260 公开验证为 MagicPad 3 Pro（YLP-W00）。"
-                + "其他内核和机型条目需要匹配对应载荷并自行验证。\n\n"
-                + "运行通道：Shizuku、无线调试（免 Shizuku）、USB 调试（电脑命令）。\n"
-                + "USB 调试由电脑通过 ADB 运行提权脚本，不需要手机上的 Shizuku。\n\n"
-                + "注意：临时 root 仅在当前开机有效，重启后失效；同一开机周期只能执行一次，"
-                + "失败后请重启并等待至少 5 分钟。提权时请保持亮屏，不要触摸屏幕或切换应用。\n\n"
-                + "本工具仅用于本人或已获明确授权的设备上的安全研究与学习。\n\n"
-                + "项目地址：https://github.com/LJ6776/HonorTempRoot";
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(18);
+        box.setPadding(p, p, p, p);
+        String patch = Build.VERSION.SECURITY_PATCH;
+        if (patch == null || patch.isEmpty()) patch = "—";
+        String buildDate = "—";
+        try {
+            buildDate = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                    .format(new Date(Build.TIME));
+        } catch (Throwable ignored) {}
+        TextView info = new TextView(this);
+        info.setText("HonorTempRoot\n"
+                + tr("软件版本：", "Version: ") + appVersionLabel() + "\n"
+                + tr("应用包名：", "Package: ") + getPackageName() + "\n"
+                + tr("安全补丁：", "Security patch: ") + patch + "\n"
+                + tr("系统构建：", "System build: ") + buildDate + "\n\n"
+                + tr("临时 root 仅当前开机有效，重启后失效。\n"
+                        + "仅用于本人或已获明确授权的设备上的安全研究与学习。\n\n"
+                        + "更新在 GitHub Releases 发布。",
+                        "Temporary root is valid for this boot only and is lost after reboot.\n"
+                                + "Use only on your own or explicitly authorized devices.\n\n"
+                                + "Updates are published on GitHub Releases."));
+        info.setTextColor(C_TEXT);
+        info.setTextSize(12);
+        info.setLineSpacing(0f, 1.25f);
+        info.setPadding(dp(14), dp(14), dp(14), dp(14));
+        info.setBackground(rounded(C_ROW, C_STROKE, 14));
+        box.addView(info);
+
+        Button update = makeButton(tr("检查更新", "Check for updates"), C_BTN, C_TEXT);
+        box.addView(update, dialogButtonParams());
+        update.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                checkForUpdate();
+            }
+        });
+
+        Button github = makeButton(tr("GitHub 项目", "GitHub repository"), C_BTN, C_TEXT);
+        box.addView(github, dialogButtonParams());
+        github.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openDownloadUrl(GITHUB_URL, "GitHub");
+            }
+        });
+
         new AlertDialog.Builder(this)
-                .setTitle("关于本软件")
-                .setMessage(msg)
-                .setPositiveButton("关闭", null)
+                .setTitle(tr("关于", "About"))
+                .setView(box)
+                .setPositiveButton(tr("关闭", "Close"), null)
                 .show();
     }
 
@@ -2171,7 +2961,15 @@ public class MainActivity extends Activity {
             public void run() {
                 String text = s.startsWith("状态：") ? s.substring(3) : s;
                 status.setText(text);
-                status.setTextColor(Color.parseColor(color));
+                if ("#A8D5BA".equals(color)) {
+                    status.setTextColor(C_ACCENT);
+                } else if ("#D8B36C".equals(color)) {
+                    status.setTextColor(C_WARN);
+                } else if ("#D88F8F".equals(color)) {
+                    status.setTextColor(C_RED);
+                } else {
+                    status.setTextColor(Color.parseColor(color));
+                }
             }
         });
     }
@@ -2262,7 +3060,7 @@ public class MainActivity extends Activity {
             sc.setVerticalScrollBarEnabled(false);
             TextView term = new TextView(this);
             term.setText(buf.toString());
-            term.setTextColor(Color.parseColor("#C9D3DB"));
+            term.setTextColor(C_TEXT);
             term.setTextSize(11);
             term.setTypeface(Typeface.MONOSPACE);
             term.setLineSpacing(0f, 1.16f);
