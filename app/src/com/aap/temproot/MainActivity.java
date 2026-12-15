@@ -360,6 +360,40 @@ public class MainActivity extends Activity {
         return states;
     }
 
+    private GradientDrawable circleButtonBackground(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        g.setStroke(dp(1), C_STROKE);
+        return g;
+    }
+
+    private Drawable iconButtonBackground() {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{-android.R.attr.state_enabled},
+                circleButtonBackground(Color.parseColor("#111518")));
+        states.addState(new int[]{android.R.attr.state_pressed},
+                circleButtonBackground(Color.parseColor("#20272D")));
+        states.addState(new int[0], circleButtonBackground(C_BTN));
+        return states;
+    }
+
+    private Button makeIconButton(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(C_TEXT);
+        b.setTextSize(18);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(0, 0, 0, 0);
+        b.setMinWidth(0);
+        b.setMinHeight(0);
+        b.setIncludeFontPadding(false);
+        b.setStateListAnimator(null);
+        b.setBackground(iconButtonBackground());
+        return b;
+    }
+
     private GradientDrawable dotIndicator(int color) {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
@@ -531,16 +565,14 @@ public class MainActivity extends Activity {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        Button settingsBtn = makeButton("⚙", C_BTN, C_TEXT);
-        settingsBtn.setTextSize(18);
-        settingsBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+        Button settingsBtn = makeIconButton("⚙");
         settingsBtn.setContentDescription("设置");
         settingsBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 showSettingsDialog();
             }
         });
-        topRow.addView(settingsBtn);
+        topRow.addView(settingsBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
         View topSpacer = new View(this);
         topRow.addView(topSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
         TextView topVersion = new TextView(this);
@@ -557,7 +589,7 @@ public class MainActivity extends Activity {
         root.addView(topRow, topRowLp);
 
         TextView eyebrow = new TextView(this);
-        eyebrow.setText("CVE-2026-99491  /  TEMPORARY ROOT");
+        eyebrow.setText("HONOR  /  TEMPORARY ROOT");
         eyebrow.setTextColor(C_ACCENT);
         eyebrow.setTextSize(10);
         eyebrow.setLetterSpacing(0.14f);
