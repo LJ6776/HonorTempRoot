@@ -1,0 +1,77 @@
+# HonorTempRoot
+
+荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
+
+当前应用包名：`com.aap.temproot`  
+当前版本：`v1.32 (33)`
+
+项目地址：<https://github.com/LJ6776/HonorTempRoot>
+
+> 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## 功能
+
+- 运行通道：
+  - Shizuku
+  - 无线调试（免 Shizuku）
+  - USB 调试（电脑命令，目前仅支持 CVE-2026-99491）
+- 漏洞链：
+  - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：已验证 g142。
+  - **CVE-2026-98260**（实验备用，NVD 公开日期 2026-10-06）：支持 g142 / g3a7ac / gfde。
+  - **CVE-2026-53361**（实验备用，NVD 公开日期 2026-07-04）：当前仅 g142。
+- 漏洞链按“公开日期从新到旧”排列；卡片中同时展示本机安全补丁、系统构建日期与按日期粗判的时效性参考。
+- 支持 KernelSU、KernelSU Next、SukiSU Ultra、SukiSU Nova。
+- 提权过程中显示居中的代码执行弹窗；成功后向下滑出并回到主页面。
+- 左上角设置图标：打开设置弹窗，内含运行软件下载页和软件更新检查。
+- 运行软件下载页可下载 Shizuku、Shizuku-Next 及 KernelSU 系管理器。
+
+## 当前支持范围
+
+### CVE-2026-99491
+
+- 已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00），g142 内核。
+- 实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70。
+- 当前仅 g142 内置完整 99491 载荷，其他内核条目为公开映射/实验 profile，需要匹配载荷并实机验证。
+
+### CVE-2026-98260
+
+- 已验证：荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00），g142 / g3a7ac / gfde。
+- 实验适配：荣耀 WIN（AAP-AN00，g142）、荣耀 Magic9（MLY-AN00，g142/g3a7ac）、荣耀 Magic8 Pro（BKQ-AN10，g3a7ac）、荣耀 WIN RT2（BRT-AN00，g3a7ac）。
+- 需要 KernelSU 官方管理器。当前只在 YLP-W00 上公开验证，其他机型需要实测。
+
+### CVE-2026-53361
+
+- 当前引擎仅 g142。
+- 公开验证目标为 YLP-W00；AAP-AN00 上此前未验证成功，作为实验备用链提供。
+- 需要 KernelSU 官方管理器。
+
+## 构建
+
+需要 JDK、Android SDK Platform 34、Build Tools 34.0.0 和本机 Android 环境。
+
+```bash
+./build.sh
+```
+
+产物：
+
+```text
+out/荣耀临时 root 工具.apk
+```
+
+说明：仓库不包含用于发布签名的 `app.keystore`。如需从源码构建，请自行提供 keystore，或修改 `build.sh` 使用自己的签名配置。不要提交签名密钥。
+
+## 更新
+
+应用内设置中的“软件更新”会查询本仓库 GitHub Releases 的最新版本，并打开对应的发布页。
+
+## 第三方研究来源
+
+- CVE-2026-98260 相关公开适配：[woshigenm/CVE-2026-98260](https://github.com/woshigenm/CVE-2026-98260)
+- CVE-2026-53361 研究：[Aoki-Shinshi/CVE-2026-53361](https://github.com/Aoki-Shinshi/CVE-2026-53361)
+- KernelSU 系管理器与临时 root 生态的公开资料：[HOneClick](https://github.com/superboyyy/HOneClick)
+- 应用内 `app/assets/cve98260`、`app/assets/cve53361` 保留了相应许可证和第三方声明。
+
+## 免责声明
+
+本项目不保证漏洞链在所有固件或内核版本上可用；日期时效性只作为粗略参考，最终应以目标内核实测为准。请勿用于未经授权的设备。

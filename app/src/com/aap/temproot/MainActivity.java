@@ -1,0 +1,2945 @@
+package com.aap.temproot;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.app.NotificationManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.PackageInfo;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.net.Uri;
+import android.system.Os;
+import android.system.StructUtsname;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.animation.AccelerateInterpolator;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import org.json.JSONObject;
+
+public class MainActivity extends Activity {
+    private static final int REQ = 1001;
+    private static final int REQ_NOTIF = 1002;
+    private static final String NSD_PAIR_TYPE = "_adb-tls-pairing._tcp.";
+    private static final String NSD_CONNECT_TYPE = "_adb-tls-connect._tcp.";
+    private static final String WORK = "/data/local/tmp/cve99491";
+    private static final String REL =
+            "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k";
+    private static final int MIN_UPTIME_SEC = 300;
+
+    private static final int C_BG = Color.parseColor("#090B0D");
+    private static final int C_CARD = Color.parseColor("#101316");
+    private static final int C_STROKE = Color.parseColor("#1E252B");
+    private static final int C_TEXT = Color.parseColor("#ECF0F2");
+    private static final int C_MUTED = Color.parseColor("#7E8993");
+    private static final int C_ACCENT = Color.parseColor("#A8D5BA");
+    private static final int C_ACCENT_DIM = Color.parseColor("#2A4035");
+    private static final int C_WARN = Color.parseColor("#D8B36C");
+    private static final int C_RED = Color.parseColor("#D88F8F");
+    private static final int C_BTN = Color.parseColor("#171C20");
+    private static final int C_ROW = Color.parseColor("#0D1013");
+    private static final int C_ROW_CURRENT = Color.parseColor("#15211A");
+
+    // release, device/source label, status, verified flag
+    private static final String[][] KERNELS = {
+            {"6.12.58-android16-6-g142ddad31e60-abogki576095858-4k",
+                    "HONOR YLP-W00 / AAP-AN00", "已验证", "1"},
+            {"6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.12.81-android16-6-g52d15df5db87-abogki576042287-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.12.38-android16-5-g4b3671e1f5b7-abogki460618149-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.12.23-android16-5-gcd85666d7884-abogki452537391-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.18.21-android17-5-gfee2325de189-abogki572422516-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.18.21-android17-5-g928d1bb4f1d7-abogki542339678-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.6.89-android15-8-g082e5a98dac1-abogki463734347-4k",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.1.157-android14-11-g12ec16899c1d",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.1.157-android14-11-g19a495a97bff",
+                    "上游实验适配", "实验适配", "0"},
+            {"6.1.157-android14-11-g2646292297b1",
+                    "上游实验适配", "实验适配", "0"}
+    };
+
+    // device name, model code, verification note, kernel short build
+    private static final String[][] MODELS = {
+            {"荣耀 WIN", "AAP-AN00", "当前设备 · 已验证", "g142"},
+            {"荣耀 MagicPad 3 Pro 13.3 英寸", "YLP-W00", "上游已验证", "g142"}
+    };
+
+    // Public model/kernel mappings; these are experimental until a matching
+    // payload is validated on the exact kernel build.
+    private static final String[][] EXPERIMENTAL_MODELS = {
+            {"荣耀 Magic9", "MLY-AN00", "实验适配", "g142 / g3a7ac"},
+            {"荣耀 Magic9 Pro Max", "WKL-AN20 / WKL-AN80", "实验适配", "g928 / gfee"},
+            {"荣耀 Magic8 Pro Air", "LDY-AN00", "实验适配", "g4b36"},
+            {"荣耀 Magic8 Pro", "BKQ-AN10", "实验适配", "g3a7ac"},
+            {"荣耀 WIN RT", "AAK-AN00", "实验适配", "g082e5"},
+            {"荣耀 WIN RT2", "BRT-AN00", "实验适配", "g3a7ac"},
+            {"荣耀 GT", "AMG-AN00", "实验适配", "g264"},
+            {"荣耀 X70", "MTN-AN00", "实验适配", "g19a"}
+    };
+    private static final String AAP_MODEL = "AAP-AN00";
+    private static final String CHAIN_99491 = "cve99491";
+    private static final String CHAIN_53361 = "cve53361";
+    private static final String CHAIN_98260 = "cve98260";
+    private static final String CVE_DATE_99491 = "2026-11-19";
+    private static final String CVE_DATE_98260 = "2026-10-06";
+    private static final String CVE_DATE_53361 = "2026-07-04";
+    private static final String UPDATE_REPO = "LJ6776/HonorTempRoot";
+    private static final String SHIZUKU_URL =
+            "https://github.com/RikkaApps/Shizuku/releases/latest";
+    private static final String SHIZUKU_NEXT_URL =
+            "https://github.com/rushiranpise/Shizuku-Next/releases/latest";
+    private static final String[] KERNELS_98260 = {
+            REL,
+            "6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k",
+            "6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k"
+    };
+
+    // name, package, engine flavor, official download page
+    private static final String[][] MANAGER_CANDIDATES = {
+            {"KernelSU", "me.weishu.kernelsu", "kernelsu",
+                    "https://github.com/tiann/KernelSU/releases/latest"},
+            {"KernelSU Next", "com.rifsxd.ksunext", "next",
+                    "https://github.com/KernelSU-Next/KernelSU-Next/releases/latest"},
+            {"SukiSU Ultra", "com.sukisu.ultra", "sukisu",
+                    "https://sukisu.org/"},
+            {"SukiSU Nova", "com.sukisu.nova", "nova",
+                    "https://github.com/SukiSU-Nova/SukiSU-Nova/releases/latest"}
+    };
+    private static final String KERNELSU_PKG = "me.weishu.kernelsu";
+
+    private static final class ManagerInfo {
+        final String name, pkg, flavor, version, url;
+        final boolean installed;
+        ManagerInfo(String name, String pkg, String flavor, String version, boolean installed,
+                    String url) {
+            this.name = name;
+            this.pkg = pkg;
+            this.flavor = flavor;
+            this.version = version == null ? "" : version;
+            this.installed = installed;
+            this.url = url;
+        }
+    }
+
+    private TextView log, status;
+    private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport;
+    private TextView chainTime;
+    private TextView kernelValue;
+    private LinearLayout managerList, channelList, chainList;
+    private final List<ManagerInfo> managers = new ArrayList<>();
+    private int selectedManager = -1;
+    private String selectedChain = CHAIN_99491;
+    private Button runBtn, checkBtn, permBtn, cleanBtn;
+    private boolean pendingStartPair;
+    private NsdManager nsdManager;
+    private NsdManager.DiscoveryListener pairDiscovery;
+    private Runnable pairDiscoveryTimeout;
+    private boolean pairDiscoveryRunning;
+    private NsdManager.DiscoveryListener connectDiscovery;
+    private Runnable connectDiscoveryTimeout;
+    private boolean connectDiscoveryRunning;
+    private long lastAutoConnectPairTime;
+    private long lastPairResultTime;
+    private Dialog execDialog;
+    private FrameLayout execOverlay;
+    private View execCard;
+    private ScrollView execScroll;
+    private TextView execLog, execTitle, execStatus;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final StringBuilder buf = new StringBuilder();
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Shell.init(this);
+        Shell.setMode(getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getInt("channel", Shell.MODE_SHIZUKU));
+        selectedChain = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getString("chain", CHAIN_99491);
+        if (!CHAIN_53361.equals(selectedChain) && !CHAIN_98260.equals(selectedChain)) {
+            selectedChain = CHAIN_99491;
+        }
+        SharedPreferences bootPrefs = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (bootPrefs.getInt("adb_cleanup_v13", 0) < 1) {
+            // Remove stale test pairing endpoints left by the development harness.
+            bootPrefs.edit()
+                    .remove("adb_host")
+                    .remove("adb_pair_port")
+                    .remove("adb_connect_port")
+                    .remove("pair_result_ok")
+                    .remove("pair_result_error")
+                    .remove("pair_result_time")
+                    .putInt("adb_cleanup_v13", 1)
+                    .apply();
+            PairNotifier.cancelAll(this);
+        }
+        PairNotifier.ensureChannel(this);
+        lastPairResultTime = bootPrefs.getLong("pair_result_time", 0);
+        loadManagers();
+        buildUi();
+        String kernel = currentKernel();
+        if (Shell.isAdb()) {
+            if (LocalAdb.isConnected()) {
+                setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            } else {
+                setStatus("状态：无线调试未连接，请先配对/连接", "#D8B36C");
+            }
+        } else if (Shell.isUsb()) {
+            setStatus("状态：USB 调试：复制电脑命令并在电脑终端运行", "#D8B36C");
+        } else if (REL.equals(kernel)) {
+            setStatus("状态：内核已匹配 g142，等待检查 Shizuku", "#D8B36C");
+        } else {
+            setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
+        }
+        append("提示：Shizuku 或无线调试通道任选其一；重启后请至少等待 5 分钟再提权。\n");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        long t = sp.getLong("pair_result_time", 0);
+        if (t > lastPairResultTime) {
+            lastPairResultTime = t;
+            boolean ok = sp.getBoolean("pair_result_ok", false);
+            String err = sp.getString("pair_result_error", "");
+            if (ok) {
+                append("[*] 无线调试配对成功\n");
+                setStatus("状态：配对成功，请点「2. 连接无线调试」", "#A8D5BA");
+            } else {
+                append("[-] 无线调试配对失败"
+                        + (err == null || err.isEmpty() ? "" : ": " + err) + "\n");
+                setStatus("状态：配对失败，请重试", "#D88F8F");
+            }
+        }
+        maybeAutoConnectAfterPair();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopPairDiscovery();
+        stopConnectDiscovery();
+        if (execDialog != null) {
+            try { execDialog.dismiss(); } catch (Throwable ignored) {}
+            cleanupExecDialog();
+        }
+        super.onDestroy();
+    }
+
+    private void loadManagers() {
+        managers.clear();
+        for (String[] c : MANAGER_CANDIDATES) {
+            boolean installed = false;
+            String version = "";
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(c[1], 0);
+                installed = true;
+                version = pi.versionName;
+            } catch (Throwable ignored) {
+                // Kept in the list as "未安装" so supported managers stay visible.
+            }
+            managers.add(new ManagerInfo(c[0], c[1], c[2], version, installed, c[3]));
+        }
+        selectedManager = -1;
+        String saved = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getString("manager", "");
+        for (int i = 0; i < managers.size(); i++) {
+            if (managers.get(i).installed && managers.get(i).pkg.equals(saved)) {
+                selectedManager = i;
+                break;
+            }
+        }
+        if (selectedManager < 0) {
+            for (int i = 0; i < managers.size(); i++) {
+                if (managers.get(i).installed) {
+                    selectedManager = i;
+                    break;
+                }
+            }
+        }
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private static String currentKernel() {
+        try {
+            StructUtsname u = Os.uname();
+            if (u.release != null && u.release.length() > 0) return u.release;
+        } catch (Throwable ignored) {}
+        return System.getProperty("os.version", "unknown");
+    }
+
+    private static String deviceName() {
+        return Build.MANUFACTURER + " " + Build.MODEL;
+    }
+
+    private GradientDrawable rounded(int color, int strokeColor) {
+        return rounded(color, strokeColor, 16);
+    }
+
+    private GradientDrawable rounded(int color, int strokeColor, int radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radiusDp));
+        if (strokeColor != 0) g.setStroke(dp(1), strokeColor);
+        return g;
+    }
+
+    private GradientDrawable cardBackground() {
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor("#12171A"), Color.parseColor("#0E1215")});
+        g.setCornerRadius(dp(22));
+        g.setStroke(dp(1), C_STROKE);
+        return g;
+    }
+
+    private Drawable buttonBackground(int bg) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{-android.R.attr.state_enabled},
+                rounded(bg == C_ACCENT
+                                ? Color.parseColor("#3B4F43") : Color.parseColor("#111518"),
+                        0, 15));
+        int pressed = (bg == C_ACCENT)
+                ? Color.parseColor("#93C3A8") : Color.parseColor("#20272D");
+        states.addState(new int[]{android.R.attr.state_pressed},
+                rounded(pressed, 0, 15));
+        states.addState(new int[0],
+                rounded(bg, bg == C_ACCENT ? 0 : C_STROKE, 15));
+        return states;
+    }
+
+    private GradientDrawable dotIndicator(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        return d;
+    }
+
+    private LinearLayout addCard(LinearLayout parent) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(cardBackground());
+        int p = dp(18);
+        card.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(14);
+        parent.addView(card, lp);
+        return card;
+    }
+
+    private void addSection(LinearLayout card, String text) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        View bar = new View(this);
+        bar.setBackground(rounded(C_ACCENT, 0, 2));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(14), dp(2));
+        blp.rightMargin = dp(8);
+        row.addView(bar, blp);
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(C_MUTED);
+        t.setTextSize(12);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setLetterSpacing(0.08f);
+        row.addView(t);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(2);
+        rlp.bottomMargin = dp(10);
+        card.addView(row, rlp);
+    }
+
+    private void addNote(LinearLayout card, String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(C_MUTED);
+        t.setTextSize(12);
+        t.setLineSpacing(0f, 1.25f);
+        t.setPadding(0, dp(2), 0, dp(4));
+        card.addView(t);
+    }
+
+    private TextView addPair(LinearLayout card, String key, String value, int valueColor) {
+        TextView k = new TextView(this);
+        k.setText(key);
+        k.setTextColor(C_MUTED);
+        k.setTextSize(10);
+        k.setLetterSpacing(0.06f);
+        k.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        k.setPadding(0, dp(5), 0, 0);
+        card.addView(k);
+        TextView v = new TextView(this);
+        v.setText(value);
+        v.setTextColor(valueColor);
+        v.setTextSize(13);
+        v.setTypeface(Typeface.MONOSPACE);
+        v.setPadding(0, 0, 0, dp(2));
+        card.addView(v);
+        return v;
+    }
+
+    private Button makeButton(String text, int bg, int fg) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(fg);
+        b.setTextSize(14);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setBackground(buttonBackground(bg));
+        b.setPadding(dp(16), dp(12), dp(16), dp(12));
+        b.setMinHeight(0);
+        b.setMinWidth(0);
+        b.setIncludeFontPadding(false);
+        b.setStateListAnimator(null);
+        return b;
+    }
+
+    private void addKernelRow(LinearLayout card, String currentKernel, String[] item) {
+        boolean current = item[0].equals(currentKernel);
+        boolean verified = "1".equals(item[3]);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackground(rounded(current ? C_ROW_CURRENT : C_ROW,
+                current ? C_ACCENT_DIM : C_STROKE));
+        int p = dp(8);
+        row.setPadding(p, p, p, p);
+
+        TextView line1 = new TextView(this);
+        line1.setText((current ? "● " : "○ ") + item[0]);
+        line1.setTypeface(Typeface.MONOSPACE);
+        line1.setTextSize(10);
+        line1.setTextColor(current ? C_ACCENT : (verified ? C_TEXT : C_MUTED));
+        row.addView(line1);
+
+        TextView line2 = new TextView(this);
+        line2.setText((current ? "当前设备 · " : "") + item[1]
+                + " · 漏洞 CVE-2026-99491 · " + item[2]);
+        line2.setTextSize(11);
+        line2.setTextColor(current ? C_ACCENT : C_MUTED);
+        line2.setPadding(0, dp(2), 0, 0);
+        row.addView(line2);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(6);
+        card.addView(row, lp);
+    }
+
+    private void addModelRow(LinearLayout card, String name, String code,
+                             String note, String kernelShort) {
+        boolean current = Build.MODEL != null
+                && (code.equalsIgnoreCase(Build.MODEL)
+                || code.toUpperCase(Locale.ROOT).contains(Build.MODEL.toUpperCase(Locale.ROOT)));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackground(rounded(current ? C_ROW_CURRENT : C_ROW,
+                current ? C_ACCENT_DIM : C_STROKE));
+        int p = dp(10);
+        row.setPadding(p, p, p, p);
+
+        TextView line1 = new TextView(this);
+        line1.setText((current ? "● " : "○ ") + name + "（" + code + "）");
+        line1.setTextColor(current ? C_ACCENT : C_TEXT);
+        line1.setTextSize(13);
+        line1.setTypeface(Typeface.DEFAULT_BOLD);
+        row.addView(line1);
+
+        TextView line2 = new TextView(this);
+        line2.setText(note + " · 内核 " + kernelShort + " · CVE-2026-99491");
+        line2.setTextColor(current ? C_ACCENT : C_MUTED);
+        line2.setTextSize(11);
+        line2.setPadding(0, dp(2), 0, 0);
+        row.addView(line2);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(6);
+        card.addView(row, lp);
+    }
+
+    private void buildUi() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#0C1013"), C_BG}));
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        root.setPadding(p, p, p, p);
+        scroll.addView(root);
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+        Button settingsBtn = makeButton("⚙", C_BTN, C_TEXT);
+        settingsBtn.setTextSize(18);
+        settingsBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+        settingsBtn.setContentDescription("设置");
+        settingsBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showSettingsDialog();
+            }
+        });
+        topRow.addView(settingsBtn);
+        View topSpacer = new View(this);
+        topRow.addView(topSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        TextView topVersion = new TextView(this);
+        topVersion.setText(appVersionLabel());
+        topVersion.setTextColor(C_MUTED);
+        topVersion.setTextSize(10);
+        topVersion.setTypeface(Typeface.MONOSPACE);
+        topVersion.setGravity(Gravity.END);
+        topRow.addView(topVersion);
+        LinearLayout.LayoutParams topRowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        topRowLp.bottomMargin = dp(10);
+        root.addView(topRow, topRowLp);
+
+        TextView eyebrow = new TextView(this);
+        eyebrow.setText("CVE-2026-99491  /  TEMPORARY ROOT");
+        eyebrow.setTextColor(C_ACCENT);
+        eyebrow.setTextSize(10);
+        eyebrow.setLetterSpacing(0.14f);
+        eyebrow.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        root.addView(eyebrow);
+
+        TextView title = new TextView(this);
+        title.setText("荣耀临时 root 工具");
+        title.setTextColor(C_TEXT);
+        title.setTextSize(29);
+        title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        title.setPadding(0, dp(4), 0, 0);
+        root.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("仅本次开机有效 · 重启后需重新执行");
+        sub.setTextColor(C_MUTED);
+        sub.setTextSize(12);
+        sub.setLetterSpacing(0.02f);
+        sub.setPadding(0, dp(4), 0, dp(18));
+        root.addView(sub);
+
+        TextView statusLabel = new TextView(this);
+        statusLabel.setText("当前状态");
+        statusLabel.setTextColor(C_MUTED);
+        statusLabel.setTextSize(10);
+        statusLabel.setLetterSpacing(0.1f);
+        statusLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        stlp.bottomMargin = dp(6);
+        root.addView(statusLabel, stlp);
+
+        status = new TextView(this);
+        status.setText("等待操作");
+        status.setTextColor(C_MUTED);
+        status.setTextSize(14);
+        status.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        status.setPadding(dp(16), dp(14), dp(16), dp(14));
+        status.setBackground(rounded(C_ROW, C_STROKE, 18));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = dp(12);
+        root.addView(status, slp);
+
+        // ---- 漏洞链 ----
+        LinearLayout chainCard = addCard(root);
+        addSection(chainCard, "漏洞链");
+        chainList = new LinearLayout(this);
+        chainList.setOrientation(LinearLayout.VERTICAL);
+        chainCard.addView(chainList);
+        chainSupport = new TextView(this);
+        chainSupport.setTextColor(C_MUTED);
+        chainSupport.setTextSize(11);
+        chainSupport.setLineSpacing(0f, 1.25f);
+        chainSupport.setPadding(0, dp(4), 0, dp(2));
+        chainCard.addView(chainSupport);
+        chainTime = new TextView(this);
+        chainTime.setTextColor(C_MUTED);
+        chainTime.setTextSize(11);
+        chainTime.setLineSpacing(0f, 1.25f);
+        chainTime.setPadding(0, dp(4), 0, dp(2));
+        chainCard.addView(chainTime);
+        addNote(chainCard, "CVE-2026-53361 / 98260 为实验备用链，在 AAP-AN00 上尚未验证成功，"
+                + "失败可能导致重启，请谨慎。\n"
+                + "USB 调试模式目前只支持 99491。");
+
+        LinearLayout chcard = addCard(root);
+        addSection(chcard, "运行通道");
+        channelList = new LinearLayout(this);
+        channelList.setOrientation(LinearLayout.VERTICAL);
+        chcard.addView(channelList);
+        addNote(chcard, "Shizuku：启动并授权 Shizuku 后使用。\n"
+                + "无线调试：在开发者选项开启无线调试，首次输入配对码完成配对，然后输入连接端口即可免 Shizuku 运行。\n"
+                + "USB 调试：复制命令到电脑终端运行，由电脑通过 USB ADB 直接完成提权，不需要 Shizuku。");
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        checkBtn = makeButton("1. 检查 Shizuku", C_BTN, C_TEXT);
+        permBtn = makeButton("2. 请求授权", C_BTN, C_TEXT);
+        LinearLayout.LayoutParams rlp1 = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        rlp1.rightMargin = dp(8);
+        LinearLayout.LayoutParams rlp2 = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        row.addView(checkBtn, rlp1);
+        row.addView(permBtn, rlp2);
+        LinearLayout.LayoutParams rowlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowlp.bottomMargin = dp(8);
+        root.addView(row, rowlp);
+
+        runBtn = makeButton("3. 开始提权", C_ACCENT, C_BG);
+        runBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        LinearLayout.LayoutParams runlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        runlp.bottomMargin = dp(14);
+        root.addView(runBtn, runlp);
+
+        // ---- 临时 root 管理工具 ----
+        LinearLayout mcard = addCard(root);
+        addSection(mcard, "临时 root 管理工具");
+        managerSummary = new TextView(this);
+        managerSummary.setTextColor(C_TEXT);
+        managerSummary.setTextSize(12);
+        managerSummary.setPadding(0, dp(2), 0, dp(6));
+        mcard.addView(managerSummary);
+        managerList = new LinearLayout(this);
+        managerList.setOrientation(LinearLayout.VERTICAL);
+        mcard.addView(managerList);
+        addNote(mcard, "KernelSU 使用内置官方载荷；其他管理器会在提权时从已安装的 APK 中提取匹配的 ksud 和 LKM。未安装项可点击打开下载页，安装后重新打开 APP 即可选择。切换后从下一次提权开始生效。");
+
+        // ---- 支持机型 ----
+        LinearLayout modelCard = addCard(root);
+        addSection(modelCard, "支持机型");
+        addNote(modelCard, "已验证机型（当前 APP 内置 g142 完整载荷）：");
+        for (String[] m : MODELS) {
+            addModelRow(modelCard, m[0], m[1], m[2], m[3]);
+        }
+        addNote(modelCard, "实验适配机型（来自公开机型/内核映射，当前未内置对应内核的完整载荷，"
+                + "需要匹配 profile/LKM 并实机验证）：");
+        for (String[] m : EXPERIMENTAL_MODELS) {
+            addModelRow(modelCard, m[0], m[1], m[2], m[3]);
+        }
+        addNote(modelCard, "主链 99491 当前只有 g142 为完整验证载荷；实验机型是否可用取决于"
+                + "实际内核 build，不能仅凭机型名判断。");
+
+        // ---- 内核载荷 ----
+        LinearLayout kcard = addCard(root);
+        addSection(kcard, "内核载荷");
+        String kernel = currentKernel();
+        addPair(kcard, "设备", deviceName(), C_TEXT);
+        kernelValue = addPair(kcard, "当前内核", kernel, C_TEXT);
+        vulnValue = addPair(kcard, "当前漏洞链", "", C_TEXT);
+        payloadValue = addPair(kcard, "载荷来源", "", C_TEXT);
+        modeValue = addPair(kcard, "利用模式", "", C_TEXT);
+        addNote(kcard, "已验证 1 个 · 上游实验适配 " + (KERNELS.length - 1) + " 个");
+        addSection(kcard, "支持内核");
+        for (String[] k : KERNELS) {
+            addKernelRow(kcard, kernel, k);
+        }
+        addNote(kcard, "以上为 CVE-2026-99491 的内核 profile：仅 g142 内置完整载荷，其他内核仅用于展示适配。"
+                + "备用链 53361 支持 g142，98260 支持 g142 / g3a7ac / gfde；管理器 LKM 由所选管理器提供。");
+
+        // ---- 清理 ----
+        LinearLayout ccard = addCard(root);
+        addSection(ccard, "临时文件清理");
+        addNote(ccard, "清理 /data/local/tmp 中由临时 root 产生的文件：99491/53361 工作目录、脚本、载荷缓存，以及 MagicRoot/TimerRoot 等工具残留和启动镜像转储。\n不会删除 /data/adb、KernelSU 管理器数据和个人文件；当前开机的安全标记会保留。");
+        cleanBtn = makeButton("清理临时文件", C_BTN, C_TEXT);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(6);
+        ccard.addView(cleanBtn, clp);
+
+        // ---- 日志 ----
+        LinearLayout lcard = addCard(root);
+        addSection(lcard, "运行日志");
+        log = new TextView(this);
+        log.setTextColor(C_TEXT);
+        log.setTextSize(10);
+        log.setTypeface(Typeface.MONOSPACE);
+        log.setLineSpacing(0f, 1.1f);
+        lcard.addView(log);
+
+        setContentView(scroll);
+        refreshChainRows();
+        refreshChannelRows();
+        refreshManagerRows();
+
+        checkBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (Shell.isAdb()) showPairMethodDialog();
+                else if (Shell.isUsb()) showUsbHelpDialog();
+                else check();
+            }
+        });
+        permBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (Shell.isAdb()) showConnectMethodDialog();
+                else if (Shell.isUsb()) copyUsbCommand(true);
+                else reqPerm();
+            }
+        });
+        runBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { run(); }
+        });
+        cleanBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { confirmCleanup(); }
+        });
+    }
+
+    private void refreshChainRows() {
+        if (chainList == null) return;
+        chainList.removeAllViews();
+        final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
+        final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361"};
+        final String[] subtitles = {
+                "主链 · 公开 2026-11-19 · g142 已验证",
+                "实验备用 · 公开 2026-10-06 · g142/g3a7ac/gfde",
+                "实验备用 · 公开 2026-07-04 · 仅 g142"
+        };
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            boolean on = key.equals(selectedChain);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(rounded(on ? C_ROW_CURRENT : C_ROW,
+                    on ? C_ACCENT_DIM : C_STROKE, 14));
+            int p = dp(14);
+            row.setPadding(p, p, p, p);
+
+            View dot = new View(this);
+            dot.setBackground(dotIndicator(on ? C_ACCENT : C_MUTED));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+            dlp.rightMargin = dp(10);
+            row.addView(dot, dlp);
+
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView title = new TextView(this);
+            title.setText(titles[i]);
+            title.setTextColor(on ? C_ACCENT : C_TEXT);
+            title.setTextSize(14);
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            col.addView(title);
+            TextView sub = new TextView(this);
+            sub.setText(subtitles[i]);
+            sub.setTextColor(!CHAIN_99491.equals(key) ? C_WARN : C_MUTED);
+            sub.setTextSize(11);
+            sub.setPadding(0, dp(2), 0, 0);
+            col.addView(sub);
+            row.addView(col);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (runBtn != null && !runBtn.isEnabled()) return;
+                    selectChain(key);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(6);
+            chainList.addView(row, lp);
+        }
+        refreshChainInfo();
+        refreshChainSupport();
+        refreshChainTime();
+        if (managerList != null) refreshManagerRows();
+    }
+
+    private void refreshChainSupport() {
+        if (chainSupport == null) return;
+        if (CHAIN_53361.equals(selectedChain)) {
+            chainSupport.setText("支持机型（CVE-2026-53361）：\n"
+                    + "仅 g142 固件：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）、"
+                    + "荣耀 Magic9（MLY-AN00，仅 g142 版本）\n"
+                    + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功");
+        } else if (CHAIN_98260.equals(selectedChain)) {
+            chainSupport.setText("支持机型（CVE-2026-98260）：\n"
+                    + "已验证：荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00，g142 / g3a7ac / gfde）\n"
+                    + "实验适配：荣耀 WIN（AAP-AN00，g142）、荣耀 Magic9（MLY-AN00，g142 / g3a7ac）、"
+                    + "荣耀 Magic8 Pro（BKQ-AN10，g3a7ac）、荣耀 WIN RT2（BRT-AN00，g3a7ac）\n"
+                    + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功");
+        } else {
+            chainSupport.setText("支持机型（CVE-2026-99491）：\n"
+                    + "已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）\n"
+                    + "实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、"
+                    + "荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70");
+        }
+    }
+
+    private static String cveIdForChain(String chain) {
+        if (CHAIN_98260.equals(chain)) return "CVE-2026-98260";
+        if (CHAIN_53361.equals(chain)) return "CVE-2026-53361";
+        return "CVE-2026-99491";
+    }
+
+    private static String cveDateForChain(String chain) {
+        if (CHAIN_98260.equals(chain)) return CVE_DATE_98260;
+        if (CHAIN_53361.equals(chain)) return CVE_DATE_53361;
+        return CVE_DATE_99491;
+    }
+
+    private static long dayDiff(String fromDate, String toDate) {
+        try {
+            SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            f.setLenient(false);
+            Date a = f.parse(fromDate);
+            Date b = f.parse(toDate);
+            return Math.round((b.getTime() - a.getTime()) / 86400000.0);
+        } catch (Throwable t) {
+            return Long.MIN_VALUE;
+        }
+    }
+
+    private void refreshChainTime() {
+        if (chainTime == null) return;
+        String patch = Build.VERSION.SECURITY_PATCH;
+        if (patch == null || patch.isEmpty()) patch = "未知";
+        String buildDate = "未知";
+        try {
+            buildDate = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                    .format(new Date(Build.TIME));
+        } catch (Throwable ignored) {}
+        String cve = cveIdForChain(selectedChain);
+        String cveDate = cveDateForChain(selectedChain);
+        long patchDiff = dayDiff(cveDate, patch);
+        long buildDiff = dayDiff(cveDate, buildDate);
+        StringBuilder sb = new StringBuilder();
+        sb.append("时效性参考（仅按日期粗略判断，最终以实机验证为准）\n");
+        sb.append("本机安全补丁 ").append(patch)
+                .append(" · 系统构建 ").append(buildDate).append("\n");
+        sb.append(cve).append(" 公开 ").append(cveDate);
+        if (patchDiff != Long.MIN_VALUE) {
+            sb.append("\n安全补丁").append(patchDiff >= 0 ? "晚于" : "早于")
+                    .append("公开 ").append(Math.abs(patchDiff)).append(" 天");
+            if (buildDiff != Long.MIN_VALUE) {
+                sb.append("；系统构建").append(buildDiff >= 0 ? "晚于" : "早于")
+                        .append("公开 ").append(Math.abs(buildDiff)).append(" 天");
+            }
+            if (buildDiff != Long.MIN_VALUE) {
+                sb.append("\n粗略参考：");
+                if (patchDiff < 0 && buildDiff < 0) {
+                    sb.append("可能尚未修复");
+                } else if (patchDiff > 0 && buildDiff > 0) {
+                    sb.append("可能已修复，但仍需实测");
+                } else if (patchDiff == 0 || buildDiff == 0) {
+                    sb.append("日期接近，需实测");
+                } else {
+                    sb.append("日期判断不一致，需实测");
+                }
+            }
+        } else {
+            sb.append("\n安全补丁日期未知，无法按日期判断");
+        }
+        chainTime.setText(sb.toString());
+    }
+
+    private void refreshChainInfo() {
+        String kernel = currentKernel();
+        boolean matched = supportsKernel(selectedChain, kernel);
+        if (kernelValue != null) {
+            kernelValue.setTextColor(matched ? C_ACCENT : C_RED);
+        }
+        if (vulnValue != null) {
+            if (CHAIN_53361.equals(selectedChain)) {
+                vulnValue.setText(matched
+                        ? "CVE-2026-53361（实验备用）"
+                        : "当前内核未匹配 53361 支持的 g142");
+                vulnValue.setTextColor(matched ? C_WARN : C_RED);
+            } else if (CHAIN_98260.equals(selectedChain)) {
+                vulnValue.setText(matched
+                        ? "CVE-2026-98260（实验备用）"
+                        : "当前内核未匹配 98260 支持的版本");
+                vulnValue.setTextColor(matched ? C_WARN : C_RED);
+            } else {
+                vulnValue.setText(matched
+                        ? "CVE-2026-99491（KASLR 辅助 CVE-2026-98499）"
+                        : "未匹配内置载荷");
+                vulnValue.setTextColor(matched ? C_ACCENT : C_RED);
+            }
+        }
+        if (modeValue != null) {
+            if (CHAIN_53361.equals(selectedChain)) {
+                modeValue.setText("AF_UNIX GC → cred → LKM（实验）");
+                modeValue.setTextColor(C_WARN);
+            } else if (CHAIN_98260.equals(selectedChain)) {
+                modeValue.setText("timerqueue UAF → cred → LKM（实验）");
+                modeValue.setTextColor(C_WARN);
+            } else {
+                modeValue.setText("real_cred（已验证）");
+                modeValue.setTextColor(C_TEXT);
+            }
+        }
+    }
+
+    private static boolean supportsKernel(String chain, String kernel) {
+        if (CHAIN_98260.equals(chain)) {
+            for (String k : KERNELS_98260) {
+                if (k.equals(kernel)) return true;
+            }
+            return false;
+        }
+        return REL.equals(kernel);
+    }
+
+    private void selectChain(final String key) {
+        if (CHAIN_53361.equals(key)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("启用 CVE-2026-53361 备用链")
+                    .setMessage("这是一条实验备用链，当前仅支持 g142 内核 + KernelSU 官方管理器。\n\n"
+                            + "该链此前在 AAP-AN00 上尚未验证成功，可能引起内核 panic 或重启；"
+                            + "失败后必须完整重启手机。\n\n"
+                            + "USB 调试模式目前仍只支持 CVE-2026-99491。\n\n"
+                            + "确认启用？")
+                    .setPositiveButton("启用", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            applyChain(key);
+                        }
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+            return;
+        }
+        if (CHAIN_98260.equals(key)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("启用 CVE-2026-98260 备用链")
+                    .setMessage("这是一条实验备用链，当前支持 g142 / g3a7ac / gfde 内核 + "
+                            + "KernelSU 官方管理器。\n\n"
+                            + "公开验证只确认了 MagicPad 3 Pro 13.3（YLP-W00）；其他同内核机型"
+                            + "尚未实机验证，可能失败、触发 panic 或重启。\n\n"
+                            + "USB 调试模式目前仍只支持 CVE-2026-99491。\n\n"
+                            + "确认启用？")
+                    .setPositiveButton("启用", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            applyChain(key);
+                        }
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+            return;
+        }
+        applyChain(key);
+    }
+
+    private void applyChain(String key) {
+        if (!CHAIN_99491.equals(key) && !CHAIN_53361.equals(key)
+                && !CHAIN_98260.equals(key)) return;
+        selectedChain = key;
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putString("chain", key).apply();
+        refreshChainRows();
+        if (CHAIN_53361.equals(key)) {
+            setStatus("状态：CVE-2026-53361 备用链已启用（实验）", "#D8B36C");
+            append("[*] 漏洞链: CVE-2026-53361（实验备用）\n");
+        } else if (CHAIN_98260.equals(key)) {
+            setStatus("状态：CVE-2026-98260 备用链已启用（实验）", "#D8B36C");
+            append("[*] 漏洞链: CVE-2026-98260（实验备用）\n");
+        } else {
+            setStatus("状态：CVE-2026-99491 主链已启用", "#A8D5BA");
+            append("[*] 漏洞链: CVE-2026-99491\n");
+        }
+    }
+
+    private void refreshManagerRows() {
+        if (managerList == null) return;
+        managerList.removeAllViews();
+
+        ManagerInfo sel = null;
+        if (selectedManager >= 0 && selectedManager < managers.size()
+                && managers.get(selectedManager).installed) {
+            sel = managers.get(selectedManager);
+        }
+        if (sel == null) {
+            for (int i = 0; i < managers.size(); i++) {
+                if (managers.get(i).installed) {
+                    selectedManager = i;
+                    sel = managers.get(i);
+                    break;
+                }
+            }
+        }
+        if (managerSummary != null) {
+            managerSummary.setText(sel == null
+                    ? "当前选择：无（请先安装兼容管理器）"
+                    : "当前选择：" + sel.name + "  " + sel.version);
+        }
+
+        for (int i = 0; i < managers.size(); i++) {
+            final int idx = i;
+            final ManagerInfo m = managers.get(i);
+            boolean on = sel != null && i == selectedManager;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setBackground(rounded(on ? C_ROW_CURRENT : C_ROW,
+                    on ? C_ACCENT_DIM : C_STROKE));
+            int p = dp(10);
+            row.setPadding(p, p, p, p);
+
+            TextView t = new TextView(this);
+            t.setText((on ? "● " : (m.installed ? "○ " : "↓ ")) + m.name + "  "
+                    + (m.installed ? m.version : "未安装 · 点击下载") + "\n   " + m.pkg);
+            t.setTextColor(on ? C_ACCENT : (m.installed ? C_TEXT : C_WARN));
+            t.setTextSize(12);
+            t.setTypeface(Typeface.MONOSPACE);
+            t.setLineSpacing(0f, 1.15f);
+            row.addView(t);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (!m.installed) {
+                        showDownloadDialog(m);
+                        return;
+                    }
+                    if (!runBtn.isEnabled()) return;
+                    selectedManager = idx;
+                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                            .putString("manager", m.pkg).apply();
+                    refreshManagerRows();
+                    append("[*] 已选择管理器: " + m.name + " (" + m.pkg + ")\n");
+                }
+            });
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(6);
+            managerList.addView(row, lp);
+        }
+
+        if (payloadValue != null) {
+            if (sel == null) {
+                payloadValue.setText("未检测到已安装的管理器");
+                payloadValue.setTextColor(C_RED);
+            } else if (!CHAIN_99491.equals(selectedChain)) {
+                if (KERNELSU_PKG.equals(sel.pkg)) {
+                    payloadValue.setText(CHAIN_98260.equals(selectedChain)
+                            ? "CVE-2026-98260 内嵌 harness + KernelSU LKM"
+                            : "CVE-2026-53361 内嵌 harness（g142）+ KernelSU LKM");
+                    payloadValue.setTextColor(C_WARN);
+                } else {
+                    payloadValue.setText("备用链仅支持 KernelSU 官方管理器");
+                    payloadValue.setTextColor(C_RED);
+                }
+            } else if (KERNELSU_PKG.equals(sel.pkg)) {
+                payloadValue.setText("KernelSU 3.3.2 LKM（32767，内置官方载荷）");
+                payloadValue.setTextColor(C_TEXT);
+            } else {
+                payloadValue.setText("运行时从 " + sel.name + " APK 提取 ksud + LKM");
+                payloadValue.setTextColor(C_TEXT);
+            }
+        }
+    }
+
+    private void refreshChannelRows() {
+        if (channelList == null) return;
+        channelList.removeAllViews();
+        final String[] names = {
+                "Shizuku",
+                "无线调试（免 Shizuku）",
+                "USB 调试（电脑命令）"
+        };
+        final int[] modes = {Shell.MODE_SHIZUKU, Shell.MODE_ADB, Shell.MODE_USB};
+        for (int i = 0; i < modes.length; i++) {
+            final int idx = i;
+            boolean on = Shell.getMode() == modes[i];
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(rounded(on ? C_ROW_CURRENT : C_ROW,
+                    on ? C_ACCENT_DIM : C_STROKE, 14));
+            int p = dp(14);
+            row.setPadding(p, p, p, p);
+
+            View dot = new View(this);
+            dot.setBackground(dotIndicator(on ? C_ACCENT : C_MUTED));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+            dlp.rightMargin = dp(10);
+            row.addView(dot, dlp);
+
+            TextView t = new TextView(this);
+            t.setText(names[i]);
+            t.setTextColor(on ? C_ACCENT : C_TEXT);
+            t.setTextSize(14);
+            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            row.addView(t);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (!runBtn.isEnabled()) return;
+                    int mode = modes[idx];
+                    if (mode != Shell.MODE_ADB) {
+                        stopPairDiscovery();
+                        stopConnectDiscovery();
+                        PairNotifier.cancelPairing(MainActivity.this);
+                    }
+                    Shell.setMode(mode);
+                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                            .putInt("channel", mode).apply();
+                    refreshChannelRows();
+                    append("[*] 运行通道: " + names[idx] + "\n");
+                    if (mode == Shell.MODE_ADB) {
+                        if (LocalAdb.isConnected()) {
+                            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                        } else {
+                            setStatus("状态：无线调试未连接，请先配对/连接", "#D8B36C");
+                        }
+                    } else if (mode == Shell.MODE_USB) {
+                        setStatus("状态：USB 调试：复制电脑命令并在电脑终端运行", "#D8B36C");
+                    } else {
+                        setStatus("状态：已切换到 Shizuku 通道，请检查/授权", "#D8B36C");
+                    }
+                }
+            });
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(6);
+            channelList.addView(row, lp);
+        }
+        updateChannelButtons();
+    }
+
+    private void updateChannelButtons() {
+        if (checkBtn == null || permBtn == null) return;
+        if (Shell.isAdb()) {
+            checkBtn.setText("1. 配对无线调试");
+            permBtn.setText("2. 连接无线调试");
+            if (runBtn != null) runBtn.setText("3. 开始提权");
+        } else if (Shell.isUsb()) {
+            checkBtn.setText("1. USB 调试说明");
+            permBtn.setText("2. 复制 Windows 命令");
+            if (runBtn != null) runBtn.setText("3. 复制 Linux/macOS 命令");
+        } else {
+            checkBtn.setText("1. 检查 Shizuku");
+            permBtn.setText("2. 请求授权");
+            if (runBtn != null) runBtn.setText("3. 开始提权");
+        }
+    }
+
+    private EditText addDialogField(LinearLayout box, String label, String value,
+                                    String hint, int inputType) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextColor(C_MUTED);
+        tv.setTextSize(11);
+        tv.setPadding(0, dp(8), 0, dp(2));
+        box.addView(tv);
+        EditText et = new EditText(this);
+        et.setText(value);
+        et.setHint(hint);
+        et.setInputType(inputType);
+        et.setTextColor(C_TEXT);
+        et.setHintTextColor(C_MUTED);
+        et.setTextSize(14);
+        box.addView(et);
+        return et;
+    }
+
+    private void showPairDialog() {
+        final SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        box.setPadding(p, p, p, p);
+        TextView msg = new TextView(this);
+        msg.setText("先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
+                + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
+                + "配对完成后，连接端口在无线调试主页，再点「2. 连接无线调试」。");
+        msg.setTextColor(C_MUTED);
+        msg.setTextSize(12);
+        msg.setLineSpacing(0f, 1.15f);
+        box.addView(msg);
+        final EditText host = addDialogField(box, "IP 地址 / 主机",
+                sp.getString("adb_host", "127.0.0.1"),
+                "例如 192.168.1.20 或 127.0.0.1",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        final EditText port = addDialogField(box, "配对端口",
+                "", "配对弹窗显示的端口",
+                InputType.TYPE_CLASS_NUMBER);
+        final EditText code = addDialogField(box, "6 位配对码", "", "配对码",
+                InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(this)
+                .setTitle("配对无线调试")
+                .setView(box)
+                .setPositiveButton("配对", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        final String h = host.getText().toString().trim();
+                        final String ps = port.getText().toString().trim();
+                        final String c = code.getText().toString().trim();
+                        int pt;
+                        try { pt = Integer.parseInt(ps); } catch (Throwable t) { pt = -1; }
+                        final int pairPort = pt;
+                        if (h.isEmpty() || pt <= 0 || pt > 65535 || c.length() != 6) {
+                            showDialog("输入不完整", "请检查 IP/主机、配对端口和 6 位配对码。");
+                            return;
+                        }
+                        sp.edit().putString("adb_host", h)
+                                .putString("adb_pair_port", ps).apply();
+                        setStatus("状态：正在配对无线调试…", "#D8B36C");
+                        append("[*] 正在配对无线调试 " + h + ":" + pt + "…\n");
+                        new Thread(new Runnable() {
+                            public void run() {
+                                try {
+                                    boolean ok = LocalAdb.pair(h, pairPort, c);
+                                    if (ok) {
+                                        sp.edit().putBoolean("pair_result_ok", true)
+                                                .putString("pair_result_error", "")
+                                                .putLong("pair_result_time",
+                                                        System.currentTimeMillis()).apply();
+                                        append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
+                                        setStatus("状态：配对成功，正在自动查找连接端口…", "#D8B36C");
+                                        ui.post(new Runnable() {
+                                            public void run() {
+                                                maybeAutoConnectAfterPair();
+                                            }
+                                        });
+                                    } else {
+                                        sp.edit().putBoolean("pair_result_ok", false)
+                                                .putString("pair_result_error", "ADB 未接受配对")
+                                                .putLong("pair_result_time",
+                                                        System.currentTimeMillis()).apply();
+                                        append("[-] 无线调试配对失败\n");
+                                        setStatus("状态：配对失败", "#D88F8F");
+                                    }
+                                } catch (Throwable t) {
+                                    sp.edit().putBoolean("pair_result_ok", false)
+                                            .putString("pair_result_error", t.toString())
+                                            .putLong("pair_result_time",
+                                                    System.currentTimeMillis()).apply();
+                                    append("[-] 配对异常: " + t + "\n");
+                                    setStatus("状态：配对失败，请查看日志", "#D88F8F");
+                                }
+                            }
+                        }).start();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private String pcManagerToken() {
+        if (selectedManager >= 0 && selectedManager < managers.size()) {
+            String pkg = managers.get(selectedManager).pkg;
+            if (KERNELSU_PKG.equals(pkg)) return "kernelsu";
+            if ("com.rifsxd.ksunext".equals(pkg)) return "ksunext";
+            if ("com.sukisu.ultra".equals(pkg)) return "sukisu";
+            if ("com.sukisu.nova".equals(pkg)) return "nova";
+        }
+        return "kernelsu";
+    }
+
+    private String appVersionLabel() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return "v" + pi.versionName + "（" + pi.getLongVersionCode() + "）";
+        } catch (Throwable t) {
+            return "未知";
+        }
+    }
+
+    private String appUpdateDate() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                    .format(new Date(pi.lastUpdateTime));
+        } catch (Throwable t) {
+            return "未知";
+        }
+    }
+
+    private void showSettingsDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        box.setPadding(p, p, p, p);
+
+        TextView info = new TextView(this);
+        String patch = Build.VERSION.SECURITY_PATCH;
+        if (patch == null || patch.isEmpty()) patch = "未知";
+        String buildDate = "未知";
+        try {
+            buildDate = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                    .format(new Date(Build.TIME));
+        } catch (Throwable ignored) {}
+        info.setText("软件版本：" + appVersionLabel()
+                + "\n更新日期：" + appUpdateDate()
+                + "\n应用包名：" + getPackageName()
+                + "\n安全补丁：" + patch + "\n系统构建：" + buildDate
+                + "\n\n临时 root 仅当前开机有效。");
+        info.setTextColor(C_TEXT);
+        info.setTextSize(12);
+        info.setLineSpacing(0f, 1.25f);
+        info.setPadding(dp(14), dp(14), dp(14), dp(14));
+        info.setBackground(rounded(C_ROW, C_STROKE, 14));
+        box.addView(info);
+
+        Button downloads = makeButton("运行软件下载", C_BTN, C_TEXT);
+        box.addView(downloads, dialogButtonParams());
+        downloads.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showRuntimeDownloadsDialog();
+            }
+        });
+
+        Button update = makeButton("软件更新", C_BTN, C_TEXT);
+        box.addView(update, dialogButtonParams());
+        update.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                checkForUpdate();
+            }
+        });
+
+        Button about = makeButton("关于本软件", C_BTN, C_TEXT);
+        box.addView(about, dialogButtonParams());
+        about.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showAboutDialog();
+            }
+        });
+
+        new AlertDialog.Builder(this)
+                .setTitle("设置")
+                .setView(box)
+                .setPositiveButton("关闭", null)
+                .show();
+    }
+
+    private LinearLayout.LayoutParams dialogButtonParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        return lp;
+    }
+
+    private String packageInstallSummary(String pkg) {
+        try {
+            PackageManager pm = getPackageManager();
+            PackageInfo pi = pm.getPackageInfo(pkg, 0);
+            String label;
+            try {
+                label = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+            } catch (Throwable t) {
+                label = pkg;
+            }
+            return "已安装：" + label + " " + (pi.versionName == null ? "" : pi.versionName);
+        } catch (Throwable t) {
+            return "未安装";
+        }
+    }
+
+    private void showRuntimeDownloadsDialog() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, p, p, p);
+        scroll.addView(content);
+
+        TextView note = new TextView(this);
+        note.setText("Shizuku 与 Shizuku-Next 使用同一个包名，安装前需要先卸载另一个。\n"
+                + "管理器下载会打开对应的官方发布页；已安装的软件也保留下载/更新入口。");
+        note.setTextColor(C_MUTED);
+        note.setTextSize(11);
+        note.setLineSpacing(0f, 1.25f);
+        content.addView(note);
+
+        String shizukuStatus = packageInstallSummary("moe.shizuku.privileged.api");
+        addDownloadEntry(content, "Shizuku（官方）", "moe.shizuku.privileged.api",
+                shizukuStatus, SHIZUKU_URL);
+        addDownloadEntry(content, "Shizuku-Next（分支）", "moe.shizuku.privileged.api",
+                shizukuStatus + "（与 Shizuku 同包名）", SHIZUKU_NEXT_URL);
+
+        for (ManagerInfo m : managers) {
+            addDownloadEntry(content, m.name, m.pkg,
+                    m.installed ? "已安装：" + m.name + " " + m.version : "未安装",
+                    m.url);
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("运行软件下载")
+                .setView(scroll)
+                .setPositiveButton("关闭", null)
+                .show();
+    }
+
+    private void addDownloadEntry(LinearLayout parent, String name, String pkg,
+                                  String status, String url) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(rounded(C_ROW, C_STROKE, 14));
+        int p = dp(12);
+        row.setPadding(p, p, p, p);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tclp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        textCol.setLayoutParams(tclp);
+        TextView title = new TextView(this);
+        title.setText(name);
+        title.setTextColor(C_TEXT);
+        title.setTextSize(13);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        textCol.addView(title);
+        TextView meta = new TextView(this);
+        meta.setText(pkg + "\n" + status);
+        meta.setTextColor(C_MUTED);
+        meta.setTextSize(10);
+        meta.setLineSpacing(0f, 1.15f);
+        meta.setPadding(0, dp(2), 0, 0);
+        textCol.addView(meta);
+        row.addView(textCol);
+
+        Button download = makeButton("下载", C_BTN, C_TEXT);
+        download.setTextSize(12);
+        download.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        dlp.leftMargin = dp(8);
+        row.addView(download, dlp);
+        download.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openDownloadUrl(url, name);
+            }
+        });
+
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(8);
+        parent.addView(row, rlp);
+    }
+
+    private void openDownloadUrl(String url, String name) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            append("[*] 已打开 " + name + " 下载页\n");
+        } catch (Throwable t) {
+            showDialog("无法打开下载页", "请手动在浏览器打开：\n\n" + url);
+        }
+    }
+
+    private void checkForUpdate() {
+        final String current;
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            current = pi.versionName == null ? "0" : pi.versionName;
+        } catch (Throwable t) {
+            showDialog("检查更新失败", "无法读取当前版本。");
+            return;
+        }
+        Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            public void run() {
+                HttpURLConnection conn = null;
+                BufferedReader br = null;
+                try {
+                    URL url = new URL("https://api.github.com/repos/" + UPDATE_REPO
+                            + "/releases/latest");
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(10000);
+                    conn.setRequestProperty("Accept", "application/vnd.github+json");
+                    conn.setRequestProperty("User-Agent", "HonorTempRoot/" + current);
+                    int code = conn.getResponseCode();
+                    if (code != 200) throw new IllegalStateException("GitHub HTTP " + code);
+                    br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    JSONObject obj = new JSONObject(sb.toString());
+                    final String tag = obj.optString("tag_name", "");
+                    final String releaseName = obj.optString("name", tag);
+                    final String htmlUrl = obj.optString("html_url", "");
+                    final boolean newer = isNewerVersion(tag, current);
+                    ui.post(new Runnable() {
+                        public void run() {
+                            showUpdateResult(newer, tag, releaseName, htmlUrl, current, null);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            showUpdateResult(false, "", "", "", current, t.toString());
+                        }
+                    });
+                } finally {
+                    try { if (br != null) br.close(); } catch (Throwable ignored) {}
+                    if (conn != null) conn.disconnect();
+                }
+            }
+        }).start();
+    }
+
+    private static boolean isNewerVersion(String remote, String current) {
+        int[] a = versionParts(remote);
+        int[] b = versionParts(current);
+        int n = Math.max(a.length, b.length);
+        for (int i = 0; i < n; i++) {
+            int x = i < a.length ? a[i] : 0;
+            int y = i < b.length ? b[i] : 0;
+            if (x != y) return x > y;
+        }
+        return false;
+    }
+
+    private static int[] versionParts(String s) {
+        if (s == null) s = "";
+        s = s.replaceFirst("^[^0-9]*", "");
+        String[] parts = s.split("[^0-9]+");
+        int[] out = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            try {
+                out[i] = parts[i].isEmpty() ? 0 : Integer.parseInt(parts[i]);
+            } catch (Throwable t) {
+                out[i] = 0;
+            }
+        }
+        return out;
+    }
+
+    private void showUpdateResult(boolean newer, String tag, String releaseName,
+                                  final String htmlUrl, String current, String error) {
+        if (error != null) {
+            showDialog("检查更新失败", "无法连接更新服务：\n\n" + error
+                    + "\n\n当前版本：" + current);
+            return;
+        }
+        if (newer) {
+            AlertDialog.Builder b = new AlertDialog.Builder(this)
+                    .setTitle("发现新版本")
+                    .setMessage("当前版本：" + current + "\n最新版本：" + tag
+                            + (releaseName == null || releaseName.isEmpty()
+                            ? "" : "\n" + releaseName))
+                    .setPositiveButton("下载更新", null)
+                    .setNegativeButton("关闭", null);
+            final AlertDialog dialog = b.show();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            openDownloadUrl(htmlUrl, "软件更新");
+                            dialog.dismiss();
+                        }
+                    });
+        } else {
+            showDialog("已是最新版本", "当前版本：" + current
+                    + (tag.isEmpty() ? "" : "\n最新发布版本：" + tag));
+        }
+    }
+
+    private void showAboutDialog() {
+        String msg = "荣耀临时 root 工具\n"
+                + "软件版本：" + appVersionLabel() + "\n"
+                + "应用包名：" + getPackageName() + "\n\n"
+                + "说明：主链为 CVE-2026-99491；备用链为 CVE-2026-53361（g142）和 "
+                + "CVE-2026-98260（g142/g3a7ac/gfde）。\n"
+                + "99491 仅 g142 完整验证；98260 公开验证为 MagicPad 3 Pro（YLP-W00）。"
+                + "其他内核和机型条目需要匹配对应载荷并自行验证。\n\n"
+                + "运行通道：Shizuku、无线调试（免 Shizuku）、USB 调试（电脑命令）。\n"
+                + "USB 调试由电脑通过 ADB 运行提权脚本，不需要手机上的 Shizuku。\n\n"
+                + "注意：临时 root 仅在当前开机有效，重启后失效；同一开机周期只能执行一次，"
+                + "失败后请重启并等待至少 5 分钟。提权时请保持亮屏，不要触摸屏幕或切换应用。\n\n"
+                + "本工具仅用于本人或已获明确授权的设备上的安全研究与学习。\n\n"
+                + "项目地址：https://github.com/LJ6776/HonorTempRoot";
+        new AlertDialog.Builder(this)
+                .setTitle("关于本软件")
+                .setMessage(msg)
+                .setPositiveButton("关闭", null)
+                .show();
+    }
+
+    private void showUsbHelpDialog() {
+        String msg = "USB 调试由电脑端通过 ADB 执行，不需要 Shizuku，也不需要在本 APP 里点“开始提权”。\n\n"
+                + "1. 手机打开 USB 调试，连接电脑并允许调试。\n"
+                + "2. 点“复制 Windows 命令”或“复制 Linux/macOS 命令”。\n"
+                + "3. 在电脑终端粘贴执行（Windows 命令请在 PowerShell 中运行）。\n\n"
+                + "命令会自动从手机拉取本 APP 生成的电脑端提权包，解压并运行 usb_root；"
+                + "它会自动检查设备、部署 payload 并完成 99491 提权。\n\n"
+                + "要求：电脑已安装 adb；手机已安装所选管理器。\n"
+                + "同一开机周期只能执行一次；失败后请重启手机并等待 5 分钟。";
+        new AlertDialog.Builder(this)
+                .setTitle("USB 调试（电脑 ADB 直接提权）")
+                .setMessage(msg)
+                .setPositiveButton("复制 Windows 命令", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        copyUsbCommand(true);
+                    }
+                })
+                .setNeutralButton("复制 Linux/macOS 命令", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        copyUsbCommand(false);
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    private void copyUsbCommand(final boolean windows) {
+        if (!CHAIN_99491.equals(selectedChain)) {
+            setStatus("状态：USB 模式暂只支持 99491，备用链请使用手机内通道", "#D8B36C");
+            showDialog("USB 模式", "备用漏洞链目前只支持手机内运行：\n\n"
+                    + "请切换到 Shizuku 或无线调试通道后使用；\n"
+                    + "USB 调试（电脑命令）当前只支持 CVE-2026-99491。");
+            return;
+        }
+        final String token = pcManagerToken();
+        setStatus("状态：正在生成电脑端提权包…", "#D8B36C");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    PcToolkit.buildZip(MainActivity.this);
+                    final String cmd = windows
+                            ? PcToolkit.windowsCommand(token)
+                            : PcToolkit.unixCommand(token);
+                    final String label = windows ? "Windows" : "Linux/macOS";
+                    ui.post(new Runnable() {
+                        public void run() {
+                            ClipboardManager cm =
+                                    (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            if (cm != null) {
+                                cm.setPrimaryClip(ClipData.newPlainText(
+                                        "USB root command", cmd));
+                            }
+                            append("[*] 已复制 " + label + " 的 USB 提权命令\n");
+                            Toast.makeText(MainActivity.this,
+                                    label + " 电脑命令已复制", Toast.LENGTH_LONG).show();
+                            setStatus("状态：USB 调试命令已复制，请在电脑终端运行", "#A8D5BA");
+                        }
+                    });
+                } catch (Throwable t) {
+                    final String err = t.toString();
+                    ui.post(new Runnable() {
+                        public void run() {
+                            append("[-] 生成电脑端提权包失败: " + err + "\n");
+                            setStatus("状态：生成电脑端提权包失败", "#D88F8F");
+                            showDialog("生成失败",
+                                    "无法生成电脑端提权包：\n\n" + err);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void showPairMethodDialog() {
+        try {
+            new AlertDialog.Builder(this)
+                    .setTitle("配对无线调试")
+                    .setItems(new String[]{
+                            "在通知栏输入配对码（自动发现）",
+                            "手动输入 IP / 配对端口 / 配对码"
+                    }, new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int which) {
+                            if (which == 0) startNotificationPairing();
+                            else showPairDialog();
+                        }
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+        } catch (Throwable t) {
+            showPairDialog();
+        }
+    }
+
+    private void startNotificationPairing() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingStartPair = true;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            return;
+        }
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null && !nm.areNotificationsEnabled()) {
+            append("[-] 通知未开启，无法在通知栏输入配对码\n");
+            showDialog("通知未开启", "请允许本 APP 发送通知，或使用手动输入 IP / 端口 / 配对码。");
+            return;
+        }
+        beginPairDiscovery();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_NOTIF || !pendingStartPair) return;
+        pendingStartPair = false;
+        if (grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startNotificationPairing();
+        } else {
+            append("[-] 没有通知权限\n");
+            showDialog("需要通知权限", "要使用通知栏输入配对码，需要允许通知；也可以选择手动配对。");
+        }
+    }
+
+    private void beginPairDiscovery() {
+        if (!LocalAdb.init(this)) {
+            append("[-] ADB 组件初始化失败\n");
+            setStatus("状态：ADB 组件初始化失败", "#D88F8F");
+            return;
+        }
+        if (nsdManager == null) {
+            nsdManager = (NsdManager) getSystemService(Context.NSD_SERVICE);
+        }
+        if (nsdManager == null) {
+            append("[-] 系统不支持 mDNS 服务发现\n");
+            setStatus("状态：系统不支持自动发现，请使用手动配对", "#D88F8F");
+            return;
+        }
+        stopPairDiscovery();
+        stopConnectDiscovery();
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .remove("adb_host")
+                .remove("adb_pair_port")
+                .apply();
+        PairNotifier.cancelAll(this);
+        append("[*] 正在搜索无线调试配对服务…\n");
+        setStatus("状态：请打开系统配对页面，找到后通知栏会提示输入配对码", "#D8B36C");
+        Toast.makeText(this,
+                "请打开 设置→开发者选项→无线调试→使用配对码配对设备",
+                Toast.LENGTH_LONG).show();
+
+        pairDiscovery = new NsdManager.DiscoveryListener() {
+            public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+                append("[-] 启动 mDNS 失败: " + errorCode + "\n");
+                setStatus("状态：配对服务搜索失败，请使用手动配对", "#D88F8F");
+                pairDiscovery = null;
+                pairDiscoveryRunning = false;
+            }
+
+            public void onStopDiscoveryFailed(String serviceType, int errorCode) {
+                append("[-] 停止 mDNS 失败: " + errorCode + "\n");
+            }
+
+            public void onDiscoveryStarted(String serviceType) {
+                pairDiscoveryRunning = true;
+            }
+
+            public void onDiscoveryStopped(String serviceType) {
+                pairDiscoveryRunning = false;
+            }
+
+            public void onServiceFound(NsdServiceInfo serviceInfo) {
+                if (!pairDiscoveryRunning) return;
+                try {
+                    nsdManager.resolveService(serviceInfo, new NsdManager.ResolveListener() {
+                        public void onResolveFailed(NsdServiceInfo info, int errorCode) {
+                            append("[-] 解析配对服务失败: " + errorCode + "\n");
+                        }
+
+                        public void onServiceResolved(NsdServiceInfo info) {
+                            if (!pairDiscoveryRunning) return;
+                            String host = "";
+                            try {
+                                if (info.getHost() != null) host = info.getHost().getHostAddress();
+                            } catch (Throwable ignored) {}
+                            int port = info.getPort();
+                            if (host == null || host.isEmpty() || port <= 0) return;
+                            String reachableHost = firstReachableHost(host, port);
+                            if (reachableHost == null) {
+                                append("[-] 忽略不可达的配对服务 " + host + ":" + port + "\n");
+                                return;
+                            }
+                            pairDiscoveryRunning = false;
+                            stopPairDiscovery();
+                            handlePairingService(info, reachableHost);
+                        }
+                    });
+                } catch (Throwable t) {
+                    append("[-] 解析配对服务异常: " + t + "\n");
+                }
+            }
+
+            public void onServiceLost(NsdServiceInfo serviceInfo) {
+            }
+        };
+        pairDiscoveryRunning = true;
+        try {
+            nsdManager.discoverServices(NSD_PAIR_TYPE, NsdManager.PROTOCOL_DNS_SD, pairDiscovery);
+        } catch (Throwable t) {
+            append("[-] 启动 mDNS 异常: " + t + "\n");
+            setStatus("状态：配对服务搜索失败，请使用手动配对", "#D88F8F");
+            stopPairDiscovery();
+            return;
+        }
+        pairDiscoveryTimeout = new Runnable() {
+            public void run() {
+                if (pairDiscoveryRunning) {
+                    stopPairDiscovery();
+                    append("[-] 等待配对服务超时\n");
+                    setStatus("状态：等待配对服务超时，请重试", "#D88F8F");
+                }
+            }
+        };
+        ui.postDelayed(pairDiscoveryTimeout, 120000L);
+    }
+
+    private static boolean tcpReachable(String host, int port) {
+        Socket socket = new Socket();
+        try {
+            socket.connect(new InetSocketAddress(host, port), 1200);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            try { socket.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * MagicOS/HyperOS/OxygenOS may bind the pairing daemon to the interface IP instead of
+     * loopback. Try the advertised address first, then loopback at the same port.
+     */
+    private static String firstReachableHost(String host, int port) {
+        if (tcpReachable(host, port)) return host;
+        if (tcpReachable("127.0.0.1", port)) return "127.0.0.1";
+        if (tcpReachable("::1", port)) return "::1";
+        return null;
+    }
+
+    private void stopPairDiscovery() {
+        if (pairDiscoveryTimeout != null) {
+            ui.removeCallbacks(pairDiscoveryTimeout);
+            pairDiscoveryTimeout = null;
+        }
+        if (nsdManager != null && pairDiscovery != null) {
+            try { nsdManager.stopServiceDiscovery(pairDiscovery); } catch (Throwable ignored) {}
+        }
+        pairDiscovery = null;
+        pairDiscoveryRunning = false;
+    }
+
+    private void handlePairingService(NsdServiceInfo info, String host) {
+        int port = info.getPort();
+        if (host == null || host.isEmpty() || port <= 0) {
+            append("[-] 配对服务地址无效\n");
+            setStatus("状态：配对服务地址无效，请重试", "#D88F8F");
+            return;
+        }
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putString("adb_host", host)
+                .putString("adb_pair_port", String.valueOf(port)).apply();
+        append("[*] 找到配对服务 " + host + ":" + port + "，等待通知栏输入配对码\n");
+        setStatus("状态：找到配对服务，请在通知栏输入配对码", "#D8B36C");
+        PairNotifier.postCodeRequest(this);
+    }
+
+    private void showConnectMethodDialog() {
+        if (LocalAdb.isConnected()) {
+            append("[*] 无线调试已连接\n");
+            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            showDialog("已经连接", "当前无线调试已连接，可以直接点「3. 开始提权」。");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("连接无线调试")
+                .setItems(new String[]{
+                        "自动发现连接端口并连接（推荐）",
+                        "手动输入 IP / 连接端口"
+                }, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        if (which == 0) {
+                            stopPairDiscovery();
+                            beginConnectDiscovery();
+                        } else {
+                            showConnectDialog();
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void maybeAutoConnectAfterPair() {
+        if (!Shell.isAdb() || LocalAdb.isConnected()) return;
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        long pairTime = sp.getLong("pair_result_time", 0);
+        if (!sp.getBoolean("pair_result_ok", false) || pairTime <= 0) return;
+        if (pairTime <= lastAutoConnectPairTime) return;
+        lastAutoConnectPairTime = pairTime;
+        append("[*] 配对成功，正在自动查找无线调试连接端口…\n");
+        beginConnectDiscovery();
+    }
+
+    private void beginConnectDiscovery() {
+        if (LocalAdb.isConnected()) {
+            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            return;
+        }
+        if (!LocalAdb.init(this)) {
+            append("[-] ADB 组件初始化失败\n");
+            setStatus("状态：ADB 组件初始化失败", "#D88F8F");
+            return;
+        }
+        if (nsdManager == null) {
+            nsdManager = (NsdManager) getSystemService(Context.NSD_SERVICE);
+        }
+        if (nsdManager == null) {
+            append("[-] 系统不支持 mDNS 服务发现\n");
+            setStatus("状态：系统不支持自动连接，请手动连接", "#D88F8F");
+            return;
+        }
+        stopConnectDiscovery();
+        append("[*] 正在搜索无线调试连接服务…\n");
+        setStatus("状态：正在自动查找并连接无线调试…", "#D8B36C");
+        connectDiscovery = new NsdManager.DiscoveryListener() {
+            public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+                append("[-] 启动连接服务搜索失败: " + errorCode + "\n");
+                setStatus("状态：连接服务搜索失败，请手动连接", "#D88F8F");
+                connectDiscovery = null;
+                connectDiscoveryRunning = false;
+            }
+
+            public void onStopDiscoveryFailed(String serviceType, int errorCode) {
+                append("[-] 停止连接服务搜索失败: " + errorCode + "\n");
+            }
+
+            public void onDiscoveryStarted(String serviceType) {
+                connectDiscoveryRunning = true;
+            }
+
+            public void onDiscoveryStopped(String serviceType) {
+                connectDiscoveryRunning = false;
+            }
+
+            public void onServiceFound(NsdServiceInfo serviceInfo) {
+                if (!connectDiscoveryRunning) return;
+                try {
+                    nsdManager.resolveService(serviceInfo, new NsdManager.ResolveListener() {
+                        public void onResolveFailed(NsdServiceInfo info, int errorCode) {
+                            append("[-] 解析连接服务失败: " + errorCode + "\n");
+                        }
+
+                        public void onServiceResolved(NsdServiceInfo info) {
+                            if (!connectDiscoveryRunning) return;
+                            String host = "";
+                            try {
+                                if (info.getHost() != null) host = info.getHost().getHostAddress();
+                            } catch (Throwable ignored) {}
+                            int port = info.getPort();
+                            if (host == null || host.isEmpty() || port <= 0) return;
+                            String reachableHost = firstReachableHost(host, port);
+                            if (reachableHost == null) {
+                                append("[-] 忽略不可达的连接服务 " + host + ":" + port + "\n");
+                                return;
+                            }
+                            connectDiscoveryRunning = false;
+                            stopConnectDiscovery();
+                            connectDiscovered(reachableHost, port);
+                        }
+                    });
+                } catch (Throwable t) {
+                    append("[-] 解析连接服务异常: " + t + "\n");
+                }
+            }
+
+            public void onServiceLost(NsdServiceInfo serviceInfo) {
+            }
+        };
+        connectDiscoveryRunning = true;
+        try {
+            nsdManager.discoverServices(NSD_CONNECT_TYPE, NsdManager.PROTOCOL_DNS_SD, connectDiscovery);
+        } catch (Throwable t) {
+            append("[-] 启动连接服务搜索异常: " + t + "\n");
+            setStatus("状态：连接服务搜索失败，请手动连接", "#D88F8F");
+            stopConnectDiscovery();
+            return;
+        }
+        connectDiscoveryTimeout = new Runnable() {
+            public void run() {
+                if (connectDiscoveryRunning) {
+                    stopConnectDiscovery();
+                    append("[-] 等待无线调试连接服务超时\n");
+                    setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
+                }
+            }
+        };
+        ui.postDelayed(connectDiscoveryTimeout, 30000L);
+    }
+
+    private void stopConnectDiscovery() {
+        if (connectDiscoveryTimeout != null) {
+            ui.removeCallbacks(connectDiscoveryTimeout);
+            connectDiscoveryTimeout = null;
+        }
+        if (nsdManager != null && connectDiscovery != null) {
+            try { nsdManager.stopServiceDiscovery(connectDiscovery); } catch (Throwable ignored) {}
+        }
+        connectDiscovery = null;
+        connectDiscoveryRunning = false;
+    }
+
+    private void connectDiscovered(final String host, final int port) {
+        setStatus("状态：正在连接无线调试…", "#D8B36C");
+        append("[*] 发现无线调试连接服务 " + host + ":" + port + "，正在连接…\n");
+        new Thread(new Runnable() {
+            public void run() {
+                boolean ok = false;
+                String err = "";
+                try {
+                    ok = LocalAdb.connect(host, port);
+                } catch (Throwable t) {
+                    err = t.toString();
+                }
+                if (ok) {
+                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                            .putString("adb_host", host)
+                            .putString("adb_connect_port", String.valueOf(port)).apply();
+                    PairNotifier.cancelAll(MainActivity.this);
+                    append("[*] 无线调试已连接\n");
+                    setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                } else {
+                    append("[-] 自动连接无线调试失败"
+                            + (err.isEmpty() ? "（ADB 未接受连接）" : ": " + err) + "\n");
+                    setStatus("状态：连接失败，请检查无线调试状态/配对", "#D88F8F");
+                }
+            }
+        }).start();
+    }
+
+    private void showConnectDialog() {
+        final SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        box.setPadding(p, p, p, p);
+        TextView msg = new TextView(this);
+        msg.setText("输入无线调试主页显示的 IP 地址和端口（连接端口，不是配对端口）。"
+                + "首次使用前必须先用「1. 配对无线调试」完成配对。");
+        msg.setTextColor(C_MUTED);
+        msg.setTextSize(12);
+        msg.setLineSpacing(0f, 1.15f);
+        box.addView(msg);
+        final EditText host = addDialogField(box, "IP 地址 / 主机",
+                sp.getString("adb_host", "127.0.0.1"),
+                "例如 192.168.1.20 或 127.0.0.1",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        final EditText port = addDialogField(box, "连接端口",
+                "", "无线调试主页显示的端口",
+                InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(this)
+                .setTitle("连接无线调试")
+                .setView(box)
+                .setPositiveButton("连接", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        final String h = host.getText().toString().trim();
+                        final String ps = port.getText().toString().trim();
+                        int pt;
+                        try { pt = Integer.parseInt(ps); } catch (Throwable t) { pt = -1; }
+                        final int connectPort = pt;
+                        if (h.isEmpty() || pt <= 0 || pt > 65535) {
+                            showDialog("输入不完整", "请检查 IP/主机和连接端口。");
+                            return;
+                        }
+                        sp.edit().putString("adb_host", h)
+                                .putString("adb_connect_port", ps).apply();
+                        setStatus("状态：正在连接无线调试…", "#D8B36C");
+                        append("[*] 正在连接无线调试 " + h + ":" + pt + "…\n");
+                        new Thread(new Runnable() {
+                            public void run() {
+                                try {
+                                    boolean ok = LocalAdb.connect(h, connectPort);
+                                    if (ok) {
+                                        append("[*] 无线调试已连接\n");
+                                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                                    } else {
+                                        append("[-] 无线调试连接失败（ADB 未接受连接）\n");
+                                        setStatus("状态：连接失败，请检查端口/配对", "#D88F8F");
+                                    }
+                                } catch (Throwable t) {
+                                    append("[-] 连接异常: " + t + "\n");
+                                    setStatus("状态：连接失败，请查看日志", "#D88F8F");
+                                }
+                            }
+                        }).start();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void setStatus(final String s, final String color) {
+        ui.post(new Runnable() {
+            public void run() {
+                String text = s.startsWith("状态：") ? s.substring(3) : s;
+                status.setText(text);
+                status.setTextColor(Color.parseColor(color));
+            }
+        });
+    }
+
+    private void append(final String s) {
+        ui.post(new Runnable() {
+            public void run() {
+                buf.append(s);
+                log.setText(buf.toString());
+                if (execLog != null) {
+                    execLog.setText(buf.toString());
+                    scrollExecToBottom();
+                }
+            }
+        });
+    }
+
+    private void scrollExecToBottom() {
+        if (execScroll == null) return;
+        execScroll.post(new Runnable() {
+            public void run() {
+                if (execScroll != null) execScroll.fullScroll(View.FOCUS_DOWN);
+            }
+        });
+    }
+
+    private void showExecDialog() {
+        if (execDialog != null) return;
+        try {
+            Dialog dialog = new Dialog(this);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+
+            FrameLayout overlay = new FrameLayout(this);
+            overlay.setBackgroundColor(Color.parseColor("#B8000000"));
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(cardBackground());
+            int p = dp(18);
+            card.setPadding(p, p, p, p);
+
+            int screenH = getResources().getDisplayMetrics().heightPixels;
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    (int) (screenH * 0.64f),
+                    Gravity.CENTER);
+            clp.leftMargin = dp(20);
+            clp.rightMargin = dp(20);
+            overlay.addView(card, clp);
+
+            LinearLayout header = new LinearLayout(this);
+            header.setOrientation(LinearLayout.HORIZONTAL);
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            View dot = new View(this);
+            dot.setBackground(dotIndicator(C_ACCENT));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+            dlp.rightMargin = dp(10);
+            header.addView(dot, dlp);
+
+            TextView title = new TextView(this);
+            title.setText("代码执行");
+            title.setTextColor(C_TEXT);
+            title.setTextSize(15);
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            header.addView(title, tlp);
+
+            TextView state = new TextView(this);
+            state.setText("运行中");
+            state.setTextColor(C_ACCENT);
+            state.setTextSize(11);
+            state.setTypeface(Typeface.MONOSPACE);
+            header.addView(state);
+            card.addView(header);
+
+            View divider = new View(this);
+            divider.setBackgroundColor(C_STROKE);
+            LinearLayout.LayoutParams divlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+            divlp.topMargin = dp(12);
+            divlp.bottomMargin = dp(10);
+            card.addView(divider, divlp);
+
+            ScrollView sc = new ScrollView(this);
+            sc.setVerticalScrollBarEnabled(false);
+            TextView term = new TextView(this);
+            term.setText(buf.toString());
+            term.setTextColor(Color.parseColor("#C9D3DB"));
+            term.setTextSize(11);
+            term.setTypeface(Typeface.MONOSPACE);
+            term.setLineSpacing(0f, 1.16f);
+            term.setPadding(dp(2), dp(2), dp(2), dp(2));
+            sc.addView(term);
+            LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+            card.addView(sc, logLp);
+
+            TextView hint = new TextView(this);
+            hint.setText("请保持亮屏，不要触摸屏幕或切换应用");
+            hint.setTextColor(C_MUTED);
+            hint.setTextSize(10);
+            hint.setPadding(0, dp(10), 0, 0);
+            card.addView(hint);
+
+            dialog.setContentView(overlay);
+            execDialog = dialog;
+            execOverlay = overlay;
+            execCard = card;
+            execScroll = sc;
+            execLog = term;
+            execTitle = title;
+            execStatus = state;
+            dialog.show();
+
+            Window w = dialog.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT);
+                w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            }
+            scrollExecToBottom();
+        } catch (Throwable t) {
+            cleanupExecDialog();
+            append("[-] 执行弹窗显示失败: " + t + "\n");
+        }
+    }
+
+    private void finishExecSuccess() {
+        if (execStatus != null) {
+            execStatus.setText("成功");
+            execStatus.setTextColor(C_ACCENT);
+        }
+        if (execTitle != null) execTitle.setText("执行完成");
+        scrollExecToBottom();
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                slideExecDialogDown();
+            }
+        }, 750L);
+    }
+
+    private void finishExecFailure() {
+        if (execStatus != null) {
+            execStatus.setText("失败");
+            execStatus.setTextColor(C_RED);
+        }
+        if (execTitle != null) execTitle.setText("提权失败");
+        scrollExecToBottom();
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                fadeExecDialogOut(true);
+            }
+        }, 500L);
+    }
+
+    private void slideExecDialogDown() {
+        if (execDialog == null) return;
+        final Dialog dialog = execDialog;
+        final View card = execCard;
+        final View overlay = execOverlay;
+        if (card == null || overlay == null) {
+            closeExecDialogAfterAnimation(true, false);
+            return;
+        }
+        float distance = getResources().getDisplayMetrics().heightPixels + dp(80);
+        card.animate()
+                .translationY(distance)
+                .alpha(0f)
+                .setDuration(560)
+                .setInterpolator(new AccelerateInterpolator(1.5f))
+                .start();
+        overlay.animate().alpha(0f).setDuration(460).start();
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                closeExecDialogAfterAnimation(true, false);
+            }
+        }, 580L);
+    }
+
+    private void fadeExecDialogOut(final boolean showFailure) {
+        if (execDialog == null) {
+            if (showFailure) showFailureDialog();
+            return;
+        }
+        if (execOverlay != null) {
+            execOverlay.animate().alpha(0f).setDuration(220).start();
+        }
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                closeExecDialogAfterAnimation(false, showFailure);
+            }
+        }, 240L);
+    }
+
+    private void closeExecDialogAfterAnimation(boolean success, boolean showFailure) {
+        Dialog d = execDialog;
+        if (d != null) {
+            try { d.dismiss(); } catch (Throwable ignored) {}
+        }
+        cleanupExecDialog();
+        if (success) {
+            Toast.makeText(this, "提权成功 · 本次开机有效", Toast.LENGTH_LONG).show();
+        } else if (showFailure) {
+            showFailureDialog();
+        }
+    }
+
+    private void cleanupExecDialog() {
+        execDialog = null;
+        execOverlay = null;
+        execCard = null;
+        execScroll = null;
+        execLog = null;
+        execTitle = null;
+        execStatus = null;
+    }
+
+    private void showFailureDialog() {
+        showDialog("提权失败",
+                "本次提权没有成功，常见原因：\n\n"
+                        + "1. 当前开机已经执行过一次（一次开机只能用一次）\n"
+                        + "2. 当前开机留下过 PARKED 标记\n"
+                        + "3. 开机时间太短或内存喷溅未命中\n\n"
+                        + "请重启手机后等待至少 5 分钟再试一次，"
+                        + "并确保先启动 Shizuku。\n"
+                        + "如果是刚更新过内核模块后第一次运行，也可能需要重试。");
+    }
+
+    private static String firstLine(String s) {
+        if (s == null) return "";
+        int i = s.indexOf('\n');
+        return (i >= 0 ? s.substring(0, i) : s).trim();
+    }
+
+    private void check() {
+        append("\n--- 检查 Shizuku ---\n");
+        String st = Shz.status();
+        append(st);
+        if (st.contains("pingBinder = false")) {
+            setStatus("状态：Shizuku 未运行，请先启动 Shizuku", "#D88F8F");
+        } else if (st.contains("permission = DENIED")) {
+            setStatus("状态：已连上 Shizuku，但未授权，请点第 2 步", "#D8B36C");
+        } else if (st.contains("permission = GRANTED")) {
+            setStatus("状态：Shizuku 已就绪，可以点第 3 步提权", "#A8D5BA");
+            String up = firstLine(Shell.exec("cut -d. -f1 /proc/uptime 2>/dev/null"));
+            append("[*] 开机时长: " + up + " 秒\n");
+        }
+    }
+
+    private void reqPerm() {
+        if (!Shz.pingOK()) {
+            setStatus("状态：Shizuku 未运行，请先启动 Shizuku", "#D88F8F");
+            return;
+        }
+        if (Shz.permGranted()) {
+            setStatus("状态：已授权，可以点第 3 步提权", "#A8D5BA");
+            return;
+        }
+        append("\n[*] 请求授权，请在 Shizuku 弹窗点「允许」\n");
+        setStatus("状态：等待 Shizuku 授权弹窗…", "#D8B36C");
+        Shz.requestPermission(REQ);
+    }
+
+    private void run() {
+        if (Shell.isUsb()) {
+            copyUsbCommand(false);
+            return;
+        }
+        if (!Shell.ready()) {
+            setStatus(Shell.isAdb()
+                    ? "状态：无线调试未连接，请先配对并连接"
+                    : "状态：Shizuku 未就绪，请先完成第 1、2 步", "#D88F8F");
+            return;
+        }
+        if (!supportsKernel(selectedChain, currentKernel())) {
+            String supported = CHAIN_98260.equals(selectedChain)
+                    ? String.join("\n", KERNELS_98260) : REL;
+            setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
+            showDialog("当前内核未适配",
+                    "当前漏洞链只支持以下内核：\n\n" + supported
+                    + "\n\n当前内核：\n" + currentKernel());
+            return;
+        }
+        if (!CHAIN_99491.equals(selectedChain) && !isKernelSuReady()) {
+            String chainName = CHAIN_98260.equals(selectedChain)
+                    ? "CVE-2026-98260" : "CVE-2026-53361";
+            setStatus("状态：" + chainName + " 备用链需要 KernelSU 官方管理器", "#D88F8F");
+            showDialog("备用链需要 KernelSU",
+                    chainName + " 当前只支持 KernelSU 官方管理器。\n\n"
+                    + "请先在「临时 root 管理工具」里选择 KernelSU；"
+                    + "KernelSU Next、SukiSU Ultra、SukiSU Nova 暂不支持此备用链。");
+            return;
+        }
+        doRun();
+    }
+
+    private boolean isKernelSuReady() {
+        return selectedManager >= 0
+                && selectedManager < managers.size()
+                && managers.get(selectedManager).installed
+                && KERNELSU_PKG.equals(managers.get(selectedManager).pkg);
+    }
+
+    private boolean waitForUptime(final long uptimeSec, final long remainingSec)
+            throws InterruptedException {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final boolean[] proceed = {false};
+        ui.post(new Runnable() {
+            public void run() {
+                try {
+                    final boolean[] done = {false};
+                    final long end = SystemClock.elapsedRealtime()
+                            + remainingSec * 1000L;
+                    final AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("开机时间不足 5 分钟")
+                            .setMessage(countdownMessage(uptimeSec, remainingSec))
+                            .setNegativeButton("取消", null)
+                            .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                                public void onCancel(DialogInterface d) {
+                                    proceed[0] = false;
+                                    latch.countDown();
+                                }
+                            })
+                            .setOnDismissListener(new DialogInterface.OnDismissListener() {
+                                public void onDismiss(DialogInterface d) {
+                                    done[0] = true;
+                                    latch.countDown();
+                                }
+                            })
+                            .show();
+                    final Runnable tick = new Runnable() {
+                        public void run() {
+                            if (done[0]) return;
+                            long msLeft = end - SystemClock.elapsedRealtime();
+                            if (msLeft <= 0) {
+                                proceed[0] = true;
+                                dialog.dismiss();
+                                return;
+                            }
+                            long leftSec = (msLeft + 999) / 1000;
+                            long elapsed = remainingSec - leftSec;
+                            if (elapsed < 0) elapsed = 0;
+                            dialog.setMessage(countdownMessage(uptimeSec + elapsed, leftSec));
+                            ui.postDelayed(this, 500);
+                        }
+                    };
+                    ui.post(tick);
+                } catch (Throwable t) {
+                    proceed[0] = false;
+                    latch.countDown();
+                }
+            }
+        });
+        latch.await();
+        return proceed[0];
+    }
+
+    private static String countdownMessage(long uptimeSec, long remainingSec) {
+        return "已开机 " + formatDuration(uptimeSec) + "，不足 5 分钟。\n\n"
+                + "还需等待 " + formatDuration(remainingSec)
+                + "，倒计时结束后会自动开始提权。\n\n"
+                + "也可以点「取消」停止。";
+    }
+
+    private static String formatDuration(long sec) {
+        if (sec < 0) sec = 0;
+        long m = sec / 60;
+        long s = sec % 60;
+        if (m >= 60) {
+            return (m / 60) + " 小时 " + (m % 60) + " 分";
+        }
+        if (m > 0) return m + " 分 " + s + " 秒";
+        return s + " 秒";
+    }
+
+    private void doRun() {
+        if (managers.isEmpty() || selectedManager < 0 || selectedManager >= managers.size()
+                || !managers.get(selectedManager).installed) {
+            setStatus("状态：未检测到已安装的 root 管理器", "#D88F8F");
+            showDialog("未检测到管理器",
+                    "需要先安装 KernelSU / KernelSU Next / SukiSU 等 KernelSU 系管理器之一，然后重新打开本 APP。");
+            return;
+        }
+        final ManagerInfo chosen = managers.get(selectedManager);
+        runBtn.setEnabled(false);
+        setStatus("状态：正在提权，请勿退出…", "#D8B36C");
+        new Thread(new Runnable() {
+            public void run() {
+                boolean ok = false;
+                boolean already = false;
+                boolean handled = false;
+                try {
+                    append("\n=== 开始 ===\n");
+                    if (!Shell.ready()) {
+                        setStatus(Shell.isAdb()
+                                ? "状态：无线调试未连接，请先配对并连接"
+                                : "状态：Shizuku 未授权，请先完成第 1、2 步", "#D88F8F");
+                        return;
+                    }
+                    if (!supportsKernel(selectedChain, currentKernel())) {
+                        append("[-] 当前内核未匹配内置载荷\n");
+                        setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
+                        return;
+                    }
+
+                    // 1) Already rooted in this boot?
+                    String mod = Shell.exec("grep '^kernelsu ' /proc/modules 2>/dev/null");
+                    if (mod.contains("kernelsu")) {
+                        append("[*] 检测到 KernelSU 内核模块已加载\n");
+                        String su0 = Shell.exec("su -c id 2>&1");
+                        append("[*] su 检测: " + firstLine(su0) + "\n");
+                        if (su0.contains("uid=0")) {
+                            ok = true;
+                            already = true;
+                            return;
+                        }
+                        append("[-] KernelSU 已加载但 su 不可用，请重启后再试\n");
+                        return;
+                    }
+
+                    // 2) Same-boot failure / already-fired guards.
+                    String boot = firstLine(Shell.exec("cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
+                    String parked = firstLine(Shell.exec("cat " + WORK + "/PARKED 2>/dev/null"));
+                    if (!boot.isEmpty() && boot.equals(parked)) {
+                        append("[-] 当前开机周期存在 PARKED 标记\n");
+                        setStatus("状态：上次失败，需要重启后再试", "#D88F8F");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                showDialog("需要重启",
+                                        "当前开机周期内上一次提权失败并留下了 PARKED 标记，必须完整重启手机后再试。\n\n"
+                                        + "重启后请等待至少 5 分钟并重新启动 Shizuku。");
+                            }
+                        });
+                        handled = true;
+                        return;
+                    }
+                    String ran = firstLine(Shell.exec("cat " + WORK + "/exp.bootid 2>/dev/null"));
+                    if (!boot.isEmpty() && boot.equals(ran)) {
+                        append("[-] 本次开机已经运行过一次临时 root 尝试\n");
+                        setStatus("状态：本次开机已尝试过，需要重启", "#D88F8F");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                showDialog("需要重启",
+                                        "当前开机周期已运行过一次提权（无论成功与否都会留下标记）。\n\n"
+                                        + "请重启手机后等待至少 5 分钟再试。");
+                            }
+                        });
+                        handled = true;
+                        return;
+                    }
+
+                    // 3) Check boot uptime. If below 5 minutes, show a live
+                    //    countdown and continue automatically once it elapses.
+                    String upStr = firstLine(Shell.exec("cut -d. -f1 /proc/uptime 2>/dev/null"));
+                    long up = -1;
+                    try { up = Long.parseLong(upStr); } catch (Throwable ignored) {}
+                    if (up >= 0) {
+                        append("[*] 已开机 " + formatDuration(up) + "（" + up + " 秒）\n");
+                    } else {
+                        append("[*] 未读取到开机时间，直接继续\n");
+                    }
+                    if (up >= 0 && up < MIN_UPTIME_SEC) {
+                        long remain = MIN_UPTIME_SEC - up;
+                        append("[*] 开机时间不足 5 分钟，倒计时 "
+                                + formatDuration(remain) + " 后自动开始…\n");
+                        setStatus("状态：开机时间不足 5 分钟，等待倒计时", "#D8B36C");
+                        boolean cont = waitForUptime(up, remain);
+                        if (!cont) {
+                            append("[*] 已取消等待\n");
+                            setStatus("状态：已取消提权", "#D8B36C");
+                            handled = true;
+                            return;
+                        }
+                        append("[*] 开机时间已满 5 分钟，继续提权\n");
+                    } else if (up >= MIN_UPTIME_SEC) {
+                        setStatus("状态：已开机 " + formatDuration(up) + "，立即开始提权…",
+                                "#D8B36C");
+                    }
+
+                    // Experimental fallback: CVE-2026-98260 (g142/g3a7ac/gfde + KernelSU).
+                    if (CHAIN_98260.equals(selectedChain)) {
+                        if (!KERNELSU_PKG.equals(chosen.pkg)) {
+                            append("[-] CVE-2026-98260 备用链仅支持 KernelSU 官方管理器\n");
+                            setStatus("状态：备用链需要 KernelSU 官方管理器", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        append("[*] 使用 CVE-2026-98260 实验备用链\n");
+                        setStatus("状态：正在运行 CVE-2026-98260 备用链…", "#D8B36C");
+                        String src98260 = Assets.extract98260(MainActivity.this);
+                        append("[*] 98260 资源已解出\n");
+                        String prep = "rm -rf /data/local/tmp/cve98260"
+                                + " && mkdir -p /data/local/tmp/cve98260"
+                                + " && cp " + src98260 + "/* /data/local/tmp/cve98260/"
+                                + " && chmod 755 /data/local/tmp/cve98260/magicroot"
+                                + " /data/local/tmp/cve98260/libmagicroot.so"
+                                + " /data/local/tmp/cve98260/run.sh"
+                                + " /data/local/tmp/cve98260/root_stage.sh 2>&1";
+                        String prepOut = Shell.exec(prep);
+                        if (prepOut.contains("Permission denied") || prepOut.contains("__ERR__")) {
+                            append(prepOut);
+                            setStatus("状态：98260 资源部署失败", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        String bootNow = firstLine(Shell.exec(
+                                "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
+                        if (!bootNow.isEmpty()) {
+                            String mark = Shell.exec("mkdir -p " + WORK
+                                    + " && printf '%s\\n' '" + bootNow + "' > "
+                                    + WORK + "/exp.bootid 2>&1");
+                            if (mark.contains("Permission denied") || mark.contains("__ERR__")) {
+                                append(mark);
+                                setStatus("状态：写入本次开机标记失败", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
+                        }
+                        append("[*] 执行 CVE-2026-98260…\n");
+                        ui.post(new Runnable() {
+                            public void run() { showExecDialog(); }
+                        });
+                        String out98260 = Shell.exec("sh /data/local/tmp/cve98260/run.sh 2>&1");
+                        append(out98260);
+                        String su98260 = Shell.exec("su -c id 2>&1");
+                        append("[*] su 检测: " + firstLine(su98260) + "\n");
+                        ok = su98260.contains("uid=0");
+                        return;
+                    }
+
+                    // Experimental fallback: CVE-2026-53361 (g142 + KernelSU only).
+                    if (CHAIN_53361.equals(selectedChain)) {
+                        if (!KERNELSU_PKG.equals(chosen.pkg)) {
+                            append("[-] CVE-2026-53361 备用链仅支持 KernelSU 官方管理器\n");
+                            setStatus("状态：备用链需要 KernelSU 官方管理器", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        append("[*] 使用 CVE-2026-53361 实验备用链\n");
+                        setStatus("状态：正在运行 CVE-2026-53361 备用链…", "#D8B36C");
+                        String src53361 = Assets.extract53361(MainActivity.this);
+                        append("[*] 53361 资源已解出\n");
+                        String bootNow = firstLine(Shell.exec(
+                                "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
+                        if (!bootNow.isEmpty()) {
+                            String mark = Shell.exec("mkdir -p " + WORK
+                                    + " && printf '%s\\n' '" + bootNow + "' > "
+                                    + WORK + "/exp.bootid 2>&1");
+                            if (mark.contains("Permission denied") || mark.contains("__ERR__")) {
+                                append(mark);
+                                setStatus("状态：写入本次开机标记失败", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
+                        }
+                        String cmd53361 = "CVE53361_SRC=" + src53361
+                                + " CVE53361_MANAGER_PKG=me.weishu.kernelsu"
+                                + " sh " + src53361 + "/run_53361.sh 2>&1";
+                        append("[*] 执行 CVE-2026-53361…\n");
+                        ui.post(new Runnable() {
+                            public void run() { showExecDialog(); }
+                        });
+                        String out53361 = Shell.exec(cmd53361);
+                        append(out53361);
+                        String su53361 = Shell.exec("su -c id 2>&1");
+                        append("[*] su 检测: " + firstLine(su53361) + "\n");
+                        ok = su53361.contains("uid=0");
+                        return;
+                    }
+
+                    // 4) Deploy the embedded exploit assets and run.
+                    String src = Assets.extractAll(MainActivity.this);
+                    append("[*] 资源已解出\n");
+
+                    // A previous run may have left root-owned ksud/patched LKM files in
+                    // WORK. The ADB shell (uid 2000) cannot overwrite them via cp, so
+                    // unlink the deploy targets first. The directory stays shell-owned,
+                    // allowing unlink even when the files themselves are root-owned.
+                    String mv = "mkdir -p " + WORK
+                            + " && rm -rf " + WORK + "/cache"
+                            + " && rm -f " + WORK + "/exp " + WORK + "/kernelsu.ko "
+                            + WORK + "/ksud " + WORK + "/profile.json "
+                            + WORK + "/extract_manager.sh "
+                            + WORK + "/ko-syms-" + REL + ".txt "
+                            + WORK + "/ksu-patched.ko " + WORK + "/ksu-patched2.ko"
+                            + " && cp " + src + "/* " + WORK + "/ && chmod 755 "
+                            + WORK + "/exp " + WORK + "/ksud";
+                    append("[*] 部署工作目录\n");
+                    String mvOut = Shell.exec(mv);
+                    if (mvOut.contains("__ERR__") || mvOut.contains("Permission denied")) {
+                        append(mvOut);
+                        setStatus("状态：部署失败，请重试", "#D88F8F");
+                        return;
+                    }
+
+                    // 5) Resolve the selected root manager's ksud/LKM.
+                    String managerKsud, managerKo;
+                    if (KERNELSU_PKG.equals(chosen.pkg)) {
+                        managerKsud = WORK + "/ksud";
+                        managerKo = WORK + "/kernelsu.ko";
+                        append("[*] 管理器: " + chosen.name + " " + chosen.version
+                                + "（内置官方载荷）\n");
+                    } else {
+                        append("[*] 管理器: " + chosen.name + " " + chosen.version
+                                + "，从安装包提取载荷…\n");
+                        String ex = Shell.exec("sh " + WORK + "/extract_manager.sh "
+                                + chosen.pkg + " " + WORK + " 2>&1");
+                        append(ex);
+                        if (!ex.contains("MGR_OK")) {
+                            setStatus("状态：管理器载荷提取失败", "#D88F8F");
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    showDialog("管理器载荷提取失败",
+                                            "无法从 " + chosen.name + " 的安装包提取匹配的 ksud/LKM。\n\n"
+                                            + "请确认该管理器仍然安装，且版本未变更；也可以改用 KernelSU。");
+                                    }
+                                });
+                            handled = true;
+                            return;
+                        }
+                        managerKsud = WORK + "/cache/ksud";
+                        managerKo = WORK + "/cache/kernelsu.ko";
+                    }
+
+                    String cmd = "cd " + WORK + " && CVE99491_KSUD=" + managerKsud
+                            + " CVE99491_KO=" + managerKo
+                            + " CVE99491_KSU_MANAGER=" + chosen.pkg
+                            + " CVE99491_FLAVOR=" + chosen.flavor
+                            + " ./exp --mode=real_cred --ksu --profile ./profile.json"
+                            + " --workdir " + WORK + " --pm-backend=pm --syms ./ko-syms-"
+                            + REL + ".txt 2>&1";
+                    append("[*] 执行提权…（可能需要 1–3 分钟）\n");
+                    ui.post(new Runnable() {
+                        public void run() { showExecDialog(); }
+                    });
+                    String out = Shell.exec(cmd);
+                    append(out);
+
+                    String su = Shell.exec("su -c id 2>&1");
+                    append("[*] su 检测: " + firstLine(su) + "\n");
+                    ok = su.contains("uid=0");
+                } catch (Throwable t) {
+                    append("[-] " + t + "\n");
+                } finally {
+                    final boolean success = ok;
+                    final boolean wasAlready = already;
+                    final boolean wasHandled = handled;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            runBtn.setEnabled(true);
+                            if (success) {
+                                if (execDialog != null) {
+                                    setStatus("状态：ROOT 成功，本次开机有效", "#A8D5BA");
+                                    append("[+] ROOT 成功\n");
+                                    finishExecSuccess();
+                                } else {
+                                    setStatus("状态：ROOT 成功，正在打开管理器…", "#A8D5BA");
+                                    openManager(chosen.pkg);
+                                    if (wasAlready) {
+                                        showDialog("已处于 root 状态",
+                                                "KernelSU 内核模块已经加载，su 可用，无需再次提权。\n\n"
+                                                + "注意：本次 root 仅对当前开机有效，重启后会失效。");
+                                    } else {
+                                        showDialog("提权成功",
+                                                "KernelSU 已加载，root 权限已获得。\n\n"
+                                                + "请在 KernelSU 管理器中确认状态显示「工作中」，"
+                                                + "并在「超级用户」里给需要的应用授权。\n\n"
+                                                + "注意：本次 root 仅对当前开机有效，重启后需要重新执行本流程。");
+                                    }
+                                }
+                            } else if (!wasHandled) {
+                                setStatus("状态：提权失败", "#D88F8F");
+                                if (execDialog != null) {
+                                    append("[-] 提权失败\n");
+                                    finishExecFailure();
+                                } else {
+                                    showFailureDialog();
+                                }
+                            } else if (execDialog != null) {
+                                fadeExecDialogOut(false);
+                            }
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void confirmCleanup() {
+        if (Shell.isUsb()) {
+            setStatus("状态：USB 调试由电脑端执行，本 APP 不直接清理临时文件", "#D8B36C");
+            showDialog("USB 调试", "当前是 USB 调试（电脑命令）模式。\n\n"
+                    + "请在电脑端运行复制的命令完成提权和清理；"
+                    + "需要在本 APP 内清理时，请切换到 Shizuku 通道。");
+            return;
+        }
+        if (!Shell.ready()) {
+            setStatus(Shell.isAdb()
+                    ? "状态：无线调试未连接，请先配对并连接"
+                    : "状态：Shizuku 未就绪，请先完成第 1、2 步", "#D88F8F");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("清理临时文件")
+                .setMessage("将清理 /data/local/tmp 中由临时 root 产生的文件：\n\n"
+                        + "• 99491 / 53361 工作目录、脚本、载荷缓存\n"
+                        + "• MagicRoot / TimerRoot 等工具残留目录\n"
+                        + "• 启动镜像转储文件（需要当前仍有 root 才能删除）\n\n"
+                        + "不会删除 /data/adb、KernelSU 管理器数据和你的个人文件。\n"
+                        + "当前开机的安全标记会保留，避免同一开机内重复触发漏洞。\n\n"
+                        + "是否清理？")
+                .setPositiveButton("清理", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        doCleanup();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void doCleanup() {
+        setStatus("状态：正在清理临时文件…", "#D8B36C");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    String script = Assets.extractCleanScript(MainActivity.this);
+                    String out = Shell.exec("sh '" + script.replace("'", "'\\''") + "' 2>&1");
+                    append("\n--- 清理临时文件 ---\n" + out);
+                    String su = Shell.exec("su -c id 2>&1");
+                    append("[*] 清理后 root 检测: " + firstLine(su) + "\n");
+                    boolean ok = out.contains("CLEAN_DONE");
+                    setStatus(ok ? "状态：临时文件清理完成" : "状态：清理未完成，请查看日志",
+                            ok ? "#A8D5BA" : "#D88F8F");
+                } catch (Throwable t) {
+                    append("[-] 清理异常: " + t + "\n");
+                    setStatus("状态：清理失败", "#D88F8F");
+                }
+            }
+        }).start();
+    }
+
+    private void openManager(final String pkg) {
+        new Thread(new Runnable() {
+            public void run() {
+                String cmd;
+                if (KERNELSU_PKG.equals(pkg)) {
+                    cmd = "am force-stop me.weishu.kernelsu; "
+                            + "am start -n me.weishu.kernelsu/.ui.MainActivity 2>&1";
+                } else {
+                    cmd = "am force-stop " + pkg
+                            + "; monkey -p " + pkg + " -c android.intent.category.LAUNCHER 1 2>&1";
+                }
+                String out = Shell.exec(cmd);
+                append("[*] 管理器: " + firstLine(out) + "\n");
+            }
+        }).start();
+    }
+
+    private void showDownloadDialog(final ManagerInfo m) {
+        String extra = "";
+        if ("com.sukisu.ultra".equals(m.pkg)) {
+            extra = "\n\n备注：SukiSU Ultra 已更名为 SukiSU Nova，官方页面当前可能提供的是 Nova。";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("未安装 " + m.name)
+                .setMessage("检测到 " + m.name + " 尚未安装。\n\n"
+                        + "点击「下载」会打开官方发布页，请下载并安装对应管理器 APK。"
+                        + "安装完成后重新打开本 APP 即可选择。\n\n"
+                        + "包名：" + m.pkg + "\n下载页：" + m.url + extra)
+                .setPositiveButton("下载", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        openManagerDownload(m);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void openManagerDownload(ManagerInfo m) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(m.url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            append("[*] 已打开 " + m.name + " 下载页\n");
+        } catch (Throwable t) {
+            showDialog("无法打开下载页", "请手动在浏览器打开：\n" + m.url);
+        }
+    }
+
+    private void showDialog(String title, String msg) {
+        try {
+            new AlertDialog.Builder(this)
+                    .setTitle(title)
+                    .setMessage(msg)
+                    .setPositiveButton("知道了", null)
+                    .show();
+        } catch (Throwable ignored) {}
+    }
+}
