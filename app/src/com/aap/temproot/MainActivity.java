@@ -1432,6 +1432,14 @@ public class MainActivity extends Activity {
     private void showChoiceDialog(String kicker, String title, String subtitle,
                                   LinearLayout rows, String footerLabel,
                                   final Dialog[] holder, final Runnable footerAction) {
+        showCardDialog(kicker, title, subtitle, rows, tr("点击一项选择", "Tap an item"),
+                footerLabel, holder, footerAction, 0.58f);
+    }
+
+    private void showCardDialog(String kicker, String title, String subtitle,
+                                LinearLayout content, String footerHint, String footerLabel,
+                                final Dialog[] holder, final Runnable footerAction,
+                                float maxFraction) {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(true);
@@ -1497,46 +1505,51 @@ public class MainActivity extends Activity {
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int cardW = screenW - dp(32);
-        rows.measure(android.view.View.MeasureSpec.makeMeasureSpec(
+        content.measure(android.view.View.MeasureSpec.makeMeasureSpec(
                         cardW, android.view.View.MeasureSpec.EXACTLY),
                 android.view.View.MeasureSpec.makeMeasureSpec(
                         0, android.view.View.MeasureSpec.UNSPECIFIED));
-        int contentH = rows.getMeasuredHeight();
-        int maxH = (int) (screenH * 0.58f);
-        sc.addView(rows, new ScrollView.LayoutParams(
+        int contentH = content.getMeasuredHeight();
+        int maxH = (int) (screenH * maxFraction);
+        sc.addView(content, new ScrollView.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, contentH));
         sc.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Math.min(contentH, maxH)));
         card.addView(sc);
 
-        View footerLine = new View(this);
-        footerLine.setBackgroundColor(C_STROKE);
-        card.addView(footerLine, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
-        LinearLayout footer = new LinearLayout(this);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
-        footer.setPadding(dp(20), dp(9), dp(18), dp(9));
-        TextView hint = new TextView(this);
-        hint.setText(tr("点击一项选择", "Tap an item"));
-        hint.setTextColor(C_MUTED);
-        hint.setTextSize(10);
-        footer.addView(hint, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView action = new TextView(this);
-        action.setText(footerLabel);
-        action.setTextColor(C_ACCENT);
-        action.setTextSize(12);
-        action.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        action.setPadding(dp(12), dp(8), dp(4), dp(8));
-        action.setClickable(true);
-        action.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (holder[0] != null) holder[0].dismiss();
-                if (footerAction != null) footerAction.run();
+        if ((footerHint != null && !footerHint.isEmpty())
+                || (footerLabel != null && !footerLabel.isEmpty())) {
+            View footerLine = new View(this);
+            footerLine.setBackgroundColor(C_STROKE);
+            card.addView(footerLine, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+            LinearLayout footer = new LinearLayout(this);
+            footer.setGravity(Gravity.CENTER_VERTICAL);
+            footer.setPadding(dp(20), dp(9), dp(18), dp(9));
+            TextView hint = new TextView(this);
+            hint.setText(footerHint == null ? "" : footerHint);
+            hint.setTextColor(C_MUTED);
+            hint.setTextSize(10);
+            footer.addView(hint, new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (footerLabel != null && !footerLabel.isEmpty()) {
+                TextView action = new TextView(this);
+                action.setText(footerLabel);
+                action.setTextColor(C_ACCENT);
+                action.setTextSize(12);
+                action.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                action.setPadding(dp(12), dp(8), dp(4), dp(8));
+                action.setClickable(true);
+                action.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        if (footerAction != null) footerAction.run();
+                    }
+                });
+                footer.addView(action);
             }
-        });
-        footer.addView(action);
-        card.addView(footer);
+            card.addView(footer);
+        }
 
         overlay.addView(card, new FrameLayout.LayoutParams(
                 cardW, LinearLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
@@ -1592,72 +1605,466 @@ public class MainActivity extends Activity {
     }
 
     private void showDatabaseDialog() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(tr("当前设备", "Current device")).append(": ").append(deviceName()).append("\n");
-        sb.append(tr("当前内核", "Current kernel")).append(": ").append(currentKernel()).append("\n");
-        sb.append(tr("当前内核状态", "Kernel status")).append(": ")
-                .append(trStatus(kernelStatus(currentKernel()))).append("\n\n");
-        sb.append(tr("漏洞链支持", "Chain support")).append(":\n");
-        sb.append("99491: ").append(supportsKernel(CHAIN_99491, currentKernel())
-                ? tr("支持", "supported") : tr("不支持", "not supported")).append("\n");
-        sb.append("98260: ").append(supportsKernel(CHAIN_98260, currentKernel())
-                ? tr("支持", "supported") : tr("不支持", "not supported")).append("\n");
-        sb.append("53361: ").append(supportsKernel(CHAIN_53361, currentKernel())
-                ? tr("支持", "supported") : tr("不支持", "not supported")).append("\n\n");
-        sb.append(tr("机型 / 内核库", "Model / kernel database")).append(":\n");
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int cp = dp(16);
+        content.setPadding(cp, dp(4), cp, dp(10));
+
+        List<String> modelNames = new ArrayList<>();
         for (String[] r : MODEL_VERSIONS) {
-            String release = kernelReleaseForShort(r[2]);
-            sb.append("· ").append(r[0]).append(" (").append(r[1]).append(")  ")
-                    .append(r[2]).append(" · ").append(trStatus(kernelStatus(release)))
-                    .append("\n");
+            if (!modelNames.contains(r[0])) modelNames.add(r[0]);
         }
-        sb.append("\n").append(tr("当前目标", "Selected target")).append(": ")
-                .append(targetModelName).append(" / ")
-                .append(kernelVersionForRelease(targetKernelRelease));
-        ScrollView scroll = new ScrollView(this);
-        TextView tv = new TextView(this);
-        tv.setText(sb.toString());
-        tv.setTextColor(C_TEXT);
-        tv.setTextSize(12);
-        tv.setLineSpacing(0f, 1.25f);
-        int p = dp(18);
-        tv.setPadding(p, p, p, p);
-        scroll.addView(tv);
-        new AlertDialog.Builder(this)
-                .setTitle(tr("检查数据库", "Check database"))
-                .setView(scroll)
-                .setPositiveButton(tr("关闭", "Close"), null)
-                .show();
+        int verifiedCount = 0;
+        for (String[] r : MODEL_VERSIONS) {
+            if ("已验证".equals(kernelStatus(kernelReleaseForShort(r[2])))) {
+                verifiedCount++;
+            }
+        }
+
+        LinearLayout metrics = new LinearLayout(this);
+        metrics.setOrientation(LinearLayout.HORIZONTAL);
+        metrics.setGravity(Gravity.CENTER_VERTICAL);
+        metrics.setBackground(rounded(C_ROW, C_STROKE, 18));
+        int mp = dp(12);
+        metrics.setPadding(mp, dp(12), mp, dp(12));
+        addMetricCell(metrics, String.valueOf(modelNames.size()),
+                tr("机型", "Models"), C_TEXT);
+        addMetricDivider(metrics);
+        addMetricCell(metrics, String.valueOf(MODEL_VERSIONS.length),
+                tr("内核版本", "Kernels"), C_TEXT);
+        addMetricDivider(metrics);
+        addMetricCell(metrics, String.valueOf(verifiedCount),
+                tr("已验证内核", "Verified"), C_ACCENT);
+        LinearLayout.LayoutParams metricLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        metricLp.bottomMargin = dp(10);
+        content.addView(metrics, metricLp);
+
+        LinearLayout legend = new LinearLayout(this);
+        legend.setOrientation(LinearLayout.HORIZONTAL);
+        legend.setGravity(Gravity.CENTER_VERTICAL);
+        legend.setPadding(dp(2), 0, 0, dp(2));
+        addLegendItem(legend, tr("已验证", "Verified"), C_ACCENT);
+        addLegendItem(legend, tr("实验适配", "Experimental"), C_WARN);
+        content.addView(legend);
+
+        addSection(content, tr("机型内核库", "Model kernel library"));
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int chipWidth = screenW - dp(96);
+        for (String modelName : modelNames) {
+            String code = "";
+            int count = 0;
+            for (String[] r : MODEL_VERSIONS) {
+                if (!r[0].equals(modelName)) continue;
+                if (code.isEmpty()) code = r[1];
+                count++;
+            }
+            boolean modelCurrent = modelName.equals(targetModelName);
+            LinearLayout group = new LinearLayout(this);
+            group.setOrientation(LinearLayout.VERTICAL);
+            group.setBackground(rounded(C_ROW, C_STROKE, 16));
+            group.setPadding(dp(12), dp(10), dp(12), dp(11));
+
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout nameCol = new LinearLayout(this);
+            nameCol.setOrientation(LinearLayout.VERTICAL);
+            nameCol.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            TextView nameView = new TextView(this);
+            nameView.setText(modelName);
+            nameView.setTextColor(modelCurrent ? C_ACCENT : C_TEXT);
+            nameView.setTextSize(13);
+            nameView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            nameCol.addView(nameView);
+            TextView codeView = new TextView(this);
+            codeView.setText(code);
+            codeView.setTextColor(C_MUTED);
+            codeView.setTextSize(9);
+            codeView.setTypeface(Typeface.MONOSPACE);
+            codeView.setPadding(0, dp(3), 0, 0);
+            nameCol.addView(codeView);
+            head.addView(nameCol);
+            TextView countView = new TextView(this);
+            countView.setText(count + " " + tr("个内核", "kernels"));
+            countView.setTextColor(C_MUTED);
+            countView.setTextSize(9);
+            countView.setPadding(dp(8), 0, 0, 0);
+            head.addView(countView);
+            group.addView(head);
+
+            List<TextView> chips = new ArrayList<>();
+            for (String[] r : MODEL_VERSIONS) {
+                if (!r[0].equals(modelName)) continue;
+                String release = kernelReleaseForShort(r[2]);
+                String version = kernelVersionForRelease(release);
+                int sameVersion = 0;
+                for (String[] other : MODEL_VERSIONS) {
+                    if (!other[0].equals(modelName)) continue;
+                    if (kernelVersionForRelease(kernelReleaseForShort(other[2]))
+                            .equals(version)) {
+                        sameVersion++;
+                    }
+                }
+                String label = sameVersion > 1 ? version + " · " + r[2] : version;
+                boolean selected = modelCurrent && r[2].equals(targetKernelShort);
+                boolean verified = "已验证".equals(kernelStatus(release));
+                boolean unknown = "未在数据库".equals(kernelStatus(release));
+                chips.add(makeKernelChip(label, selected, verified, unknown));
+            }
+            addChipFlow(group, chips, chipWidth);
+
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            glp.bottomMargin = dp(10);
+            content.addView(group, glp);
+        }
+
+        String subtitle = tr("当前设备：", "Current device: ") + deviceName()
+                + " · " + kernelVersionForRelease(currentKernel());
+        String footer = tr("当前目标：", "Selected target: ") + targetModelName
+                + " · " + kernelVersionForRelease(targetKernelRelease);
+        showCardDialog("DATABASE", tr("数据库概览", "Database overview"),
+                subtitle, content, footer, tr("关闭", "Close"),
+                holder, null, 0.70f);
+    }
+
+    private void addMetricCell(LinearLayout parent, String value, String label, int valueColor) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView valueView = new TextView(this);
+        valueView.setText(value);
+        valueView.setTextColor(valueColor);
+        valueView.setTextSize(21);
+        valueView.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        valueView.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.addView(valueView);
+        TextView labelView = new TextView(this);
+        labelView.setText(label);
+        labelView.setTextColor(C_MUTED);
+        labelView.setTextSize(9);
+        labelView.setGravity(Gravity.CENTER_HORIZONTAL);
+        labelView.setPadding(0, dp(2), 0, 0);
+        col.addView(labelView);
+        parent.addView(col);
+    }
+
+    private void addMetricDivider(LinearLayout parent) {
+        View line = new View(this);
+        line.setBackgroundColor(C_STROKE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(1), dp(26));
+        parent.addView(line, lp);
+    }
+
+    private void addLegendItem(LinearLayout parent, String label, int color) {
+        View dot = new View(this);
+        dot.setBackground(dotIndicator(color));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(6), dp(6));
+        dlp.rightMargin = dp(5);
+        parent.addView(dot, dlp);
+        TextView text = new TextView(this);
+        text.setText(label);
+        text.setTextColor(C_MUTED);
+        text.setTextSize(9);
+        text.setPadding(0, 0, dp(12), 0);
+        parent.addView(text);
+    }
+
+    private TextView makeKernelChip(String label, boolean selected,
+                                    boolean verified, boolean unknown) {
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextSize(11);
+        chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        int bg;
+        int fg;
+        int stroke;
+        if (selected) {
+            bg = C_ACCENT;
+            fg = C_ACCENT_FG;
+            stroke = 0;
+        } else if (unknown) {
+            bg = C_ROW;
+            fg = C_RED;
+            stroke = C_STROKE;
+        } else if (verified) {
+            bg = C_ROW_CURRENT;
+            fg = C_ACCENT;
+            stroke = C_ACCENT_DIM;
+        } else {
+            bg = C_BTN;
+            fg = C_WARN;
+            stroke = C_STROKE;
+        }
+        chip.setTextColor(fg);
+        chip.setBackground(rounded(bg, stroke, 12));
+        chip.setPadding(dp(10), dp(5), dp(10), dp(5));
+        return chip;
+    }
+
+    private void addChipFlow(LinearLayout parent, List<TextView> chips, int maxWidth) {
+        LinearLayout row = null;
+        int used = 0;
+        int gap = dp(6);
+        for (TextView chip : chips) {
+            chip.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int w = chip.getMeasuredWidth();
+            if (row == null || used + w + gap > maxWidth) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+                rlp.topMargin = dp(8);
+                parent.addView(row, rlp);
+                used = 0;
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = gap;
+            row.addView(chip, lp);
+            used += w + gap;
+        }
+    }
+
+    private void addStepRow(LinearLayout parent, String index, String title, String subtitle) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        row.setPadding(0, dp(10), 0, 0);
+
+        TextView num = new TextView(this);
+        num.setText(index);
+        num.setTextColor(C_ACCENT);
+        num.setTextSize(10);
+        num.setGravity(Gravity.CENTER);
+        num.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        num.setBackground(rounded(C_ROW_CURRENT, C_ACCENT_DIM, 12));
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(dp(24), dp(24));
+        nlp.rightMargin = dp(10);
+        row.addView(num, nlp);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(C_TEXT);
+        titleView.setTextSize(12);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        col.addView(titleView);
+        TextView subView = new TextView(this);
+        subView.setText(subtitle);
+        subView.setTextColor(C_MUTED);
+        subView.setTextSize(10);
+        subView.setLineSpacing(0f, 1.15f);
+        subView.setPadding(0, dp(2), 0, 0);
+        col.addView(subView);
+        row.addView(col);
+        parent.addView(row);
+    }
+
+    private void addPathBlock(LinearLayout parent, String label, String path) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(rounded(C_ROW, C_STROKE, 14));
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        TextView labelView = new TextView(this);
+        labelView.setText(label);
+        labelView.setTextColor(C_MUTED);
+        labelView.setTextSize(9);
+        labelView.setLetterSpacing(0.06f);
+        box.addView(labelView);
+        TextView pathView = new TextView(this);
+        pathView.setText(path);
+        pathView.setTextColor(C_TEXT);
+        pathView.setTextSize(10);
+        pathView.setTypeface(Typeface.MONOSPACE);
+        pathView.setLineSpacing(0f, 1.15f);
+        pathView.setPadding(0, dp(4), 0, 0);
+        box.addView(pathView);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(10);
+        parent.addView(box, lp);
+    }
+
+    private void addCallout(LinearLayout parent, String text, int color) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(color);
+        view.setTextSize(10);
+        view.setLineSpacing(0f, 1.2f);
+        view.setBackground(rounded(C_ROW, C_STROKE, 14));
+        view.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        parent.addView(view, lp);
+    }
+
+    private void addFileRow(LinearLayout parent, String name, String description) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(rounded(C_ROW, C_STROKE, 14));
+        row.setPadding(dp(12), dp(9), dp(12), dp(9));
+        TextView nameView = new TextView(this);
+        nameView.setText(name);
+        nameView.setTextColor(C_ACCENT);
+        nameView.setTextSize(10);
+        nameView.setTypeface(Typeface.MONOSPACE);
+        row.addView(nameView);
+        TextView desc = new TextView(this);
+        desc.setText(description);
+        desc.setTextColor(C_MUTED);
+        desc.setTextSize(9);
+        desc.setPadding(dp(12), 0, 0, 0);
+        row.addView(desc, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        parent.addView(row, lp);
+    }
+
+    private void addChoiceOptionRow(LinearLayout parent, boolean selected,
+                                    String title, String subtitle, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(selectorRowBackground(selected));
+        int p = dp(14);
+        row.setPadding(p, dp(12), p, dp(12));
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        View dot = new View(this);
+        dot.setBackground(dotIndicator(selected ? C_ACCENT : C_MUTED));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dlp.rightMargin = dp(11);
+        row.addView(dot, dlp);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(selected ? C_ACCENT : C_TEXT);
+        titleView.setTextSize(14);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        col.addView(titleView);
+        TextView subView = new TextView(this);
+        subView.setText(subtitle);
+        subView.setTextColor(C_MUTED);
+        subView.setTextSize(10);
+        subView.setPadding(0, dp(3), 0, 0);
+        col.addView(subView);
+        row.addView(col);
+
+        TextView check = new TextView(this);
+        check.setText(selected ? "✓" : "");
+        check.setTextColor(C_ACCENT);
+        check.setTextSize(15);
+        row.addView(check);
+        row.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        parent.addView(row, lp);
+    }
+
+    private void addCardButtonPair(LinearLayout parent, final Dialog[] holder,
+                                   String leftLabel, final Runnable leftAction,
+                                   String rightLabel, final Runnable rightAction) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button left = makeButton(leftLabel, C_BTN, C_TEXT);
+        Button right = makeButton(rightLabel, C_ACCENT, C_ACCENT_FG);
+        left.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                if (leftAction != null) leftAction.run();
+            }
+        });
+        right.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                if (rightAction != null) rightAction.run();
+            }
+        });
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp1.rightMargin = dp(4);
+        row.addView(left, lp1);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.leftMargin = dp(4);
+        row.addView(right, lp2);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(12);
+        parent.addView(row, lp);
     }
 
     private void showAdaptDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int cp = dp(16);
+        content.setPadding(cp, dp(4), cp, dp(8));
         if (!Shell.ready()) {
-            showDialog(tr("适配手机", "Self-adapt"),
-                    tr("请先连接 Shizuku 或无线调试，再尝试提取当前 boot.img。",
-                            "Connect Shizuku or wireless debugging before extracting boot.img."));
+            addCallout(content, tr(
+                    "请先连接 Shizuku 或无线调试，再尝试提取当前 boot.img。",
+                    "Connect Shizuku or wireless debugging before extracting boot.img."),
+                    C_WARN);
+            showCardDialog("SELF-ADAPT", tr("适配手机", "Self-adapt"),
+                    tr("需要先连接运行通道", "Connect a shell channel first"),
+                    content, "", tr("关闭", "Close"), holder, null, 0.50f);
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle(tr("自助适配", "Self-adapt"))
-                .setMessage(tr(
-                        "将连接当前 Shizuku/Shell 通道，尝试读取当前槽位的 boot.img，"
-                                + "并在 /sdcard/Download/DSH-Go/自助适配/ 下生成 boot.img、设备信息与校验文件。\n\n"
-                                + "Shizuku 只有 shell 权限；如果当前没有临时 root，读取 boot 分区会失败。\n"
-                                + "该工具不会仅凭 boot.img 自动生成新的漏洞利用，生成的文件主要用于备份和后续适配。",
-                        "The app will use the current Shizuku/shell channel to try reading the "
-                                + "current slot's boot.img and create boot.img, device info, and a "
-                                + "verification file under /sdcard/Download/DSH-Go/self-adapt/.\n\n"
-                                + "Shizuku has shell-only privileges. Without temporary root, reading "
-                                + "the boot partition will fail. This tool does not automatically "
-                                + "generate a new exploit from boot.img; files are for backup and "
-                                + "manual adaptation."))
-                .setPositiveButton(tr("开始", "Start"), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+        addPathBlock(content, tr("输出目录", "Output directory"),
+                "/sdcard/Download/DSH-Go/自助适配/" + Build.MODEL
+                        + "/" + currentKernel());
+        addStepRow(content, "1", tr("读取当前槽位", "Read current slot"),
+                tr("读取 boot.img 启动镜像", "Read the current slot's boot.img"));
+        addStepRow(content, "2", tr("生成适配信息", "Create adapt info"),
+                tr("adapt-info.json 与 SHA-256 校验", "adapt-info.json and SHA-256"));
+        addStepRow(content, "3", tr("保存说明文件", "Save README"),
+                tr("只做备份，不自动生成漏洞利用",
+                        "Backup only; no exploit is generated"));
+        addCallout(content, tr(
+                "Shizuku 只有 shell 权限；未完成临时 root 时，读取 boot 分区可能失败。",
+                "Shizuku has shell-only privileges; reading boot may fail without temporary root."),
+                C_WARN);
+        showCardDialog("SELF-ADAPT", tr("适配手机", "Self-adapt"),
+                tr("提取当前 boot.img 并生成校验资料",
+                        "Read boot.img and create verification files"),
+                content, tr("需要临时 root 才能读取 boot 分区",
+                        "Boot partition access may require temporary root"),
+                tr("开始提取", "Start"), holder,
+                new Runnable() {
+                    public void run() {
                         startSelfAdapt();
                     }
-                })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+                }, 0.62f);
     }
 
     private void startSelfAdapt() {
@@ -1709,16 +2116,27 @@ public class MainActivity extends Activity {
                             ui.post(new Runnable() {
                                 public void run() {
                                     append("[*] " + tr("已保存", "Saved") + ": " + base + "\n");
-                                    new AlertDialog.Builder(MainActivity.this)
-                                            .setTitle(tr("适配资料已生成", "Adapt files created"))
-                                            .setMessage(tr("已生成：", "Created:") + "\n"
-                                                    + base + "/boot.img\n"
-                                                    + base + "/adapt-info.json\n"
-                                                    + base + "/README.txt\n\n"
-                                                    + tr("注意：不会自动生成新的漏洞利用。",
-                                                    "Note: no new exploit is generated."))
-                                            .setPositiveButton(tr("知道了", "OK"), null)
-                                            .show();
+                                    final Dialog[] holder = new Dialog[1];
+                                    LinearLayout content = new LinearLayout(MainActivity.this);
+                                    content.setOrientation(LinearLayout.VERTICAL);
+                                    int cp = dp(16);
+                                    content.setPadding(cp, dp(4), cp, dp(8));
+                                    addPathBlock(content,
+                                            tr("保存目录", "Saved directory"), base);
+                                    addFileRow(content, "boot.img",
+                                            tr("当前槽位启动镜像", "current slot boot image"));
+                                    addFileRow(content, "adapt-info.json",
+                                            tr("设备、内核与 SHA-256", "device, kernel and SHA-256"));
+                                    addFileRow(content, "README.txt",
+                                            tr("文件说明", "file description"));
+                                    addCallout(content, tr(
+                                            "不会自动生成新的漏洞利用或 profile。",
+                                            "No new exploit or profile is generated."),
+                                            C_MUTED);
+                                    showCardDialog("SELF-ADAPT",
+                                            tr("适配资料已生成", "Adapt files created"),
+                                            "", content, "", tr("关闭", "Close"),
+                                            holder, null, 0.55f);
                                 }
                             });
                         } else {
@@ -1726,26 +2144,35 @@ public class MainActivity extends Activity {
                                 public void run() {
                                     append("[-] " + tr("boot 提取失败", "boot extraction failed")
                                             + ": " + firstLine(out) + "\n");
-                                    new AlertDialog.Builder(MainActivity.this)
-                                            .setTitle(tr("需要临时 root", "Temporary root required"))
-                                            .setMessage(tr(
-                                                    "当前 Shizuku 只有 shell 权限，不能读取 boot 分区。\n\n"
-                                                            + "请先完成一次临时 root 再试，或把 boot.img 手动放入：\n"
-                                                            + base + "\n\n"
-                                                            + "错误信息：" + firstLine(out),
-                                                    "Shizuku has shell-only privileges and cannot "
-                                                            + "read the boot partition.\n\n"
-                                                            + "Complete a temporary root first, or "
-                                                            + "place boot.img manually in:\n"
-                                                            + base + "\n\nError: " + firstLine(out)))
-                                            .setPositiveButton(tr("继续提权", "Continue rooting"),
-                                                    new DialogInterface.OnClickListener() {
-                                                        public void onClick(DialogInterface d, int w) {
-                                                            run();
-                                                        }
-                                                    })
-                                            .setNegativeButton(tr("关闭", "Close"), null)
-                                            .show();
+                                    final Dialog[] holder = new Dialog[1];
+                                    LinearLayout content = new LinearLayout(MainActivity.this);
+                                    content.setOrientation(LinearLayout.VERTICAL);
+                                    int cp = dp(16);
+                                    content.setPadding(cp, dp(4), cp, dp(8));
+                                    addCallout(content, tr(
+                                            "当前 Shizuku 只有 shell 权限，不能读取 boot 分区。"
+                                                    + "请先完成一次临时 root，或手动放入 boot.img。",
+                                            "Shizuku has shell-only privileges and cannot read "
+                                                    + "the boot partition. Complete a temporary root "
+                                                    + "first, or place boot.img manually."),
+                                            C_WARN);
+                                    addPathBlock(content,
+                                            tr("手动放置目录", "Manual folder"), base);
+                                    String error = firstLine(out);
+                                    if (error != null && !error.isEmpty()) {
+                                        addCallout(content,
+                                                tr("错误信息：", "Error: ") + error, C_RED);
+                                    }
+                                    showCardDialog("SELF-ADAPT",
+                                            tr("需要临时 root", "Temporary root required"),
+                                            tr("Shizuku 无法读取 boot 分区",
+                                                    "Shizuku cannot read the boot partition"),
+                                            content, "", tr("继续提权", "Continue rooting"),
+                                            holder, new Runnable() {
+                                                public void run() {
+                                                    MainActivity.this.run();
+                                                }
+                                            }, 0.58f);
                                 }
                             });
                         }
@@ -2990,33 +3417,65 @@ public class MainActivity extends Activity {
     }
 
     private void showLanguageDialog() {
-        final String[] items = {"简体中文", "English"};
-        new AlertDialog.Builder(this)
-                .setTitle(tr("语言", "Language"))
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addChoiceOptionRow(content, !englishUi, "简体中文",
+                tr("中文界面", "Chinese interface"),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                                .putBoolean("ui_english", which == 1).apply();
+                                .putBoolean("ui_english", false).apply();
                         recreate();
                     }
-                })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+                });
+        addChoiceOptionRow(content, englishUi, "English",
+                tr("英文界面", "English interface"),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putBoolean("ui_english", true).apply();
+                        recreate();
+                    }
+                });
+        showChoiceDialog("LANGUAGE", tr("语言", "Language"),
+                tr("切换界面语言", "Switch the interface language"),
+                content, tr("取消", "Cancel"), holder, null);
     }
 
     private void showThemeDialog() {
-        final String[] items = {tr("深色", "Dark"), tr("浅色", "Light")};
-        new AlertDialog.Builder(this)
-                .setTitle(tr("主题", "Theme"))
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addChoiceOptionRow(content, !lightTheme, tr("深色", "Dark"),
+                tr("深色背景与薄荷绿强调色", "Dark background with mint accent"),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                                .putBoolean("ui_light", which == 1).apply();
+                                .putBoolean("ui_light", false).apply();
                         recreate();
                     }
-                })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+                });
+        addChoiceOptionRow(content, lightTheme, tr("浅色", "Light"),
+                tr("浅色背景与墨绿强调色", "Light background with deep green accent"),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putBoolean("ui_light", true).apply();
+                        recreate();
+                    }
+                });
+        showChoiceDialog("APPEARANCE", tr("主题", "Theme"),
+                tr("深色 / 浅色", "Dark / Light"),
+                content, tr("取消", "Cancel"), holder, null);
     }
 
     private String logLocation() {
@@ -3188,22 +3647,14 @@ public class MainActivity extends Activity {
 
     private void showLogLocationDialog() {
         final String loc = logLocation();
-        final AlertDialog[] holder = new AlertDialog[1];
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(18);
-        box.setPadding(p, p, p, p);
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addPathBlock(content, tr("当前路径", "Current path"), currentLogLocationPath());
 
-        TextView current = new TextView(this);
-        current.setText(tr("当前路径：", "Current path: ") + currentLogLocationPath());
-        current.setTextColor(C_MUTED);
-        current.setTextSize(10);
-        current.setTypeface(Typeface.MONOSPACE);
-        current.setLineSpacing(0f, 1.2f);
-        current.setPadding(0, 0, 0, dp(10));
-        box.addView(current);
-
-        addLogLocationRow(box, tr("应用日志目录", "App log directory"),
+        addLogLocationRow(content, tr("应用日志目录", "App log directory"),
                 appLogDir().getAbsolutePath(), "app".equals(loc),
                 new View.OnClickListener() {
                     public void onClick(View v) {
@@ -3214,7 +3665,7 @@ public class MainActivity extends Activity {
                         saveLogFile("app");
                     }
                 });
-        addLogLocationRow(box, tr("DSH-Go 日志目录", "DSH-Go log directory"),
+        addLogLocationRow(content, tr("DSH-Go 日志目录", "DSH-Go log directory"),
                 "/sdcard/Download/DSH-Go/logs", "download".equals(loc),
                 new View.OnClickListener() {
                     public void onClick(View v) {
@@ -3226,7 +3677,7 @@ public class MainActivity extends Activity {
                     }
                 });
         if (logTreeUri() != null) {
-            addLogLocationRow(box, tr("自定义目录", "Custom directory"),
+            addLogLocationRow(content, tr("自定义目录", "Custom directory"),
                     treeUriToPath(logTreeUri()), "custom".equals(loc),
                     new View.OnClickListener() {
                         public void onClick(View v) {
@@ -3238,7 +3689,7 @@ public class MainActivity extends Activity {
                         }
                     });
         }
-        addLogLocationRow(box, tr("＋ 选择其他位置…", "＋ Choose another location…"),
+        addLogLocationRow(content, tr("＋ 选择其他位置…", "＋ Choose another location…"),
                 tr("打开系统目录选择器", "Open the system folder picker"), false,
                 new View.OnClickListener() {
                     public void onClick(View v) {
@@ -3247,13 +3698,10 @@ public class MainActivity extends Activity {
                     }
                 });
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(tr("日志保存位置", "Log save location"))
-                .setView(box)
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .create();
-        holder[0] = dialog;
-        dialog.show();
+        showCardDialog("FILES", tr("日志保存位置", "Log save location"),
+                tr("选择日志写入目录", "Choose where logs are written"),
+                content, tr("选择后立即保存当前日志", "Apply immediately"),
+                tr("取消", "Cancel"), holder, null, 0.66f);
     }
 
     private void addLogLocationRow(LinearLayout parent, String title, String subtitle,
@@ -3292,17 +3740,25 @@ public class MainActivity extends Activity {
     }
 
     private void confirmClearCache() {
-        new AlertDialog.Builder(this)
-                .setTitle(tr("清除缓存", "Clear cache"))
-                .setMessage(tr("将删除 APP 缓存和已解压的提权载荷，不会删除日志、适配资料或用户文件。",
-                        "App cache and extracted root payloads will be removed. Logs, adapt files, and user files are kept."))
-                .setPositiveButton(tr("清除", "Clear"), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "将删除 APP 缓存和已解压的提权载荷，不会删除日志、适配资料或用户文件。",
+                "App cache and extracted root payloads will be removed. "
+                        + "Logs, adapt files, and user files are kept."),
+                C_WARN);
+        addCardButtonPair(content, holder, tr("取消", "Cancel"), null,
+                tr("清除", "Clear"), new Runnable() {
+                    public void run() {
                         clearCacheNow();
                     }
-                })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+                });
+        showCardDialog("CACHE", tr("清除缓存", "Clear cache"),
+                tr("缓存与已解压载荷", "Cache and extracted payloads"),
+                content, "", null, holder, null, 0.50f);
     }
 
     private void clearCacheNow() {
@@ -3447,24 +3903,18 @@ public class MainActivity extends Activity {
     }
 
     private void showRuntimeDownloadsDialog() {
-        ScrollView scroll = new ScrollView(this);
+        final Dialog[] holder = new Dialog[1];
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
-        content.setPadding(p, p, p, p);
-        scroll.addView(content);
-
-        TextView note = new TextView(this);
-        note.setText(tr(
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
                 "Shizuku 与 Shizuku-Next 使用同一个包名，安装前需要先卸载另一个。\n"
                         + "管理器下载会打开对应的官方发布页；已安装的软件也保留下载/更新入口。",
                 "Shizuku and Shizuku-Next share the same package name; uninstall one before "
                         + "installing the other.\nManager buttons open the official release "
-                        + "pages; installed apps still keep a download/update entry."));
-        note.setTextColor(C_MUTED);
-        note.setTextSize(11);
-        note.setLineSpacing(0f, 1.25f);
-        content.addView(note);
+                        + "pages; installed apps still keep a download/update entry."),
+                C_MUTED);
 
         String shizukuStatus = packageInstallSummary("moe.shizuku.privileged.api");
         addDownloadEntry(content, tr("Shizuku（官方）", "Shizuku (official)"),
@@ -3482,11 +3932,9 @@ public class MainActivity extends Activity {
                     m.url);
         }
 
-        new AlertDialog.Builder(this)
-                .setTitle(tr("运行软件下载", "Runtime tools download"))
-                .setView(scroll)
-                .setPositiveButton(tr("关闭", "Close"), null)
-                .show();
+        showCardDialog("TOOLS", tr("运行软件下载", "Runtime tools download"),
+                tr("Shizuku 与 KernelSU 系管理器", "Shizuku and KernelSU-family managers"),
+                content, "", tr("关闭", "Close"), holder, null, 0.68f);
     }
 
     private void addDownloadEntry(LinearLayout parent, String name, String pkg,
@@ -3631,38 +4079,48 @@ public class MainActivity extends Activity {
 
     private void showUpdateResult(boolean newer, String tag, String releaseName,
                                   final String htmlUrl, String current, String error) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
         if (error != null) {
-            showDialog("检查更新失败", "无法连接更新服务：\n\n" + error
-                    + "\n\n当前版本：" + current);
+            addCallout(content, tr("无法连接更新服务：", "Cannot reach update service: ")
+                    + error, C_RED);
+            addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
+            showCardDialog("UPDATE", tr("检查更新失败", "Update check failed"),
+                    "", content, "", tr("关闭", "Close"), holder, null, 0.55f);
             return;
         }
         if (newer) {
-            AlertDialog.Builder b = new AlertDialog.Builder(this)
-                    .setTitle("发现新版本")
-                    .setMessage("当前版本：" + current + "\n最新版本：" + tag
-                            + (releaseName == null || releaseName.isEmpty()
-                            ? "" : "\n" + releaseName))
-                    .setPositiveButton("下载更新", null)
-                    .setNegativeButton("关闭", null);
-            final AlertDialog dialog = b.show();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
-                    new View.OnClickListener() {
-                        public void onClick(View v) {
+            addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
+            addPair(content, tr("最新版本", "Latest version"), tag, C_ACCENT);
+            if (releaseName != null && !releaseName.isEmpty()) {
+                addCallout(content, releaseName, C_MUTED);
+            }
+            showCardDialog("UPDATE", tr("发现新版本", "Update available"),
+                    tag, content, "", tr("下载更新", "Download"), holder,
+                    new Runnable() {
+                        public void run() {
                             openDownloadUrl(htmlUrl, "软件更新");
-                            dialog.dismiss();
                         }
-                    });
+                    }, 0.55f);
         } else {
-            showDialog("已是最新版本", "当前版本：" + current
-                    + (tag.isEmpty() ? "" : "\n最新发布版本：" + tag));
+            addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
+            if (tag != null && !tag.isEmpty()) {
+                addPair(content, tr("最新发布", "Latest release"), tag, C_MUTED);
+            }
+            showCardDialog("UPDATE", tr("已是最新版本", "Up to date"),
+                    "", content, "", tr("关闭", "Close"), holder, null, 0.55f);
         }
     }
 
     private void showAboutDialog() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(18);
-        box.setPadding(p, p, p, p);
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
         String patch = Build.VERSION.SECURITY_PATCH;
         if (patch == null || patch.isEmpty()) patch = "—";
         String buildDate = "—";
@@ -3670,27 +4128,23 @@ public class MainActivity extends Activity {
             buildDate = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
                     .format(new Date(Build.TIME));
         } catch (Throwable ignored) {}
-        TextView info = new TextView(this);
-        info.setText("HonorTempRoot\n"
-                + tr("软件版本：", "Version: ") + appVersionLabel() + "\n"
-                + tr("应用包名：", "Package: ") + getPackageName() + "\n"
-                + tr("安全补丁：", "Security patch: ") + patch + "\n"
-                + tr("系统构建：", "System build: ") + buildDate + "\n\n"
-                + tr("临时 root 仅当前开机有效，重启后失效。\n"
-                        + "仅用于本人或已获明确授权的设备上的安全研究与学习。\n\n"
-                        + "更新在 GitHub Releases 发布。",
-                        "Temporary root is valid for this boot only and is lost after reboot.\n"
-                                + "Use only on your own or explicitly authorized devices.\n\n"
-                                + "Updates are published on GitHub Releases."));
-        info.setTextColor(C_TEXT);
-        info.setTextSize(12);
-        info.setLineSpacing(0f, 1.25f);
-        info.setPadding(dp(14), dp(14), dp(14), dp(14));
-        info.setBackground(rounded(C_ROW, C_STROKE, 14));
-        box.addView(info);
+        LinearLayout infoBox = new LinearLayout(this);
+        infoBox.setOrientation(LinearLayout.VERTICAL);
+        infoBox.setBackground(rounded(C_ROW, C_STROKE, 14));
+        infoBox.setPadding(dp(12), dp(10), dp(12), dp(10));
+        addPair(infoBox, tr("软件版本", "Version"), appVersionLabel(), C_TEXT);
+        addPair(infoBox, tr("应用包名", "Package"), getPackageName(), C_TEXT);
+        addPair(infoBox, tr("安全补丁", "Security patch"), patch, C_TEXT);
+        addPair(infoBox, tr("系统构建", "System build"), buildDate, C_TEXT);
+        content.addView(infoBox);
+        addCallout(content, tr(
+                "临时 root 仅当前开机有效，重启后失效。仅用于本人或已获明确授权的设备。",
+                "Temporary root is valid for this boot only and is lost after reboot. "
+                        + "Use only on your own or explicitly authorized devices."),
+                C_MUTED);
 
         Button update = makeButton(tr("检查更新", "Check for updates"), C_BTN, C_TEXT);
-        box.addView(update, dialogButtonParams());
+        content.addView(update, dialogButtonParams());
         update.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 checkForUpdate();
@@ -3698,18 +4152,16 @@ public class MainActivity extends Activity {
         });
 
         Button github = makeButton(tr("GitHub 项目", "GitHub repository"), C_BTN, C_TEXT);
-        box.addView(github, dialogButtonParams());
+        content.addView(github, dialogButtonParams());
         github.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 openDownloadUrl(GITHUB_URL, "GitHub");
             }
         });
 
-        new AlertDialog.Builder(this)
-                .setTitle(tr("关于", "About"))
-                .setView(box)
-                .setPositiveButton(tr("关闭", "Close"), null)
-                .show();
+        showCardDialog("ABOUT", tr("关于本软件", "About this app"),
+                "HonorTempRoot", content, "", tr("关闭", "Close"),
+                holder, null, 0.60f);
     }
 
     private void showUsbHelpDialog() {
