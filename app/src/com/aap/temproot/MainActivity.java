@@ -1095,85 +1095,337 @@ public class MainActivity extends Activity {
         for (String[] r : MODEL_VERSIONS) {
             if (!names.contains(r[0])) names.add(r[0]);
         }
-        final String[] items = names.toArray(new String[0]);
-        new AlertDialog.Builder(this)
-                .setTitle(tr("选择机型", "Choose model"))
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        showKernelChooser(names.get(which));
-                    }
-                })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        rows.setPadding(p, dp(4), p, dp(8));
+        for (String name : names) {
+            final String modelName = name;
+            boolean selected = name.equals(targetModelName);
+            String code = "";
+            int count = 0;
+            for (String[] r : MODEL_VERSIONS) {
+                if (!r[0].equals(name)) continue;
+                if (code.isEmpty()) code = r[1];
+                count++;
+            }
+            addSelectorRow(rows, selected, name,
+                    code + " · " + count + " " + tr("个内核版本", "kernel versions"),
+                    C_MUTED, null, C_MUTED,
+                    selected ? tr("当前目标", "Selected") : "",
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (holder[0] != null) holder[0].dismiss();
+                            showKernelChooser(modelName);
+                        }
+                    });
+        }
+        showChoiceDialog(
+                tr("机型", "MODEL"),
+                tr("选择机型", "Choose model"),
+                tr("当前目标：", "Current target: ") + targetModelName + " / " + targetKernelShort,
+                rows, tr("取消", "Cancel"), holder, null);
     }
 
     private void showKernelChooser(final String modelName) {
         final List<String> shorts = new ArrayList<>();
-        final List<String> labels = new ArrayList<>();
+        final List<String> releases = new ArrayList<>();
         for (String[] r : MODEL_VERSIONS) {
             if (!r[0].equals(modelName)) continue;
-            String release = kernelReleaseForShort(r[2]);
+            shorts.add(r[2]);
+            releases.add(kernelReleaseForShort(r[2]));
+        }
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        rows.setPadding(p, dp(4), p, dp(8));
+        String actual = currentKernel();
+        for (int i = 0; i < shorts.size(); i++) {
+            final String shortCode = shorts.get(i);
+            String release = releases.get(i);
             String status = kernelStatus(release);
             String chains = chainListForKernel(release);
-            shorts.add(r[2]);
-            labels.add(r[2] + " · " + trStatus(status)
-                    + (chains.isEmpty()
-                    ? " · " + tr("未内置载荷", "no bundled payload")
-                    : " · " + chains)
-                    + "\n" + release);
+            boolean selected = shortCode.equals(targetKernelShort)
+                    && modelName.equals(targetModelName);
+            boolean currentDevice = release.equals(actual);
+            boolean hasChains = !chains.isEmpty();
+            String subtitle = trStatus(status) + " · "
+                    + (hasChains ? tr("支持 ", "chains ") + chains
+                    : tr("未内置载荷", "no bundled payload"));
+            String badge;
+            if (selected && currentDevice) badge = tr("当前", "Current");
+            else if (selected) badge = tr("当前目标", "Selected");
+            else if (currentDevice) badge = tr("当前设备", "Device");
+            else badge = "";
+            addSelectorRow(rows, selected, shortCode, subtitle,
+                    hasChains ? C_ACCENT : C_RED, release, C_MUTED, badge,
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (holder[0] != null) holder[0].dismiss();
+                            applyKernelSelection(modelName, shortCode);
+                        }
+                    });
         }
-        new AlertDialog.Builder(this)
-                .setTitle(modelName + " · " + tr("内核版本", "kernel version"))
-                .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        String shortCode = shorts.get(which);
-                        String release = kernelReleaseForShort(shortCode);
-                        String code = "";
-                        for (String[] r : MODEL_VERSIONS) {
-                            if (r[0].equals(modelName) && r[2].equals(shortCode)) {
-                                code = r[1];
-                                break;
-                            }
-                        }
-                        targetModelName = modelName;
-                        targetModelCode = code;
-                        targetKernelShort = shortCode;
-                        targetKernelRelease = release;
-                        String preferred = preferredChainForKernel(release);
-                        if (preferred != null) {
-                            selectedChain = preferred;
-                            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                                    .putString("chain", selectedChain).apply();
-                            refreshChainRows();
-                        }
-                        saveTargetSelection();
-                        updateQuickModel();
-                        updateChannelButtons();
-                        append("\n[*] " + tr("已选择机型", "Selected model") + ": "
-                                + modelName + " / " + shortCode + "\n");
-                        String message;
-                        if (preferred == null) {
-                            message = tr("该版本未内置载荷；正在检查 Shizuku",
-                                    "No bundled payload for this version; checking Shizuku");
-                        } else if (!release.equals(currentKernel())) {
-                            message = tr("所选版本与当前内核不一致；正在检查 Shizuku",
-                                    "Selected version does not match current kernel; checking Shizuku");
-                        } else {
-                            message = tr("已选择，正在检查 Shizuku",
-                                    "Selected; checking Shizuku");
-                        }
-                        Toast.makeText(MainActivity.this,
-                                message,
-                                Toast.LENGTH_SHORT).show();
-                        check();
-                    }
-                })
-                .setNegativeButton(tr("返回", "Back"), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+        showChoiceDialog(
+                tr("内核版本", "KERNEL"),
+                modelName,
+                tr("选择后会自动检查 Shizuku", "Shizuku is checked after selection"),
+                rows, tr("返回机型", "Back to models"), holder,
+                new Runnable() {
+                    public void run() {
                         showModelChooser();
                     }
-                })
-                .show();
+                });
+    }
+
+    private void applyKernelSelection(final String modelName, final String shortCode) {
+        String release = kernelReleaseForShort(shortCode);
+        String code = "";
+        for (String[] r : MODEL_VERSIONS) {
+            if (r[0].equals(modelName) && r[2].equals(shortCode)) {
+                code = r[1];
+                break;
+            }
+        }
+        targetModelName = modelName;
+        targetModelCode = code;
+        targetKernelShort = shortCode;
+        targetKernelRelease = release;
+        String preferred = preferredChainForKernel(release);
+        if (preferred != null) {
+            selectedChain = preferred;
+            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                    .putString("chain", selectedChain).apply();
+            refreshChainRows();
+        }
+        saveTargetSelection();
+        updateQuickModel();
+        updateChannelButtons();
+        append("\n[*] " + tr("已选择机型", "Selected model") + ": "
+                + modelName + " / " + shortCode + "\n");
+        String message;
+        if (preferred == null) {
+            message = tr("该版本未内置载荷；正在检查 Shizuku",
+                    "No bundled payload for this version; checking Shizuku");
+        } else if (!release.equals(currentKernel())) {
+            message = tr("所选版本与当前内核不一致；正在检查 Shizuku",
+                    "Selected version does not match current kernel; checking Shizuku");
+        } else {
+            message = tr("已选择，正在检查 Shizuku",
+                    "Selected; checking Shizuku");
+        }
+        Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+        check();
+    }
+
+    private void addSelectorRow(LinearLayout parent, boolean selected,
+                                String title, String subtitle, int subtitleColor,
+                                String footer, int footerColor, String badge,
+                                View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(selectorRowBackground(selected));
+        int p = dp(14);
+        row.setPadding(p, dp(12), dp(12), dp(12));
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        View dot = new View(this);
+        dot.setBackground(dotIndicator(selected ? C_ACCENT : C_MUTED));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dlp.rightMargin = dp(11);
+        row.addView(dot, dlp);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(selected ? C_ACCENT : C_TEXT);
+        titleView.setTextSize(14);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        col.addView(titleView);
+        TextView subtitleView = new TextView(this);
+        subtitleView.setText(subtitle);
+        subtitleView.setTextColor(subtitleColor);
+        subtitleView.setTextSize(10);
+        subtitleView.setLineSpacing(0f, 1.15f);
+        subtitleView.setPadding(0, dp(3), 0, 0);
+        col.addView(subtitleView);
+        if (footer != null && !footer.isEmpty()) {
+            TextView footerText = new TextView(this);
+            footerText.setText(footer);
+            footerText.setTextColor(footerColor);
+            footerText.setTextSize(9);
+            footerText.setTypeface(Typeface.MONOSPACE);
+            footerText.setLineSpacing(0f, 1.12f);
+            footerText.setPadding(0, dp(4), 0, 0);
+            col.addView(footerText);
+        }
+        row.addView(col);
+
+        if (badge != null && !badge.isEmpty()) {
+            TextView badgeView = new TextView(this);
+            badgeView.setText(badge);
+            badgeView.setTextColor(selected ? C_ACCENT : C_MUTED);
+            badgeView.setTextSize(9);
+            badgeView.setPadding(dp(8), 0, dp(4), 0);
+            row.addView(badgeView);
+        }
+        TextView arrow = new TextView(this);
+        arrow.setText("›");
+        arrow.setTextColor(C_MUTED);
+        arrow.setTextSize(20);
+        row.addView(arrow);
+
+        row.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        parent.addView(row, lp);
+    }
+
+    private Drawable selectorRowBackground(boolean selected) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed},
+                rounded(C_ROW_CURRENT, C_ACCENT_DIM, 16));
+        states.addState(new int[0],
+                rounded(selected ? C_ROW_CURRENT : C_ROW,
+                        selected ? C_ACCENT_DIM : C_STROKE, 16));
+        return states;
+    }
+
+    private void showChoiceDialog(String kicker, String title, String subtitle,
+                                  LinearLayout rows, String footerLabel,
+                                  final Dialog[] holder, final Runnable footerAction) {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.parseColor("#B8000000"));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(cardBackground());
+        card.setPadding(0, dp(18), 0, 0);
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {}
+        });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(20), 0, dp(14), dp(8));
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        titleCol.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView kickerView = new TextView(this);
+        kickerView.setText(kicker);
+        kickerView.setTextColor(C_ACCENT);
+        kickerView.setTextSize(9);
+        kickerView.setLetterSpacing(0.14f);
+        kickerView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleCol.addView(kickerView);
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(C_TEXT);
+        titleView.setTextSize(24);
+        titleView.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        titleView.setPadding(0, dp(2), 0, 0);
+        titleCol.addView(titleView);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView subtitleView = new TextView(this);
+            subtitleView.setText(subtitle);
+            subtitleView.setTextColor(C_MUTED);
+            subtitleView.setTextSize(10);
+            subtitleView.setLineSpacing(0f, 1.15f);
+            subtitleView.setPadding(0, dp(3), 0, 0);
+            titleCol.addView(subtitleView);
+        }
+        header.addView(titleCol);
+        final Button close = makeIconButton("×");
+        close.setTextSize(22);
+        close.setContentDescription(tr("关闭", "Close"));
+        close.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+            }
+        });
+        header.addView(close, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        card.addView(header);
+
+        ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(false);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+        int cardW = screenW - dp(32);
+        rows.measure(android.view.View.MeasureSpec.makeMeasureSpec(
+                        cardW, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(
+                        0, android.view.View.MeasureSpec.UNSPECIFIED));
+        int contentH = rows.getMeasuredHeight();
+        int maxH = (int) (screenH * 0.58f);
+        sc.addView(rows, new ScrollView.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, contentH));
+        sc.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.min(contentH, maxH)));
+        card.addView(sc);
+
+        View footerLine = new View(this);
+        footerLine.setBackgroundColor(C_STROKE);
+        card.addView(footerLine, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(20), dp(9), dp(18), dp(9));
+        TextView hint = new TextView(this);
+        hint.setText(tr("点击一项选择", "Tap an item"));
+        hint.setTextColor(C_MUTED);
+        hint.setTextSize(10);
+        footer.addView(hint, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView action = new TextView(this);
+        action.setText(footerLabel);
+        action.setTextColor(C_ACCENT);
+        action.setTextSize(12);
+        action.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        action.setPadding(dp(12), dp(8), dp(4), dp(8));
+        action.setClickable(true);
+        action.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                if (footerAction != null) footerAction.run();
+            }
+        });
+        footer.addView(action);
+        card.addView(footer);
+
+        overlay.addView(card, new FrameLayout.LayoutParams(
+                cardW, LinearLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        overlay.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+            }
+        });
+        dialog.setContentView(overlay);
+        holder[0] = dialog;
+        dialog.show();
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
     }
 
     private static String kernelStatus(String release) {
