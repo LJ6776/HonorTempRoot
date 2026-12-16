@@ -199,6 +199,8 @@ public class MainActivity extends Activity {
             "https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1";
     private static final String DEVICE_FILES_BASE =
             "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-v1/";
+    private static final String DEVICE_FILES_FINGERPRINT =
+            "HONOR/AAP-AN00/HNAAP:17/HONORAAP-AN00/11DLDLD117SP4C00E117:user/release-keys";
     private static final String CURRENT_BOOT_SLOT = "B";
     private static final String[][] DEVICE_IMAGE_FILES = {
             {"boot_a.img", "A", "96 MB", "boot",
@@ -1812,8 +1814,8 @@ public class MainActivity extends Activity {
 
     private boolean hasAapAn00Files() {
         return "AAP-AN00".equalsIgnoreCase(Build.MODEL)
-                || "AAP-AN00".equalsIgnoreCase(Build.DEVICE)
-                || deviceName().toUpperCase(Locale.ROOT).contains("AAP-AN00");
+                && DEVICE_FILES_FINGERPRINT.equals(Build.FINGERPRINT)
+                && REL.equals(currentKernel());
     }
 
     private void showDeviceFilesDialog() {
