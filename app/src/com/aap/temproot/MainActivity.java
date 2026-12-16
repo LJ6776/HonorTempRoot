@@ -50,6 +50,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -97,6 +98,16 @@ public class MainActivity extends Activity {
     private static int C_BTN_PRESSED = Color.parseColor("#20272D");
     private static int C_ACCENT_DISABLED = Color.parseColor("#3B4F43");
     private static int C_ACCENT_PRESSED = Color.parseColor("#93C3A8");
+    private static int C_HERO_BG_TOP = Color.parseColor("#173D29");
+    private static int C_HERO_BG_BOTTOM = Color.parseColor("#0A1F15");
+    private static int C_HERO_STROKE = Color.parseColor("#2A5B3E");
+    private static int C_HERO_TEXT = Color.parseColor("#F2FAF5");
+    private static int C_HERO_MUTED = Color.parseColor("#9CBCA9");
+    private static int C_HERO_BADGE = Color.parseColor("#62E28F");
+    private static int C_HERO_BADGE_FG = Color.parseColor("#052112");
+    private static int C_HERO_STATE_BG = Color.parseColor("#4A1F2A");
+    private static int C_HERO_STATE_TEXT = Color.parseColor("#F1B7C0");
+    private static int C_HERO_CHECK = Color.parseColor("#62E28F");
 
     // release, device/source label, status, verified flag
     private static final String[][] KERNELS = {
@@ -218,7 +229,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private TextView log, status;
+    private TextView log, status, statusLabel;
+    private LinearLayout successHero;
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport;
     private TextView chainTime;
     private TextView kernelValue;
@@ -283,6 +295,16 @@ public class MainActivity extends Activity {
             C_BTN_PRESSED = Color.parseColor("#E2E8ED");
             C_ACCENT_DISABLED = Color.parseColor("#B9C9BF");
             C_ACCENT_PRESSED = Color.parseColor("#286A4F");
+            C_HERO_BG_TOP = Color.parseColor("#E7F7ED");
+            C_HERO_BG_BOTTOM = Color.parseColor("#CFF0DD");
+            C_HERO_STROKE = Color.parseColor("#B4DDC3");
+            C_HERO_TEXT = Color.parseColor("#0D3823");
+            C_HERO_MUTED = Color.parseColor("#4D6F5B");
+            C_HERO_BADGE = Color.parseColor("#2E8B57");
+            C_HERO_BADGE_FG = Color.parseColor("#FFFFFF");
+            C_HERO_STATE_BG = Color.parseColor("#F7DDE2");
+            C_HERO_STATE_TEXT = Color.parseColor("#8F2F40");
+            C_HERO_CHECK = Color.parseColor("#268453");
         } else {
             C_BG = Color.parseColor("#090B0D");
             C_BG_TOP = Color.parseColor("#0C1013");
@@ -304,6 +326,16 @@ public class MainActivity extends Activity {
             C_BTN_PRESSED = Color.parseColor("#20272D");
             C_ACCENT_DISABLED = Color.parseColor("#3B4F43");
             C_ACCENT_PRESSED = Color.parseColor("#93C3A8");
+            C_HERO_BG_TOP = Color.parseColor("#173D29");
+            C_HERO_BG_BOTTOM = Color.parseColor("#0A1F15");
+            C_HERO_STROKE = Color.parseColor("#2A5B3E");
+            C_HERO_TEXT = Color.parseColor("#F2FAF5");
+            C_HERO_MUTED = Color.parseColor("#9CBCA9");
+            C_HERO_BADGE = Color.parseColor("#62E28F");
+            C_HERO_BADGE_FG = Color.parseColor("#052112");
+            C_HERO_STATE_BG = Color.parseColor("#4A1F2A");
+            C_HERO_STATE_TEXT = Color.parseColor("#F1B7C0");
+            C_HERO_CHECK = Color.parseColor("#62E28F");
         }
     }
 
@@ -358,6 +390,7 @@ public class MainActivity extends Activity {
             setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
         }
         append("提示：Shizuku 或无线调试通道任选其一；重启后请至少等待 5 分钟再提权。\n");
+        restoreRootSuccessHero();
     }
 
     @Override
@@ -793,6 +826,125 @@ public class MainActivity extends Activity {
         updateQuickModel();
     }
 
+    private LinearLayout makeSuccessHero() {
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{C_HERO_BG_TOP, C_HERO_BG_BOTTOM});
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(1), C_HERO_STROKE);
+        hero.setBackground(bg);
+        int p = dp(18);
+        hero.setPadding(p, p, p, p);
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout badges = new LinearLayout(this);
+        badges.setOrientation(LinearLayout.HORIZONTAL);
+        badges.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView lkm = new TextView(this);
+        lkm.setText("LKM");
+        lkm.setTextColor(C_HERO_BADGE_FG);
+        lkm.setTextSize(12);
+        lkm.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        lkm.setBackground(rounded(C_HERO_BADGE, 0, 20));
+        lkm.setPadding(dp(12), dp(4), dp(12), dp(4));
+        badges.addView(lkm);
+
+        TextView mode = new TextView(this);
+        mode.setText(tr("临时 root", "Temporary root"));
+        mode.setTextColor(C_HERO_STATE_TEXT);
+        mode.setTextSize(12);
+        mode.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mode.setBackground(rounded(C_HERO_STATE_BG, 0, 20));
+        mode.setPadding(dp(12), dp(4), dp(12), dp(4));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        mlp.leftMargin = dp(8);
+        badges.addView(mode, mlp);
+        left.addView(badges);
+
+        TextView title = new TextView(this);
+        title.setText(tr("提权成功", "Root succeeded"));
+        title.setTextColor(C_HERO_TEXT);
+        title.setTextSize(27);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setPadding(0, dp(8), 0, 0);
+        left.addView(title);
+
+        TextView ver = new TextView(this);
+        ver.setText(tr("版本: ", "Version: ") + appVersionShort());
+        ver.setTextColor(C_HERO_MUTED);
+        ver.setTextSize(12);
+        ver.setPadding(0, dp(4), 0, 0);
+        left.addView(ver);
+
+        hero.addView(left, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        ImageView check = new ImageView(this);
+        int icon = getResources().getIdentifier(
+                "ic_success_check", "drawable", getPackageName());
+        if (icon != 0) check.setImageResource(icon);
+        check.setColorFilter(C_HERO_CHECK);
+        check.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        check.setAdjustViewBounds(true);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(94), dp(94));
+        clp.leftMargin = dp(12);
+        hero.addView(check, clp);
+        return hero;
+    }
+
+    private String appVersionShort() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName == null ? "?" : pi.versionName;
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    private static String readBootId() {
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(
+                    new FileInputStream("/proc/sys/kernel/random/boot_id"), "UTF-8"));
+            try {
+                String s = r.readLine();
+                return s == null ? "" : s.trim();
+            } finally {
+                r.close();
+            }
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private void showRootSuccessHero() {
+        if (successHero != null) successHero.setVisibility(View.VISIBLE);
+        if (statusLabel != null) statusLabel.setVisibility(View.GONE);
+        if (status != null) status.setVisibility(View.GONE);
+        String boot = readBootId();
+        if (!boot.isEmpty()) {
+            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                    .putString("root_success_boot", boot).apply();
+        }
+    }
+
+    private void restoreRootSuccessHero() {
+        String saved = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getString("root_success_boot", "");
+        String now = readBootId();
+        if (!saved.isEmpty() && saved.equals(now)) {
+            if (successHero != null) successHero.setVisibility(View.VISIBLE);
+            if (statusLabel != null) statusLabel.setVisibility(View.GONE);
+            if (status != null) status.setVisibility(View.GONE);
+        }
+    }
+
     private void showModelChooser() {
         final List<String> names = new ArrayList<>();
         for (String[] r : MODEL_VERSIONS) {
@@ -1180,7 +1332,15 @@ public class MainActivity extends Activity {
         sub.setPadding(0, dp(4), 0, dp(18));
         root.addView(sub);
 
-        TextView statusLabel = new TextView(this);
+        successHero = makeSuccessHero();
+        successHero.setVisibility(View.GONE);
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        heroLp.bottomMargin = dp(14);
+        root.addView(successHero, heroLp);
+
+        statusLabel = new TextView(this);
         statusLabel.setText(tr("当前状态", "Current status"));
         statusLabel.setTextColor(C_MUTED);
         statusLabel.setTextSize(10);
@@ -3665,6 +3825,7 @@ public class MainActivity extends Activity {
     }
 
     private void finishExecSuccess() {
+        showRootSuccessHero();
         if (execStatus != null) {
             execStatus.setText("成功");
             execStatus.setTextColor(C_ACCENT);
@@ -4234,6 +4395,7 @@ public class MainActivity extends Activity {
                                     finishExecSuccess();
                                 } else {
                                     setStatus("状态：ROOT 成功，正在打开管理器…", "#A8D5BA");
+                                    showRootSuccessHero();
                                     openManager(chosen.pkg);
                                     if (wasAlready) {
                                         showDialog("已处于 root 状态",
