@@ -2002,78 +2002,262 @@ public class MainActivity extends Activity {
     }
 
     private void showSettingsDialog() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(18);
-        box.setPadding(p, p, p, p);
+        final Dialog[] holder = new Dialog[1];
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
 
-        addSettingsButton(box, tr("运行软件下载", "Runtime tools download"),
-                new View.OnClickListener() {
-            public void onClick(View v) {
-                showRuntimeDownloadsDialog();
-            }
-        });
-        addSettingsButton(box, tr("语言：简体中文", "Language: English"),
-                new View.OnClickListener() {
-            public void onClick(View v) {
-                showLanguageDialog();
-            }
-        });
-        addSettingsButton(box, lightTheme
-                        ? tr("主题：浅色", "Theme: Light")
-                        : tr("主题：深色", "Theme: Dark"),
-                new View.OnClickListener() {
-            public void onClick(View v) {
-                showThemeDialog();
-            }
-        });
-        addSettingsButton(box, tr("发送日志", "Share logs"),
-                new View.OnClickListener() {
-            public void onClick(View v) {
-                shareLogs();
-            }
-        });
-        Button logLocationBtn = makeButton(tr("日志保存位置", "Log save location"),
-                C_BTN, C_TEXT);
-        box.addView(logLocationBtn, dialogButtonParams());
-        logLocationBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                showLogLocationDialog();
-            }
-        });
-        settingsLogPath = new TextView(this);
-        settingsLogPath.setText(logPathSummary());
-        settingsLogPath.setTextColor(C_TEXT);
-        settingsLogPath.setTextSize(10);
-        settingsLogPath.setTypeface(Typeface.MONOSPACE);
-        settingsLogPath.setPadding(dp(10), dp(8), dp(10), dp(8));
-        settingsLogPath.setLineSpacing(0f, 1.15f);
-        settingsLogPath.setBackground(rounded(C_ROW, C_STROKE, 12));
-        settingsLogPath.setClickable(true);
-        settingsLogPath.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                showLogLocationDialog();
-            }
-        });
-        box.addView(settingsLogPath);
-        addSettingsButton(box, tr("清除缓存", "Clear cache"),
-                new View.OnClickListener() {
-            public void onClick(View v) {
-                confirmClearCache();
-            }
-        });
-        addSettingsButton(box, tr("关于", "About"),
-                new View.OnClickListener() {
-            public void onClick(View v) {
-                showAboutDialog();
-            }
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.parseColor("#B8000000"));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(cardBackground());
+        card.setPadding(0, dp(18), 0, 0);
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {}
         });
 
-        new AlertDialog.Builder(this)
-                .setTitle(tr("设置", "Settings"))
-                .setView(box)
-                .setPositiveButton(tr("关闭", "Close"), null)
-                .show();
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        int hp = dp(20);
+        header.setPadding(hp, 0, dp(14), dp(8));
+
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        titleCol.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView kicker = new TextView(this);
+        kicker.setText("HONOR TEMPROOT");
+        kicker.setTextColor(C_ACCENT);
+        kicker.setTextSize(9);
+        kicker.setLetterSpacing(0.14f);
+        kicker.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleCol.addView(kicker);
+        TextView title = new TextView(this);
+        title.setText(tr("设置", "Settings"));
+        title.setTextColor(C_TEXT);
+        title.setTextSize(26);
+        title.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        title.setPadding(0, dp(2), 0, 0);
+        titleCol.addView(title);
+        header.addView(titleCol);
+
+        final Button close = makeIconButton("×");
+        close.setTextSize(22);
+        close.setContentDescription(tr("关闭", "Close"));
+        close.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+            }
+        });
+        header.addView(close, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        card.addView(header);
+
+        ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int cp = dp(16);
+        content.setPadding(cp, dp(4), cp, dp(12));
+        sc.addView(content);
+
+        addSettingsSection(content, tr("外观", "GENERAL"));
+        addSettingsRow(content, tr("语言", "Language"),
+                tr("切换界面语言", "Switch the interface language"),
+                englishUi ? "English" : "简体中文",
+                new View.OnClickListener() {
+                    public void onClick(View v) { showLanguageDialog(); }
+                });
+        addSettingsRow(content, tr("主题", "Theme"),
+                tr("深色 / 浅色", "Dark / Light"),
+                lightTheme ? tr("浅色", "Light") : tr("深色", "Dark"),
+                new View.OnClickListener() {
+                    public void onClick(View v) { showThemeDialog(); }
+                });
+
+        addSettingsSection(content, tr("工具", "TOOLS"));
+        addSettingsRow(content, tr("运行软件下载", "Runtime tools download"),
+                tr("Shizuku、Shizuku-Next 与 KernelSU 系管理器",
+                        "Shizuku, Shizuku-Next, and KernelSU-family managers"),
+                null,
+                new View.OnClickListener() {
+                    public void onClick(View v) { showRuntimeDownloadsDialog(); }
+                });
+        settingsLogPath = addSettingsRow(content, tr("日志保存位置", "Log save location"),
+                logPathSummary(), tr("更改", "Change"),
+                new View.OnClickListener() {
+                    public void onClick(View v) { showLogLocationDialog(); }
+                });
+        addSettingsRow(content, tr("发送日志", "Share logs"),
+                tr("分享当前运行日志文本", "Share the current log text"),
+                null,
+                new View.OnClickListener() {
+                    public void onClick(View v) { shareLogs(); }
+                });
+        addSettingsRow(content, tr("清除缓存", "Clear cache"),
+                tr("清理缓存与已解压载荷，保留日志",
+                        "Clear cache and extracted payloads; keep logs"),
+                null,
+                new View.OnClickListener() {
+                    public void onClick(View v) { confirmClearCache(); }
+                });
+
+        addSettingsSection(content, tr("关于", "ABOUT"));
+        addSettingsRow(content, tr("关于本软件", "About this app"),
+                tr("检查更新与 GitHub 项目", "Updates and the GitHub repository"),
+                appVersionLabel(),
+                new View.OnClickListener() {
+                    public void onClick(View v) { showAboutDialog(); }
+                });
+
+        card.addView(sc, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        View footerLine = new View(this);
+        footerLine.setBackgroundColor(C_STROKE);
+        card.addView(footerLine, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(hp, dp(10), dp(18), dp(10));
+        TextView footerHint = new TextView(this);
+        footerHint.setText(tr("仅本次开机有效", "Valid for this boot only"));
+        footerHint.setTextColor(C_MUTED);
+        footerHint.setTextSize(10);
+        footer.addView(footerHint, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView footerClose = new TextView(this);
+        footerClose.setText(tr("关闭", "Close"));
+        footerClose.setTextColor(C_ACCENT);
+        footerClose.setTextSize(12);
+        footerClose.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        footerClose.setPadding(dp(12), dp(8), dp(4), dp(8));
+        footerClose.setClickable(true);
+        footerClose.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+            }
+        });
+        footer.addView(footerClose);
+        card.addView(footer);
+
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+        int cardW = screenW - dp(32);
+        int cardH = (int) (screenH * 0.80f);
+        overlay.addView(card, new FrameLayout.LayoutParams(cardW, cardH, Gravity.CENTER));
+        overlay.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+            }
+        });
+
+        dialog.setContentView(overlay);
+        holder[0] = dialog;
+        dialog.show();
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+    }
+
+    private void addSettingsSection(LinearLayout parent, String label) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        View bar = new View(this);
+        bar.setBackground(rounded(C_ACCENT, 0, 2));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(12), dp(2));
+        blp.rightMargin = dp(8);
+        row.addView(bar, blp);
+        TextView text = new TextView(this);
+        text.setText(label);
+        text.setTextColor(C_MUTED);
+        text.setTextSize(10);
+        text.setLetterSpacing(0.1f);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        row.addView(text);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        lp.bottomMargin = dp(8);
+        parent.addView(row, lp);
+    }
+
+    private TextView addSettingsRow(LinearLayout parent, String title, String subtitle,
+                                    String trailing, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(settingsRowBackground());
+        int p = dp(12);
+        row.setPadding(p, p, dp(10), p);
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        View dot = new View(this);
+        dot.setBackground(dotIndicator(C_ACCENT));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(6), dp(6));
+        dlp.rightMargin = dp(11);
+        row.addView(dot, dlp);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(C_TEXT);
+        titleView.setTextSize(14);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        col.addView(titleView);
+        TextView subtitleView = new TextView(this);
+        subtitleView.setText(subtitle);
+        subtitleView.setTextColor(C_MUTED);
+        subtitleView.setTextSize(10);
+        subtitleView.setLineSpacing(0f, 1.15f);
+        subtitleView.setPadding(0, dp(3), 0, 0);
+        col.addView(subtitleView);
+        row.addView(col);
+
+        if (trailing != null && !trailing.isEmpty()) {
+            TextView value = new TextView(this);
+            value.setText(trailing);
+            value.setTextColor(C_MUTED);
+            value.setTextSize(11);
+            value.setPadding(dp(8), 0, dp(4), 0);
+            row.addView(value);
+        }
+        TextView arrow = new TextView(this);
+        arrow.setText("›");
+        arrow.setTextColor(C_MUTED);
+        arrow.setTextSize(20);
+        arrow.setPadding(0, 0, 0, 0);
+        row.addView(arrow);
+
+        row.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(6);
+        parent.addView(row, lp);
+        return subtitleView;
+    }
+
+    private Drawable settingsRowBackground() {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed},
+                rounded(C_ROW_CURRENT, C_ACCENT_DIM, 16));
+        states.addState(new int[0], rounded(C_ROW, 0, 16));
+        return states;
     }
 
     private void addSettingsButton(LinearLayout box, String label, View.OnClickListener click) {
@@ -2174,7 +2358,7 @@ public class MainActivity extends Activity {
     }
 
     private String logPathSummary() {
-        return tr("当前路径：", "Current path: ") + currentLogLocationPath()
+        return currentLogLocationPath()
                 + "\n" + tr("点击更改保存位置", "Tap to change the location");
     }
 
