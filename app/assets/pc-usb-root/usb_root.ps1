@@ -27,9 +27,9 @@ if ($PSBoundParameters.Count -eq 0) {
     Write-Host ""
     Write-Host "荣耀临时 root 工具 · USB 调试电脑版"
     Write-Host "=============================================="
-    Write-Host "  1. CVE-2026-99491  主链 · 已验证 · g142"
-    Write-Host "  2. CVE-2026-98260  实验备用 · g142 / g3a7ac / gfde"
-    Write-Host "  3. CVE-2026-53361  实验备用 · g142"
+    Write-Host "  1. CVE-2026-99491  主链 · 已验证 · 6.12.58"
+    Write-Host "  2. CVE-2026-98260  实验备用 · 6.12.58 / 6.12.38"
+    Write-Host "  3. CVE-2026-53361  实验备用 · 6.12.58"
     Write-Host ""
     $choice = Read-Host "请选择漏洞链 [1/2/3，默认 1]"
     if ($null -eq $choice) { $choice = "" } else { $choice = $choice.Trim() }
@@ -131,18 +131,19 @@ if ($state -ne "device") {
 
 $model = Get-ShellLine "getprop ro.product.model"
 $kernel = Get-ShellLine "uname -r"
+$kernelShort = ($kernel -split "-")[0]
 Write-Host "ADB 设备: $Serial"
 Write-Host "设备型号: $model"
-Write-Host "内核版本: $kernel"
+Write-Host "内核版本: $kernelShort"
 Write-Host "漏洞链: CVE-2026-$Chain"
 
 if ($Chain -eq "99491" -or $Chain -eq "53361") {
     if ($kernel -ne $REL) {
-        Fail "CVE-2026-$Chain 仅支持 g142 内核: $REL"
+        Fail "CVE-2026-$Chain 仅支持内核 6.12.58"
     }
 } else {
     if ($KERNELS_98260 -notcontains $kernel) {
-        Fail "CVE-2026-98260 仅支持以下内核:`n$($KERNELS_98260 -join "`n")"
+        Fail "CVE-2026-98260 仅支持内核 6.12.58 / 6.12.38"
     }
 }
 
@@ -150,7 +151,7 @@ $syms = ""
 if ($Chain -eq "99491") {
     $syms = "ko-syms-$REL.txt"
     if (-not (Test-Path (Join-Path $chainDir $syms))) {
-        Fail "payload 缺少 g142 符号表: $syms"
+        Fail "payload 缺少 6.12.58 符号表"
     }
 } elseif ($Chain -eq "98260") {
     $syms = "ko-syms-$kernel.txt"
