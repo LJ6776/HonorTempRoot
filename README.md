@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.57 (58)`
+当前版本：`v1.58 (59)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -46,6 +46,7 @@
 - 顶部重复的“当前状态”卡片已移除，只保留运行通道卡片内的当前状态。
 - “需要先重启”弹窗改为与主页一致的自定义卡片；“立即重启”会在当前通道不可用时自动尝试 Shizuku / 无线调试，仍不可用时会明确提示手动长按电源键重启。
 - 电源操作会进一步尝试临时 root；若 Shizuku 正在运行但尚未授权，会先请求授权，授权成功后自动继续原先的电源操作。
+- 数据库概览在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”，可查看并下载 B 槽 `boot_b.img`、`init_boot_b.img`、`vendor_boot_b.img`；文件托管在 [device-resources-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1)。
 - “适配手机”提取过程中显示同风格的进行中卡片，成功/失败结果仍使用卡片弹窗。
 - 关于页面内包含检查更新和 GitHub 项目按钮。
 - 快捷卡片横排：选择机型、检查数据库、适配手机。
