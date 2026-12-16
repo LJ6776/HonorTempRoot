@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
     private static final String REL =
             "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k";
     private static final int MIN_UPTIME_SEC = 300;
-    private static final long LONG_UPTIME_WARN_SEC = 3 * 3600;
+    private static final long MAX_ROOT_UPTIME_SEC = 15 * 60;
 
     private static int C_BG = Color.parseColor("#090B0D");
     private static int C_CARD = Color.parseColor("#101316");
@@ -252,7 +252,6 @@ public class MainActivity extends Activity {
     private volatile boolean rootProbeRunning;
     private long lastRootProbeTime;
     private long lastLocalAdbProbeTime;
-    private boolean longUptimeWarnedNoBoot;
     private NsdManager nsdManager;
     private NsdManager.DiscoveryListener pairDiscovery;
     private Runnable pairDiscoveryTimeout;
@@ -5189,47 +5188,26 @@ public class MainActivity extends Activity {
             return false;
         }
         final long up = SystemClock.elapsedRealtime() / 1000;
-        if (up < LONG_UPTIME_WARN_SEC) return false;
-        final String boot = readBootId();
-        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        if (boot.isEmpty() && longUptimeWarnedNoBoot) return false;
-        if (!boot.isEmpty() && boot.equals(sp.getString("long_uptime_warned_boot", ""))) {
-            return false;
-        }
+        if (up <= MAX_ROOT_UPTIME_SEC) return false;
         new AlertDialog.Builder(this)
-                .setTitle(tr("建议先重启", "Reboot first"))
+                .setTitle(tr("需要先重启", "Reboot required"))
                 .setMessage(tr(
-                        "本次开机已经运行 " + formatDuration(up) + "。\n\n"
-                                + "99491 提权依赖一次性内核 UAF，每次开机只能尝试一次。"
-                                + "长时间开机后内核内存状态更复杂，失败概率会变化；"
+                        "本次开机已经运行 " + formatDuration(up) + "，超过 15 分钟。\n\n"
+                                + "开机 15 分钟后内核内存状态更复杂，一次性 UAF 的成功率会下降；"
                                 + "失败还可能留下内核异常，导致相机黑屏/闪退等问题。\n\n"
-                                + "建议先重启手机；重启后等待至少 5 分钟，"
-                                + "重新连接 Shizuku 或无线调试后再提权。",
-                        "This boot has been running for " + formatDuration(up) + ".\n\n"
-                                + "99491 uses a one-shot kernel UAF, so only one attempt is "
-                                + "allowed per boot. After a long uptime the kernel heap state "
-                                + "is more complex and the failure rate can change; a failed "
-                                + "attempt may also leave unstable kernel state and cause camera "
-                                + "black screens/crashes.\n\n"
-                                + "Reboot first, wait at least 5 minutes, then reconnect "
-                                + "Shizuku or wireless debugging and try again."))
+                                + "必须先重启手机。重启后等待至少 5 分钟，"
+                                + "并建议在开机 15 分钟内完成提权。",
+                        "This boot has been running for " + formatDuration(up)
+                                + ", over 15 minutes.\n\n"
+                                + "After 15 minutes the kernel heap state is more complex, "
+                                + "the one-shot UAF success rate drops, and a failed attempt may "
+                                + "leave unstable kernel state and cause camera black screens/crashes.\n\n"
+                                + "Reboot first. Wait at least 5 minutes after boot and root within "
+                                + "the first 15 minutes."))
                 .setPositiveButton(tr("立即重启", "Reboot now"),
                         new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
                                 executePowerAction("svc power reboot", tr("重启", "Reboot"));
-                            }
-                        })
-                .setNeutralButton(tr("仍然尝试", "Try anyway"),
-                        new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) {
-                                if (boot.isEmpty()) {
-                                    longUptimeWarnedNoBoot = true;
-                                } else {
-                                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                                            .putString("long_uptime_warned_boot", boot)
-                                            .apply();
-                                }
-                                doRun();
                             }
                         })
                 .setNegativeButton(tr("取消", "Cancel"), null)
