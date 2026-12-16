@@ -48,6 +48,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.util.Base64;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -2279,8 +2280,9 @@ public class MainActivity extends Activity {
         content.setPadding(cp, dp(4), cp, dp(8));
         if (!Shell.ready()) {
             addCallout(content, tr(
-                    "请先连接 Shizuku 或无线调试，再尝试提取当前 boot.img。",
-                    "Connect Shizuku or wireless debugging before extracting boot.img."),
+                    "请先连接 Shizuku 或无线调试，再尝试提取当前 boot / init_boot / vendor_boot 镜像。",
+                    "Connect Shizuku or wireless debugging before extracting boot, init_boot, "
+                            + "and vendor_boot images."),
                     C_WARN);
             showCardDialog("SELF-ADAPT", tr("适配手机", "Self-adapt"),
                     tr("需要先连接运行通道", "Connect a shell channel first"),
@@ -2291,21 +2293,23 @@ public class MainActivity extends Activity {
                 "/sdcard/Download/DSH-Go/自助适配/" + Build.MODEL
                         + "/" + currentKernel());
         addStepRow(content, "1", tr("读取当前槽位", "Read current slot"),
-                tr("读取 boot.img 启动镜像", "Read the current slot's boot.img"));
+                tr("读取 boot、init_boot、vendor_boot 三个分区",
+                        "Read the boot, init_boot, and vendor_boot partitions"));
         addStepRow(content, "2", tr("生成适配信息", "Create adapt info"),
                 tr("adapt-info.json 与 SHA-256 校验", "adapt-info.json and SHA-256"));
         addStepRow(content, "3", tr("保存说明文件", "Save README"),
                 tr("只做备份，不自动生成漏洞利用",
                         "Backup only; no exploit is generated"));
         addCallout(content, tr(
-                "Shizuku 只有 shell 权限；未完成临时 root 时，读取 boot 分区可能失败。",
-                "Shizuku has shell-only privileges; reading boot may fail without temporary root."),
+                "Shizuku 只有 shell 权限；未完成临时 root 时，读取 boot、init_boot、vendor_boot 分区可能失败。",
+                "Shizuku has shell-only privileges; reading boot, init_boot, or vendor_boot "
+                        + "may fail without temporary root."),
                 C_WARN);
         showCardDialog("SELF-ADAPT", tr("适配手机", "Self-adapt"),
-                tr("提取当前 boot.img 并生成校验资料",
-                        "Read boot.img and create verification files"),
-                content, tr("需要临时 root 才能读取 boot 分区",
-                        "Boot partition access may require temporary root"),
+                tr("提取当前槽位三个镜像并生成校验资料",
+                        "Read the current slot's three images and create verification files"),
+                content, tr("需要临时 root 才能读取三个分区",
+                        "Reading the three partitions may require temporary root"),
                 tr("开始提取", "Start"), holder,
                 new Runnable() {
                     public void run() {
@@ -2316,37 +2320,66 @@ public class MainActivity extends Activity {
 
     private void startSelfAdapt() {
         append("\n--- " + tr("自助适配", "Self-adapt") + " ---\n");
-        setStatus("状态：正在提取当前 boot.img…", "#D8B36C");
+        setStatus("状态：正在提取当前槽位三个镜像…", "#D8B36C");
         final Dialog[] progress = new Dialog[1];
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout progressContent = new LinearLayout(this);
+        progressContent.setOrientation(LinearLayout.VERTICAL);
         int cp = dp(16);
-        content.setPadding(cp, dp(4), cp, dp(8));
-        addCallout(content, tr(
-                "正在读取当前槽位 boot.img，并生成 adapt-info.json 与 SHA-256，请稍候。",
-                "Reading the current slot boot.img and creating adapt-info.json "
-                        + "with its SHA-256. Please wait."), C_MUTED);
+        progressContent.setPadding(cp, dp(4), cp, dp(8));
+        addCallout(progressContent, tr(
+                "正在读取当前槽位 boot、init_boot、vendor_boot，并生成 adapt-info.json 与 SHA-256，请稍候。",
+                "Reading the current slot's boot, init_boot, and vendor_boot images and "
+                        + "creating adapt-info.json with their SHA-256. Please wait."), C_MUTED);
         showCardDialog("SELF-ADAPT", tr("正在提取", "Extracting"),
-                tr("当前槽位 boot.img", "Current slot boot.img"),
-                content, "", null, progress, null, 0.40f);
+                tr("当前槽位三个镜像", "Current slot images"),
+                progressContent, "", null, progress, null, 0.40f);
         ui.postDelayed(new Runnable() {
             public void run() {
                 new Thread(new Runnable() {
                     public void run() {
                         final String base = "/sdcard/Download/DSH-Go/自助适配/"
                                 + Build.MODEL + "/" + currentKernel();
-                        String slot = firstLine(Shell.exec("getprop ro.boot.slot_suffix")).trim();
-                        String boot = "/dev/block/by-name/boot" + slot;
-                        String cmd = "mkdir -p '" + base + "'; "
-                                + "(su -c 'dd if=" + boot + " of=\"" + base
-                                + "/boot.img\" bs=1M' 2>&1 || dd if=" + boot
-                                + " of=\"" + base + "/boot.img\" bs=1M 2>&1)";
-                        final String out = Shell.exec(cmd);
-                        boolean ok = Shell.exec("test -s '" + base + "/boot.img' && echo OK")
-                                .contains("OK");
-                        if (ok) {
-                            String sha = firstLine(Shell.exec("sha256sum '" + base
-                                    + "/boot.img' 2>/dev/null"));
+                        String detectedSlot = currentBootSlotSuffix();
+                        if (detectedSlot.isEmpty()) {
+                            detectedSlot = firstLine(
+                                    Shell.exec("getprop ro.boot.slot_suffix")).trim();
+                        }
+                        if (!"_a".equals(detectedSlot) && !"_b".equals(detectedSlot)) {
+                            detectedSlot = "";
+                        }
+                        final String slot = detectedSlot;
+                        Shell.exec("mkdir -p '" + base + "'");
+                        final String[] kinds = {"boot", "init_boot", "vendor_boot"};
+                        final String[] fileNames = new String[kinds.length];
+                        final String[] hashes = new String[kinds.length];
+                        final List<String> failed = new ArrayList<>();
+                        final List<String> errors = new ArrayList<>();
+                        for (int i = 0; i < kinds.length; i++) {
+                            String kind = kinds[i];
+                            String file = kind + slot + ".img";
+                            fileNames[i] = file;
+                            String partition = "/dev/block/by-name/" + kind + slot;
+                            String cmd = "su -c 'dd if=" + partition
+                                    + " of=\"" + base + "/" + file + "\" bs=1M' 2>&1 || dd if="
+                                    + partition + " of=\"" + base + "/" + file + "\" bs=1M 2>&1";
+                            String out = Shell.exec(cmd);
+                            boolean ok = Shell.exec(
+                                    "test -s '" + base + "/" + file + "' && echo OK")
+                                    .contains("OK");
+                            if (ok) {
+                                String shaLine = firstLine(Shell.exec(
+                                        "sha256sum '" + base + "/" + file + "' 2>/dev/null"));
+                                hashes[i] = shaLine.length() > 64
+                                        ? shaLine.substring(0, 64) : shaLine;
+                            } else {
+                                failed.add(file);
+                                String err = firstLine(out);
+                                if (err != null && !err.isEmpty()) {
+                                    errors.add(file + ": " + err);
+                                }
+                            }
+                        }
+                        if (failed.isEmpty()) {
                             String info = "{\n"
                                     + "  \"model\": \"" + Build.MODEL + "\",\n"
                                     + "  \"device\": \"" + deviceName() + "\",\n"
@@ -2355,22 +2388,31 @@ public class MainActivity extends Activity {
                                     + "  \"slot\": \"" + slot + "\",\n"
                                     + "  \"target_model\": \"" + targetModelName + "\",\n"
                                     + "  \"target_kernel\": \"" + targetKernelRelease + "\",\n"
-                                    + "  \"boot_sha256\": \"" + sha + "\"\n"
+                                    + "  \"boot_image\": \"" + fileNames[0] + "\",\n"
+                                    + "  \"init_boot_image\": \"" + fileNames[1] + "\",\n"
+                                    + "  \"vendor_boot_image\": \"" + fileNames[2] + "\",\n"
+                                    + "  \"boot_sha256\": \"" + hashes[0] + "\",\n"
+                                    + "  \"init_boot_sha256\": \"" + hashes[1] + "\",\n"
+                                    + "  \"vendor_boot_sha256\": \"" + hashes[2] + "\"\n"
                                     + "}\n";
-                            Shell.exec("cat > '" + base + "/adapt-info.json' <<'EOF'\n"
-                                    + info + "EOF\n");
-                            Shell.exec("cat > '" + base + "/README.txt' <<'EOF'\n"
-                                    + tr("自助适配资料：\n\n"
-                                    + "boot.img：当前槽位 boot 分区镜像。\n"
-                                    + "adapt-info.json：设备、内核、目标机型和 SHA-256。\n"
-                                    + "README.txt：本说明。\n\n"
-                                    + "注意：这不会自动生成新的漏洞利用或 profile。\n",
+                            writeShellFile(base + "/adapt-info.json", info);
+                            String readme = tr(
+                                    "自助适配资料：\n\n"
+                                            + fileNames[0] + "：当前槽位 boot 分区镜像。\n"
+                                            + fileNames[1] + "：当前槽位 init_boot 分区镜像。\n"
+                                            + fileNames[2] + "：当前槽位 vendor_boot 分区镜像。\n"
+                                            + "adapt-info.json：设备、内核、目标机型与三个镜像的 SHA-256。\n"
+                                            + "README.txt：本说明。\n\n"
+                                            + "注意：这不会自动生成新的漏洞利用或 profile。\n",
                                     "Self-adapt files:\n\n"
-                                    + "boot.img: current slot boot image.\n"
-                                    + "adapt-info.json: device, kernel, target model, SHA-256.\n"
-                                    + "README.txt: this note.\n\n"
-                                    + "Note: this does not generate a new exploit or profile.\n")
-                                    + "EOF\n");
+                                            + fileNames[0] + ": current slot boot image.\n"
+                                            + fileNames[1] + ": current slot init_boot image.\n"
+                                            + fileNames[2] + ": current slot vendor_boot image.\n"
+                                            + "adapt-info.json: device, kernel, target model, "
+                                            + "and SHA-256 for the three images.\n"
+                                            + "README.txt: this note.\n\n"
+                                            + "Note: this does not generate a new exploit or profile.\n");
+                            writeShellFile(base + "/README.txt", readme);
                             ui.post(new Runnable() {
                                 public void run() {
                                     if (progress[0] != null) {
@@ -2385,8 +2427,12 @@ public class MainActivity extends Activity {
                                     content.setPadding(cp, dp(4), cp, dp(8));
                                     addPathBlock(content,
                                             tr("保存目录", "Saved directory"), base);
-                                    addFileRow(content, "boot.img",
-                                            tr("当前槽位启动镜像", "current slot boot image"));
+                                    addFileRow(content, fileNames[0],
+                                            tr("当前槽位 boot 镜像", "current slot boot image"));
+                                    addFileRow(content, fileNames[1],
+                                            tr("当前槽位 init_boot 镜像", "current slot init_boot image"));
+                                    addFileRow(content, fileNames[2],
+                                            tr("当前槽位 vendor_boot 镜像", "current slot vendor_boot image"));
                                     addFileRow(content, "adapt-info.json",
                                             tr("设备、内核与 SHA-256", "device, kernel and SHA-256"));
                                     addFileRow(content, "README.txt",
@@ -2398,47 +2444,56 @@ public class MainActivity extends Activity {
                                     showCardDialog("SELF-ADAPT",
                                             tr("适配资料已生成", "Adapt files created"),
                                             "", content, "", tr("关闭", "Close"),
-                                            holder, null, 0.55f);
+                                            holder, null, 0.67f);
                                 }
                             });
                         } else {
+                            final String failedText = String.join(", ", failed);
+                            final String errorText = String.join("\n", errors);
+                            final boolean allFailed = failed.size() == fileNames.length;
                             ui.post(new Runnable() {
                                 public void run() {
                                     if (progress[0] != null) {
                                         try { progress[0].dismiss(); } catch (Throwable ignored) {}
                                     }
-                                    setStatus("状态：boot 提取失败", "#D88F8F");
-                                    append("[-] " + tr("boot 提取失败", "boot extraction failed")
-                                            + ": " + firstLine(out) + "\n");
+                                    setStatus("状态：适配提取失败", "#D88F8F");
+                                    String detail = failedText;
+                                    if (errorText != null && !errorText.isEmpty()) {
+                                        detail += "\n" + errorText;
+                                    }
+                                    append("[-] " + tr("适配提取失败", "adapt extraction failed")
+                                            + ": " + detail + "\n");
                                     final Dialog[] holder = new Dialog[1];
                                     LinearLayout content = new LinearLayout(MainActivity.this);
                                     content.setOrientation(LinearLayout.VERTICAL);
                                     int cp = dp(16);
                                     content.setPadding(cp, dp(4), cp, dp(8));
                                     addCallout(content, tr(
-                                            "当前 Shizuku 只有 shell 权限，不能读取 boot 分区。"
-                                                    + "请先完成一次临时 root，或手动放入 boot.img。",
-                                            "Shizuku has shell-only privileges and cannot read "
-                                                    + "the boot partition. Complete a temporary root "
-                                                    + "first, or place boot.img manually."),
+                                            "当前 Shizuku 只有 shell 权限，不能读取以下分区：\n"
+                                                    + failedText + "\n\n"
+                                                    + "请先完成一次临时 root，或手动放入对应镜像。",
+                                            "Shizuku has shell-only privileges and cannot read: "
+                                                    + failedText + "\n\n"
+                                                    + "Complete a temporary root first, or place "
+                                                    + "the images manually."),
                                             C_WARN);
                                     addPathBlock(content,
                                             tr("手动放置目录", "Manual folder"), base);
-                                    String error = firstLine(out);
-                                    if (error != null && !error.isEmpty()) {
+                                    if (errorText != null && !errorText.isEmpty()) {
                                         addCallout(content,
-                                                tr("错误信息：", "Error: ") + error, C_RED);
+                                                tr("错误信息：", "Error: ") + errorText, C_RED);
                                     }
                                     showCardDialog("SELF-ADAPT",
-                                            tr("需要临时 root", "Temporary root required"),
-                                            tr("Shizuku 无法读取 boot 分区",
-                                                    "Shizuku cannot read the boot partition"),
+                                            allFailed
+                                                    ? tr("需要临时 root", "Temporary root required")
+                                                    : tr("提取不完整", "Partial extraction"),
+                                            tr("无法读取全部三个分区", "Cannot read all three partitions"),
                                             content, "", tr("继续提权", "Continue rooting"),
                                             holder, new Runnable() {
                                                 public void run() {
                                                     MainActivity.this.run();
                                                 }
-                                            }, 0.58f);
+                                            }, 0.62f);
                                 }
                             });
                         }
@@ -2446,6 +2501,12 @@ public class MainActivity extends Activity {
                 }).start();
             }
         }, 150);
+    }
+
+    private static void writeShellFile(String path, String content) {
+        String b64 = Base64.encodeToString(
+                content.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        Shell.exec("printf '%s' '" + b64 + "' | base64 -d > '" + path + "'");
     }
 
     private void addModelRow(LinearLayout card, String name, String code,
