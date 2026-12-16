@@ -201,7 +201,6 @@ public class MainActivity extends Activity {
             "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-v1/";
     private static final String DEVICE_FILES_FINGERPRINT =
             "HONOR/AAP-AN00/HNAAP:17/HONORAAP-AN00/11DLDLD117SP4C00E117:user/release-keys";
-    private static final String CURRENT_BOOT_SLOT = "B";
     private static final String[][] DEVICE_IMAGE_FILES = {
             {"boot_a.img", "A", "96 MB", "boot",
                     "697a6356f2157665fff4926f5f4efbac08c3efcd0d20a8b08c8609ac084c5051"},
@@ -265,6 +264,7 @@ public class MainActivity extends Activity {
     private String targetModelCode = "AAP-AN00";
     private String targetKernelShort = "g142";
     private String targetKernelRelease = REL;
+    private static String bootSlotSuffixCache;
     private LinearLayout managerList, channelList, chainList;
     private final List<ManagerInfo> managers = new ArrayList<>();
     private int selectedManager = -1;
@@ -539,6 +539,44 @@ public class MainActivity extends Activity {
             if (u.release != null && u.release.length() > 0) return u.release;
         } catch (Throwable ignored) {}
         return System.getProperty("os.version", "unknown");
+    }
+
+    private static String currentBootSlotSuffix() {
+        if (bootSlotSuffixCache != null) return bootSlotSuffixCache;
+        String value = "";
+        Process p = null;
+        BufferedReader r = null;
+        try {
+            p = new ProcessBuilder("/system/bin/getprop", "ro.boot.slot_suffix")
+                    .redirectErrorStream(true).start();
+            r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
+            String line = r.readLine();
+            if (line != null) value = line.trim();
+            p.waitFor(2, TimeUnit.SECONDS);
+        } catch (Throwable ignored) {
+        } finally {
+            try { if (r != null) r.close(); } catch (Throwable ignored) {}
+            try { if (p != null) p.destroy(); } catch (Throwable ignored) {}
+        }
+        if (!"_a".equals(value) && !"_b".equals(value)) value = "";
+        bootSlotSuffixCache = value;
+        return value;
+    }
+
+    private String currentBootSlotLabel() {
+        String suffix = currentBootSlotSuffix();
+        if ("_a".equals(suffix)) return "A";
+        if ("_b".equals(suffix)) return "B";
+        return "";
+    }
+
+    private String bootSlotValue() {
+        String slot = currentBootSlotLabel();
+        if (slot.isEmpty()) {
+            return tr("未知（非 A/B 或读取失败）", "Unknown (non-A/B or unreadable)");
+        }
+        String img = "boot_" + slot.toLowerCase(Locale.ROOT) + ".img";
+        return tr(slot + " 槽 · " + img, "Slot " + slot + " · " + img);
     }
 
     private static String deviceName() {
@@ -1717,10 +1755,14 @@ public class MainActivity extends Activity {
         content.addView(legend);
 
         if (hasAapAn00Files()) {
+            String fileSlot = currentBootSlotLabel();
+            if (fileSlot.isEmpty()) fileSlot = "—";
             addSelectorRow(content, false,
                     tr("本机镜像文件", "Device image files"),
-                    tr("荣耀 WIN (AAP-AN00) · 当前启动：B 槽 · A/B 共 6 个文件",
-                            "Honor WIN (AAP-AN00) · Current slot: B · 6 files across A/B"),
+                    tr("荣耀 WIN (AAP-AN00) · 当前启动：" + fileSlot
+                                    + " 槽 · A/B 共 6 个文件",
+                            "Honor WIN (AAP-AN00) · Current slot: " + fileSlot
+                                    + " · 6 files across A/B"),
                     C_MUTED, null, C_MUTED, "",
                     new View.OnClickListener() {
                         public void onClick(View v) {
@@ -1805,6 +1847,10 @@ public class MainActivity extends Activity {
 
         String subtitle = tr("当前设备：", "Current device: ") + deviceName()
                 + " · " + kernelVersionForRelease(currentKernel());
+        String currentSlot = currentBootSlotLabel();
+        if (!currentSlot.isEmpty()) {
+            subtitle += " · " + tr("启动槽位：", "Boot slot: ") + currentSlot;
+        }
         String footer = tr("当前目标：", "Selected target: ") + targetModelName
                 + " · " + kernelVersionForRelease(targetKernelRelease);
         showCardDialog("DATABASE", tr("数据库概览", "Database overview"),
@@ -1824,20 +1870,24 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
+        String currentSlot = currentBootSlotLabel();
+        if (!"A".equals(currentSlot) && !"B".equals(currentSlot)) currentSlot = "B";
+        String otherSlot = "A".equals(currentSlot) ? "B" : "A";
         addCallout(content, tr(
-                "当前机型启动的是 B 槽；A 槽为备用槽。\n"
+                "当前机型启动的是 " + currentSlot + " 槽；" + otherSlot + " 槽为备用槽。\n"
                         + "共有 A/B 两槽 6 个镜像（共约 400 MB），当前两槽镜像内容一致。\n"
                         + "点击文件名打开下载；刷写前请核对槽位和 SHA-256。",
-                "This device currently boots from slot B; slot A is the backup slot.\n"
+                "This device currently boots from slot " + currentSlot
+                        + "; slot " + otherSlot + " is the backup slot.\n"
                         + "There are 6 images across slots A/B (about 400 MB); the two slots "
                         + "currently contain identical images.\n"
                         + "Tap a file to download it; verify the slot and SHA-256 before flashing."),
                 C_MUTED);
-        String[] slots = new String[]{CURRENT_BOOT_SLOT, "A"};
+        String[] slots = new String[]{currentSlot, otherSlot};
         for (String slot : slots) {
-            addSection(content, "B".equals(slot)
-                    ? tr("B 槽 · 当前启动", "Slot B · current boot")
-                    : tr("A 槽 · 备用槽", "Slot A · backup"));
+            boolean isCurrent = slot.equals(currentSlot);
+            addSection(content, tr(slot + " 槽 · " + (isCurrent ? "当前启动" : "备用槽"),
+                    "Slot " + slot + " · " + (isCurrent ? "current boot" : "backup")));
             for (final String[] file : DEVICE_IMAGE_FILES) {
                 if (!slot.equals(file[1])) continue;
                 final String name = file[0];
@@ -1856,8 +1906,8 @@ public class MainActivity extends Activity {
             }
         }
         showCardDialog("DEVICE FILES", tr("本机镜像文件", "Device image files"),
-                tr("荣耀 WIN (AAP-AN00) · 当前启动：B 槽",
-                        "Honor WIN (AAP-AN00) · Current boot: slot B"),
+                tr("荣耀 WIN (AAP-AN00) · 当前启动：" + currentSlot + " 槽",
+                        "Honor WIN (AAP-AN00) · Current boot: slot " + currentSlot),
                 content, tr("点击文件下载", "Tap a file to download"), "GitHub",
                 holder, new Runnable() {
                     public void run() {
@@ -2457,6 +2507,8 @@ public class MainActivity extends Activity {
         addInfoRow(infoCard, "ic_info_android", tr("系统版本", "System version"),
                 Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
                 C_TEXT, true);
+        addInfoRow(infoCard, "ic_info_slot", tr("启动槽位", "Boot slot"),
+                bootSlotValue(), C_TEXT, true);
         addInfoRow(infoCard, "ic_info_fingerprint", tr("指纹", "Fingerprint"),
                 Build.FINGERPRINT, C_TEXT, true);
         selinuxValue = addInfoRow(infoCard, "ic_info_shield",
