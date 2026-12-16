@@ -251,6 +251,7 @@ public class MainActivity extends Activity {
     private Button runBtn, checkBtn, permBtn, cleanBtn;
     private boolean pendingStartPair;
     private Shizuku.OnRequestPermissionResultListener shizukuPermissionListener;
+    private String pendingPowerCmd, pendingPowerTitle;
     private volatile boolean rootProbeRunning;
     private long lastRootProbeTime;
     private long lastLocalAdbProbeTime;
@@ -388,10 +389,21 @@ public class MainActivity extends Activity {
                 if (requestCode != REQ) return;
                 ui.post(new Runnable() {
                     public void run() {
-                        append((grantResult == PackageManager.PERMISSION_GRANTED
+                        boolean granted = grantResult == PackageManager.PERMISSION_GRANTED;
+                        append((granted
                                 ? "[*] Shizuku 授权已允许\n"
                                 : "[-] Shizuku 授权被拒绝\n"));
                         refreshShizukuPermissionStatus();
+                        if (granted && pendingPowerCmd != null) {
+                            final String cmd = pendingPowerCmd;
+                            final String title = pendingPowerTitle;
+                            pendingPowerCmd = null;
+                            pendingPowerTitle = null;
+                            executePowerAction(cmd, title);
+                        } else {
+                            pendingPowerCmd = null;
+                            pendingPowerTitle = null;
+                        }
                     }
                 });
             }
@@ -4002,9 +4014,19 @@ public class MainActivity extends Activity {
     }
 
     private void executePowerAction(final String cmd, final String title) {
+        final boolean shellReady = Shell.ready();
         final boolean shizukuReady = Shz.ready();
         final boolean localAdbReady = LocalAdb.isConnected();
-        if (!Shell.ready() && !shizukuReady && !localAdbReady) {
+        final boolean rootActive = isRootActiveNow();
+        if (!shellReady && !shizukuReady && !localAdbReady && !rootActive) {
+            if (Shz.pingOK() && !Shz.permGranted()) {
+                pendingPowerCmd = cmd;
+                pendingPowerTitle = title;
+                append("[*] 请求 Shizuku 授权以执行电源操作\n");
+                setStatus("状态：等待 Shizuku 授权后执行…", "#D8B36C");
+                Shz.requestPermission(REQ);
+                return;
+            }
             if (cmd.contains("reboot")) {
                 showMessageCard("POWER", tr("无法自动重启", "Cannot reboot automatically"),
                         tr("当前没有可用的 Shizuku、无线调试或本地 ADB 通道，无法自动重启。\n\n"
@@ -4026,12 +4048,14 @@ public class MainActivity extends Activity {
                 try {
                     String full = "su -c '" + cmd + "' 2>/dev/null || " + cmd;
                     String out;
-                    if (Shell.ready()) {
+                    if (shellReady) {
                         out = Shell.exec(full);
-                    } else if (Shz.ready()) {
+                    } else if (shizukuReady) {
                         out = Shz.exec(full);
-                    } else {
+                    } else if (localAdbReady) {
                         out = LocalAdb.exec(full);
+                    } else {
+                        out = directSuPower(cmd);
                     }
                     append(firstLine(out) + "\n");
                 } catch (Throwable t) {
@@ -4039,6 +4063,28 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    private boolean isRootActiveNow() {
+        String boot = readBootId();
+        return !boot.isEmpty() && boot.equals(getSharedPreferences("temp_root",
+                Context.MODE_PRIVATE).getString("root_success_boot", ""));
+    }
+
+    private String directSuPower(String cmd) throws Exception {
+        Process p = new ProcessBuilder("su", "-c", cmd)
+                .redirectErrorStream(true).start();
+        StringBuilder sb = new StringBuilder();
+        BufferedReader r = new BufferedReader(new InputStreamReader(
+                p.getInputStream(), "UTF-8"));
+        try {
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line).append("\n");
+        } finally {
+            try { r.close(); } catch (Throwable ignored) {}
+        }
+        p.waitFor(15, TimeUnit.SECONDS);
+        return sb.toString();
     }
 
     private LinearLayout.LayoutParams dialogButtonParams() {
