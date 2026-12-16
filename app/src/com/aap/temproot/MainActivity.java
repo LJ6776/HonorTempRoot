@@ -4002,17 +4002,37 @@ public class MainActivity extends Activity {
     }
 
     private void executePowerAction(final String cmd, final String title) {
-        if (!Shell.ready()) {
-            showMessageCard("POWER", tr("无法执行", "Cannot run"),
-                    tr("请先连接 Shizuku 或无线调试。",
-                            "Connect Shizuku or wireless debugging first."));
+        final boolean shizukuReady = Shz.ready();
+        final boolean localAdbReady = LocalAdb.isConnected();
+        if (!Shell.ready() && !shizukuReady && !localAdbReady) {
+            if (cmd.contains("reboot")) {
+                showMessageCard("POWER", tr("无法自动重启", "Cannot reboot automatically"),
+                        tr("当前没有可用的 Shizuku、无线调试或本地 ADB 通道，无法自动重启。\n\n"
+                                        + "请长按手机电源键手动重启；或先连接 Shizuku / 无线调试后再试。",
+                                "No usable Shizuku, wireless debugging, or local ADB channel is "
+                                        + "available, so the phone cannot reboot automatically.\n\n"
+                                        + "Hold the power button to reboot manually, or connect "
+                                        + "Shizuku / wireless debugging and try again."));
+            } else {
+                showMessageCard("POWER", tr("无法执行", "Cannot run"),
+                        tr("请先连接 Shizuku 或无线调试。",
+                                "Connect Shizuku or wireless debugging first."));
+            }
             return;
         }
         append("\n--- " + title + " ---\n");
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    String out = Shell.exec("su -c '" + cmd + "' 2>/dev/null || " + cmd);
+                    String full = "su -c '" + cmd + "' 2>/dev/null || " + cmd;
+                    String out;
+                    if (Shell.ready()) {
+                        out = Shell.exec(full);
+                    } else if (Shz.ready()) {
+                        out = Shz.exec(full);
+                    } else {
+                        out = LocalAdb.exec(full);
+                    }
                     append(firstLine(out) + "\n");
                 } catch (Throwable t) {
                     append("[-] " + title + ": " + t + "\n");
@@ -5401,29 +5421,33 @@ public class MainActivity extends Activity {
         }
         final long up = SystemClock.elapsedRealtime() / 1000;
         if (up <= MAX_ROOT_UPTIME_SEC) return false;
-        new AlertDialog.Builder(this)
-                .setTitle(tr("需要先重启", "Reboot required"))
-                .setMessage(tr(
-                        "本次开机已经运行 " + formatDuration(up) + "，超过 15 分钟。\n\n"
-                                + "开机 15 分钟后内核内存状态更复杂，一次性 UAF 的成功率会下降；"
-                                + "失败还可能留下内核异常，导致相机黑屏/闪退等问题。\n\n"
-                                + "必须先重启手机。重启后等待至少 5 分钟，"
-                                + "并建议在开机 15 分钟内完成提权。",
-                        "This boot has been running for " + formatDuration(up)
-                                + ", over 15 minutes.\n\n"
-                                + "After 15 minutes the kernel heap state is more complex, "
-                                + "the one-shot UAF success rate drops, and a failed attempt may "
-                                + "leave unstable kernel state and cause camera black screens/crashes.\n\n"
-                                + "Reboot first. Wait at least 5 minutes after boot and root within "
-                                + "the first 15 minutes."))
-                .setPositiveButton(tr("立即重启", "Reboot now"),
-                        new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) {
-                                executePowerAction("svc power reboot", tr("重启", "Reboot"));
-                            }
-                        })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "本次开机已经运行 " + formatDuration(up) + "，超过 15 分钟。\n\n"
+                        + "开机 15 分钟后内核内存状态更复杂，一次性 UAF 的成功率会下降；"
+                        + "失败还可能留下内核异常，导致相机黑屏/闪退等问题。\n\n"
+                        + "必须先重启手机。重启后等待至少 5 分钟，"
+                        + "并建议在开机 15 分钟内完成提权。",
+                "This boot has been running for " + formatDuration(up)
+                        + ", over 15 minutes.\n\n"
+                        + "After 15 minutes the kernel heap state is more complex, "
+                        + "the one-shot UAF success rate drops, and a failed attempt may "
+                        + "leave unstable kernel state and cause camera black screens/crashes.\n\n"
+                        + "Reboot first. Wait at least 5 minutes after boot and root within "
+                        + "the first 15 minutes."), C_WARN);
+        addCardButtonPair(content, holder, tr("取消", "Cancel"), null,
+                tr("立即重启", "Reboot now"), new Runnable() {
+                    public void run() {
+                        executePowerAction("svc power reboot", tr("重启", "Reboot"));
+                    }
+                });
+        showCardDialog("UPTIME", tr("需要先重启", "Reboot required"),
+                tr("本次开机已经运行 ", "This boot has been running for ")
+                        + formatDuration(up), content, "", null, holder, null, 0.58f);
         return true;
     }
 
