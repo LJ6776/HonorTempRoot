@@ -65,6 +65,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
@@ -249,6 +250,7 @@ public class MainActivity extends Activity {
     private boolean pendingStartPair;
     private volatile boolean rootProbeRunning;
     private long lastRootProbeTime;
+    private long lastLocalAdbProbeTime;
     private NsdManager nsdManager;
     private NsdManager.DiscoveryListener pairDiscovery;
     private Runnable pairDiscoveryTimeout;
@@ -393,6 +395,7 @@ public class MainActivity extends Activity {
         }
         append("提示：Shizuku 或无线调试通道任选其一；重启后请至少等待 5 分钟再提权。\n");
         restoreRootSuccessHero();
+        probeRootState();
     }
 
     @Override
@@ -938,7 +941,7 @@ public class MainActivity extends Activity {
     }
 
     private void probeRootState() {
-        if (rootProbeRunning || Shell.isUsb() || !Shell.ready()) return;
+        if (rootProbeRunning) return;
         if (successHero != null && successHero.getVisibility() == View.VISIBLE) return;
         if (execDialog != null) return;
         long now = SystemClock.elapsedRealtime();
@@ -948,9 +951,23 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 boolean rooted = false;
+                boolean module = false;
+                boolean direct = false;
+                boolean viaShell = false;
+                boolean viaAdb = false;
                 try {
-                    String id = Shell.exec("su -c id 2>&1");
-                    rooted = id.contains("uid=0");
+                    module = rootModuleLoadedNow();
+                    if (!module && !Shell.isUsb() && Shell.ready()) {
+                        String id = Shell.exec("su -c id 2>&1");
+                        viaShell = id.contains("uid=0");
+                    }
+                    if (!module && !viaShell) {
+                        viaAdb = checkRootViaLocalAdb();
+                    }
+                    if (!module && !viaShell && !viaAdb) {
+                        direct = directSuRoot();
+                    }
+                    rooted = module || direct || viaShell || viaAdb;
                 } catch (Throwable ignored) {}
                 rootProbeRunning = false;
                 if (rooted) {
@@ -962,6 +979,102 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    private boolean checkRootViaLocalAdb() {
+        if (!LocalAdb.isConnected()) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastLocalAdbProbeTime < 30000) return false;
+            lastLocalAdbProbeTime = now;
+            SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+            String host = sp.getString("adb_host", "127.0.0.1");
+            String portText = sp.getString("adb_connect_port", "5555");
+            int port;
+            try {
+                port = Integer.parseInt(portText);
+            } catch (Throwable t) {
+                port = 5555;
+            }
+            try {
+                if (!LocalAdb.connect(host, port)) return false;
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+        if (!LocalAdb.isConnected()) return false;
+        String mod = LocalAdb.exec(
+                "grep -Ei 'kernelsu|ksu|sukisu|apatch|magisk' /proc/modules 2>/dev/null");
+        if (mod.contains("kernelsu") || mod.contains("ksu")
+                || mod.contains("sukisu") || mod.contains("apatch")
+                || mod.contains("magisk")) {
+            return true;
+        }
+        return LocalAdb.exec("su -c id 2>&1").contains("uid=0");
+    }
+
+    private static boolean rootModuleLoadedNow() {
+        String[] suPaths = {
+                "/system/bin/su", "/system/xbin/su", "/sbin/su",
+                "/su/bin/su", "/magisk/.core/bin/su"
+        };
+        for (String path : suPaths) {
+            try {
+                if (new File(path).exists()) return true;
+            } catch (Throwable ignored) {}
+        }
+        String[] moduleDirs = {
+                "kernelsu", "kernelsu_lkm", "ksu", "sukisu", "apatch", "magisk"
+        };
+        for (String module : moduleDirs) {
+            try {
+                if (new File("/sys/module/" + module).exists()) return true;
+            } catch (Throwable ignored) {}
+        }
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(
+                    new FileInputStream("/proc/modules"), "UTF-8"));
+            try {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    String name = line.trim().split("\\s+")[0]
+                            .toLowerCase(Locale.ROOT);
+                    if (name.contains("kernelsu") || name.contains("ksu")
+                            || name.contains("sukisu") || name.contains("apatch")
+                            || name.contains("magisk")) {
+                        return true;
+                    }
+                }
+            } finally {
+                r.close();
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    private static boolean directSuRoot() {
+        Process p = null;
+        try {
+            p = new ProcessBuilder("su", "-c", "id")
+                    .redirectErrorStream(true)
+                    .start();
+            if (!p.waitFor(15, TimeUnit.SECONDS)) {
+                p.destroy();
+                return false;
+            }
+            BufferedReader r = new BufferedReader(new InputStreamReader(
+                    p.getInputStream(), "UTF-8"));
+            try {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    if (line.contains("uid=0")) return true;
+                }
+            } finally {
+                r.close();
+            }
+        } catch (Throwable ignored) {
+            if (p != null) p.destroy();
+        }
+        return false;
     }
 
     private void restoreRootSuccessHero() {
