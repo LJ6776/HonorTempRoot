@@ -25,9 +25,9 @@ usage() {
                 [--chain 99491|98260|53361]
 
 漏洞链:
-  99491  主链 · 已验证 · 内核 6.12.58 g142
-  98260  实验备用 · 内核 g142 / g3a7ac / gfde
-  53361  实验备用 · 仅内核 6.12.58 g142
+  99491  主链 · 已验证 · 内核 6.12.58
+  98260  实验备用 · 内核 6.12.58 / 6.12.38
+  53361  实验备用 · 仅内核 6.12.58
 
 默认:
   漏洞链 99491，管理器 kernelsu（KernelSU 官方）
@@ -82,9 +82,9 @@ if [ "$INITIAL_ARGS" -eq 0 ] && [ -t 0 ]; then
   echo
   echo "荣耀临时 root 工具 · USB 调试电脑版"
   echo "=============================================="
-  echo "  1. CVE-2026-99491  主链 · 已验证 · g142"
-  echo "  2. CVE-2026-98260  实验备用 · g142 / g3a7ac / gfde"
-  echo "  3. CVE-2026-53361  实验备用 · g142"
+  echo "  1. CVE-2026-99491  主链 · 已验证 · 6.12.58"
+  echo "  2. CVE-2026-98260  实验备用 · 6.12.58 / 6.12.38"
+  echo "  3. CVE-2026-53361  实验备用 · 6.12.58"
   echo
   read -r -p "请选择漏洞链 [1/2/3，默认 1]: " choice || true
   case "${choice:-1}" in
@@ -178,12 +178,12 @@ MODEL=$(run_shell_line "getprop ro.product.model")
 KERNEL=$(run_shell_line "uname -r")
 echo "ADB 设备: $SERIAL"
 echo "设备型号: $MODEL"
-echo "内核版本: $KERNEL"
+echo "内核版本: ${KERNEL%%-*}"
 echo "漏洞链: CVE-2026-$CHAIN"
 
 case "$CHAIN" in
   99491|53361)
-    [ "$KERNEL" = "$REL" ] || die "CVE-2026-$CHAIN 仅支持 g142 内核: $REL"
+    [ "$KERNEL" = "$REL" ] || die "CVE-2026-$CHAIN 仅支持内核 6.12.58"
     ;;
   98260)
     kernel_ok=0
@@ -193,10 +193,7 @@ case "$CHAIN" in
         break
       fi
     done
-    [ "$kernel_ok" = "1" ] || die "CVE-2026-98260 仅支持以下内核:
-$REL
-${KERNELS_98260[1]}
-${KERNELS_98260[2]}"
+    [ "$kernel_ok" = "1" ] || die "CVE-2026-98260 仅支持内核 6.12.58 / 6.12.38"
     ;;
 esac
 
@@ -205,7 +202,7 @@ if [ "$CHAIN" = "98260" ]; then
   [ -f "$CHAIN_DIR/$SYMS" ] || die "payload 缺少当前内核符号表: $SYMS"
 elif [ "$CHAIN" = "99491" ]; then
   SYMS="ko-syms-$REL.txt"
-  [ -f "$CHAIN_DIR/$SYMS" ] || die "payload 缺少 g142 符号表: $SYMS"
+  [ -f "$CHAIN_DIR/$SYMS" ] || die "payload 缺少 6.12.58 符号表"
 fi
 
 MODS=$(run_shell "grep '^kernelsu ' /proc/modules 2>/dev/null")
