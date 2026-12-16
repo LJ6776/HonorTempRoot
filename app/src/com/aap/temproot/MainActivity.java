@@ -222,6 +222,7 @@ public class MainActivity extends Activity {
     private TextView kernelValue;
     private TextView quickModelValue;
     private TextView quickModelCaption;
+    private TextView settingsLogPath;
     private String targetModelName = "荣耀 WIN";
     private String targetModelCode = "AAP-AN00";
     private String targetKernelShort = "g142";
@@ -2030,12 +2031,22 @@ public class MainActivity extends Activity {
                 shareLogs();
             }
         });
-        addSettingsButton(box, tr("日志保存位置", "Log save location"),
-                new View.OnClickListener() {
+        Button logLocationBtn = makeButton(tr("日志保存位置", "Log save location"),
+                C_BTN, C_TEXT);
+        box.addView(logLocationBtn, dialogButtonParams());
+        logLocationBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 showLogLocationDialog();
             }
         });
+        settingsLogPath = new TextView(this);
+        settingsLogPath.setText(tr("当前路径：", "Current path: ") + currentLogLocationPath());
+        settingsLogPath.setTextColor(C_MUTED);
+        settingsLogPath.setTextSize(10);
+        settingsLogPath.setTypeface(Typeface.MONOSPACE);
+        settingsLogPath.setPadding(dp(6), dp(2), dp(6), dp(4));
+        settingsLogPath.setLineSpacing(0f, 1.15f);
+        box.addView(settingsLogPath);
         addSettingsButton(box, tr("清除缓存", "Clear cache"),
                 new View.OnClickListener() {
             public void onClick(View v) {
@@ -2095,6 +2106,20 @@ public class MainActivity extends Activity {
     private String logLocation() {
         return getSharedPreferences("temp_root", Context.MODE_PRIVATE)
                 .getString("log_location", "app");
+    }
+
+    private String currentLogLocationPath() {
+        if ("download".equals(logLocation())) {
+            return "/sdcard/Download/DSH-Go/logs";
+        }
+        return appLogDir().getAbsolutePath();
+    }
+
+    private void updateSettingsLogPath() {
+        if (settingsLogPath != null) {
+            settingsLogPath.setText(tr("当前路径：", "Current path: ")
+                    + currentLogLocationPath());
+        }
     }
 
     private File appLogDir() {
@@ -2181,12 +2206,20 @@ public class MainActivity extends Activity {
         int checked = "download".equals(logLocation()) ? 1 : 0;
         new AlertDialog.Builder(this)
                 .setTitle(tr("日志保存位置", "Log save location"))
+                .setMessage(tr("当前：", "Current: ") + currentLogLocationPath() + "\n\n"
+                        + tr("应用目录：", "App directory: ")
+                        + appLogDir().getAbsolutePath() + "\n"
+                        + tr("DSH-Go 目录：", "DSH-Go directory: ")
+                        + "/sdcard/Download/DSH-Go/logs\n\n"
+                        + tr("选择后会立即保存当前日志。",
+                        "The current log is saved immediately after choosing."))
                 .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         String loc = which == 1 ? "download" : "app";
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                                 .putString("log_location", loc).apply();
                         ((AlertDialog) d).dismiss();
+                        updateSettingsLogPath();
                         saveLogFile(loc);
                     }
                 })
