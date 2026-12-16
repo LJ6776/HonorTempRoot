@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     private static final String REL =
             "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k";
     private static final int MIN_UPTIME_SEC = 300;
+    private static final long LONG_UPTIME_WARN_SEC = 3 * 3600;
 
     private static int C_BG = Color.parseColor("#090B0D");
     private static int C_CARD = Color.parseColor("#101316");
@@ -251,6 +252,7 @@ public class MainActivity extends Activity {
     private volatile boolean rootProbeRunning;
     private long lastRootProbeTime;
     private long lastLocalAdbProbeTime;
+    private boolean longUptimeWarnedNoBoot;
     private NsdManager nsdManager;
     private NsdManager.DiscoveryListener pairDiscovery;
     private Runnable pairDiscoveryTimeout;
@@ -4059,14 +4061,40 @@ public class MainActivity extends Activity {
     }
 
     private void showFailureDialog() {
-        showDialog("提权失败",
-                "本次提权没有成功，常见原因：\n\n"
-                        + "1. 当前开机已经执行过一次（一次开机只能用一次）\n"
-                        + "2. 当前开机留下过 PARKED 标记\n"
-                        + "3. 开机时间太短或内存喷溅未命中\n\n"
-                        + "请重启手机后等待至少 5 分钟再试一次，"
-                        + "并确保先启动 Shizuku。\n"
-                        + "如果是刚更新过内核模块后第一次运行，也可能需要重试。");
+        new AlertDialog.Builder(this)
+                .setTitle(tr("提权失败", "Root failed"))
+                .setMessage(tr(
+                        "本次提权没有成功，常见原因：\n\n"
+                                + "1. 本次开机已经执行过一次（一次开机只能尝试一次）\n"
+                                + "2. 当前开机留下过 PARKED 标记\n"
+                                + "3. 开机时间太短或内存喷溅未命中\n\n"
+                                + "注意：失败的 UAF 可能留下内核异常状态，之后可能出现"
+                                + "相机黑屏/闪退、输入异常等情况。不要继续尝试，"
+                                + "请立即重启手机；重启后等待至少 5 分钟，"
+                                + "再重新连接 Shizuku 或无线调试后重试。",
+                        "Root did not succeed. Common reasons:\n\n"
+                                + "1. This boot already used its single attempt\n"
+                                + "2. A PARKED marker exists from an earlier attempt\n"
+                                + "3. Uptime was too short or the memory spray missed\n\n"
+                                + "Warning: a failed UAF can leave unstable kernel state and "
+                                + "may cause camera black screens/crashes or input problems. "
+                                + "Do not retry in this boot. Reboot now, wait at least "
+                                + "5 minutes after boot, then reconnect Shizuku or wireless "
+                                + "debugging and try again."))
+                .setPositiveButton(tr("立即重启", "Reboot now"),
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                executePowerAction("svc power reboot", tr("重启", "Reboot"));
+                            }
+                        })
+                .setNeutralButton(tr("保存日志", "Save logs"),
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                saveLogFile(logLocation());
+                            }
+                        })
+                .setNegativeButton(tr("稍后", "Later"), null)
+                .show();
     }
 
     private static String firstLine(String s) {
@@ -4258,6 +4286,59 @@ public class MainActivity extends Activity {
         return s + " 秒";
     }
 
+    private boolean maybeWarnLongUptime() {
+        if (successHero != null && successHero.getVisibility() == View.VISIBLE) {
+            return false;
+        }
+        final long up = SystemClock.elapsedRealtime() / 1000;
+        if (up < LONG_UPTIME_WARN_SEC) return false;
+        final String boot = readBootId();
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (boot.isEmpty() && longUptimeWarnedNoBoot) return false;
+        if (!boot.isEmpty() && boot.equals(sp.getString("long_uptime_warned_boot", ""))) {
+            return false;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(tr("建议先重启", "Reboot first"))
+                .setMessage(tr(
+                        "本次开机已经运行 " + formatDuration(up) + "。\n\n"
+                                + "99491 提权依赖一次性内核 UAF，每次开机只能尝试一次。"
+                                + "长时间开机后内核内存状态更复杂，失败概率会变化；"
+                                + "失败还可能留下内核异常，导致相机黑屏/闪退等问题。\n\n"
+                                + "建议先重启手机；重启后等待至少 5 分钟，"
+                                + "重新连接 Shizuku 或无线调试后再提权。",
+                        "This boot has been running for " + formatDuration(up) + ".\n\n"
+                                + "99491 uses a one-shot kernel UAF, so only one attempt is "
+                                + "allowed per boot. After a long uptime the kernel heap state "
+                                + "is more complex and the failure rate can change; a failed "
+                                + "attempt may also leave unstable kernel state and cause camera "
+                                + "black screens/crashes.\n\n"
+                                + "Reboot first, wait at least 5 minutes, then reconnect "
+                                + "Shizuku or wireless debugging and try again."))
+                .setPositiveButton(tr("立即重启", "Reboot now"),
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                executePowerAction("svc power reboot", tr("重启", "Reboot"));
+                            }
+                        })
+                .setNeutralButton(tr("仍然尝试", "Try anyway"),
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                if (boot.isEmpty()) {
+                                    longUptimeWarnedNoBoot = true;
+                                } else {
+                                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                            .putString("long_uptime_warned_boot", boot)
+                                            .apply();
+                                }
+                                doRun();
+                            }
+                        })
+                .setNegativeButton(tr("取消", "Cancel"), null)
+                .show();
+        return true;
+    }
+
     private void doRun() {
         if (managers.isEmpty() || selectedManager < 0 || selectedManager >= managers.size()
                 || !managers.get(selectedManager).installed) {
@@ -4266,6 +4347,7 @@ public class MainActivity extends Activity {
                     "需要先安装 KernelSU / KernelSU Next / SukiSU 等 KernelSU 系管理器之一，然后重新打开本 APP。");
             return;
         }
+        if (maybeWarnLongUptime()) return;
         final ManagerInfo chosen = managers.get(selectedManager);
         runBtn.setEnabled(false);
         setStatus("状态：正在提权，请勿退出…", "#D8B36C");
