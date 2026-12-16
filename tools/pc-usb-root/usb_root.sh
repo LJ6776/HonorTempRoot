@@ -262,6 +262,9 @@ if [[ "$UP" =~ ^[0-9]+$ ]]; then
 else
   echo "[!] 未读取到开机时间，继续执行。"
 fi
+if [[ "$UP" =~ ^[0-9]+$ ]] && [ "$UP" -gt 900 ]; then
+  die "本次开机已经运行 $UP 秒，超过 15 分钟。请重启手机，开机后等待至少 5 分钟并在 15 分钟内再试。"
+fi
 
 if [ "$CHAIN" != "99491" ]; then
   run_shell "mkdir -p $WORK && printf '%s\\n' '$BOOT_ID' > $WORK/exp.bootid" >/dev/null
