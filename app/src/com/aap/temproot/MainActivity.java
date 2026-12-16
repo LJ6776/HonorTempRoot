@@ -465,7 +465,7 @@ public class MainActivity extends Activity {
             String err = sp.getString("pair_result_error", "");
             if (ok) {
                 append("[*] 无线调试配对成功\n");
-                setStatus("状态：配对成功，请点「2. 连接无线调试」", "#A8D5BA");
+                setStatus("状态：配对成功，请点「连接无线调试」", "#A8D5BA");
             } else {
                 append("[-] 无线调试配对失败"
                         + (err == null || err.isEmpty() ? "" : ": " + err) + "\n");
@@ -992,7 +992,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
 
         LinearLayout model = makeQuickCardBase();
-        TextView ml = quickText(tr("选择机型", "SELECT MODEL"), C_MUTED, 9);
+        TextView ml = quickText(tr("1. 选择机型", "1. SELECT MODEL"), C_MUTED, 9);
         ml.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         model.addView(ml);
         quickModelValue = quickText(targetModelName, C_TEXT, 14);
@@ -2669,11 +2669,54 @@ public class MainActivity extends Activity {
         addInfoDivider(infoCard);
         infoCard.addView(payloadBox);
 
+        // ---- 使用流程 ----
+        LinearLayout flowCard = addCard(root);
+        addSection(flowCard, tr("使用流程", "How to use"));
+        addNote(flowCard, tr(
+                "准备：安装并选择 KernelSU 系管理器；重启后至少等 5 分钟，建议在 15 分钟内完成；同一次开机只提权一次。",
+                "Prepare: install and select a KernelSU-family manager. Wait at least 5 minutes "
+                        + "after boot and preferably root within 15 minutes. Only one attempt per boot."));
+        addStepRow(flowCard, "1", tr("选择机型和内核", "Select model and kernel"),
+                tr("点「1. 选择机型」，确认当前设备与内核",
+                        "Tap “1. SELECT MODEL” and confirm this device and kernel"));
+        addStepRow(flowCard, "2", tr("确认漏洞链", "Confirm exploit chain"),
+                tr("在「2. 漏洞链」选择；默认按当前内核自动匹配",
+                        "Use “2. Exploit chains”; the matching chain is selected automatically"));
+        addStepRow(flowCard, "3", tr("完成运行通道", "Complete the execution channel"),
+                tr("Shizuku：检查 → 请求授权；无线调试：配对 → 连接；USB：打开说明并复制命令到电脑",
+                        "Shizuku: check → request permission; wireless: pair → connect; "
+                                + "USB: open help and copy the command to the PC"));
+        addStepRow(flowCard, "4", tr("开始提权", "Start root"),
+                tr("Shizuku / 无线调试点「4. 开始提权」；USB 调试模式在电脑终端运行复制好的命令",
+                        "For Shizuku / wireless tap “4. Start root”; for USB run the copied "
+                                + "command in a PC terminal"));
+        addNote(flowCard, tr(
+                "「检查数据库」和「适配手机」是辅助工具，不参与提权步骤。",
+                "“Database” and “Self-adapt” are auxiliary tools, not root-flow steps."));
+
+        // ---- 临时 root 管理工具 ----
+        LinearLayout mcard = addCard(root);
+        addSection(mcard, tr("准备：管理器", "Prep: manager"));
+        managerSummary = new TextView(this);
+        managerSummary.setTextColor(C_TEXT);
+        managerSummary.setTextSize(12);
+        managerSummary.setPadding(0, dp(2), 0, dp(6));
+        mcard.addView(managerSummary);
+        managerList = new LinearLayout(this);
+        managerList.setOrientation(LinearLayout.VERTICAL);
+        mcard.addView(managerList);
+        addNote(mcard, tr(
+                "KernelSU 使用内置官方载荷；其他管理器会在提权时从已安装的 APK 中提取匹配的 ksud 和 LKM。未安装项可点击打开下载页，安装后重新打开 APP 即可选择。切换后从下一次提权开始生效。",
+                "KernelSU uses the bundled official payload. Other managers use ksud and the "
+                        + "LKM extracted from their installed APKs. Tap an uninstalled manager "
+                        + "to open its download page; reopen the app after installing. Switching "
+                        + "takes effect from the next root run."));
+
         addQuickRow(root);
 
         // ---- 漏洞链 ----
         LinearLayout chainCard = addCard(root);
-        addSection(chainCard, tr("漏洞链", "Exploit chains"));
+        addSection(chainCard, tr("2. 漏洞链", "2. Exploit chains"));
         chainList = new LinearLayout(this);
         chainList.setOrientation(LinearLayout.VERTICAL);
         chainCard.addView(chainList);
@@ -2699,7 +2742,7 @@ public class MainActivity extends Activity {
                         + "require official KernelSU."));
 
         LinearLayout chcard = addCard(root);
-        addSection(chcard, tr("运行通道", "Execution channel"));
+        addSection(chcard, tr("3. 运行通道", "3. Execution channel"));
         channelList = new LinearLayout(this);
         channelList.setOrientation(LinearLayout.VERTICAL);
         chcard.addView(channelList);
@@ -2737,8 +2780,8 @@ public class MainActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        checkBtn = makeButton(tr("1. 检查 Shizuku", "1. Check Shizuku"), C_BTN, C_TEXT);
-        permBtn = makeButton(tr("2. 请求授权", "2. Request permission"), C_BTN, C_TEXT);
+        checkBtn = makeButton(tr("检查 Shizuku", "Check Shizuku"), C_BTN, C_TEXT);
+        permBtn = makeButton(tr("请求授权", "Request permission"), C_BTN, C_TEXT);
         LinearLayout.LayoutParams rlp1 = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         rlp1.rightMargin = dp(8);
@@ -2752,7 +2795,7 @@ public class MainActivity extends Activity {
         rowlp.bottomMargin = dp(8);
         root.addView(row, rowlp);
 
-        runBtn = makeButton(tr("开始提权", "Start root"), C_ACCENT, C_ACCENT_FG);
+        runBtn = makeButton(tr("4. 开始提权", "4. Start root"), C_ACCENT, C_ACCENT_FG);
         runBtn.setTextSize(20);
         runBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         runBtn.setMinHeight(dp(72));
@@ -2762,24 +2805,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         runlp.bottomMargin = dp(14);
         root.addView(runBtn, runlp);
-
-        // ---- 临时 root 管理工具 ----
-        LinearLayout mcard = addCard(root);
-        addSection(mcard, tr("临时 root 管理工具", "Temporary root manager"));
-        managerSummary = new TextView(this);
-        managerSummary.setTextColor(C_TEXT);
-        managerSummary.setTextSize(12);
-        managerSummary.setPadding(0, dp(2), 0, dp(6));
-        mcard.addView(managerSummary);
-        managerList = new LinearLayout(this);
-        managerList.setOrientation(LinearLayout.VERTICAL);
-        mcard.addView(managerList);
-        addNote(mcard, tr(
-                "KernelSU 使用内置官方载荷；其他管理器会在提权时从已安装的 APK 中提取匹配的 ksud 和 LKM。未安装项可点击打开下载页，安装后重新打开 APP 即可选择。切换后从下一次提权开始生效。",
-                "KernelSU uses the bundled official payload. Other managers use ksud and the "
-                        + "LKM extracted from their installed APKs. Tap an uninstalled manager "
-                        + "to open its download page; reopen the app after installing. Switching "
-                        + "takes effect from the next root run."));
 
         // ---- 清理 ----
         LinearLayout ccard = addCard(root);
@@ -3319,17 +3344,17 @@ public class MainActivity extends Activity {
     private void updateChannelButtons() {
         if (checkBtn == null || permBtn == null) return;
         if (Shell.isAdb()) {
-            checkBtn.setText(tr("1. 配对无线调试", "1. Pair wireless debugging"));
-            permBtn.setText(tr("2. 连接无线调试", "2. Connect wireless debugging"));
-            if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
+            checkBtn.setText(tr("配对无线调试", "Pair wireless debugging"));
+            permBtn.setText(tr("连接无线调试", "Connect wireless debugging"));
+            if (runBtn != null) runBtn.setText(tr("4. 开始提权", "4. Start root"));
         } else if (Shell.isUsb()) {
-            checkBtn.setText(tr("1. USB 调试说明", "1. USB debugging help"));
-            permBtn.setText(tr("2. 复制 Windows 命令", "2. Copy Windows command"));
+            checkBtn.setText(tr("USB 调试说明", "USB debugging help"));
+            permBtn.setText(tr("复制 Windows 命令", "Copy Windows command"));
             if (runBtn != null) runBtn.setText(tr("复制 Linux/macOS 命令", "Copy Linux/macOS command"));
         } else {
-            checkBtn.setText(tr("1. 检查 Shizuku", "1. Check Shizuku"));
-            permBtn.setText(tr("2. 请求授权", "2. Request permission"));
-            if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
+            checkBtn.setText(tr("检查 Shizuku", "Check Shizuku"));
+            permBtn.setText(tr("请求授权", "Request permission"));
+            if (runBtn != null) runBtn.setText(tr("4. 开始提权", "4. Start root"));
         }
         if (runBtn != null) {
             if (preferredChainForKernel(targetKernelRelease) == null) {
@@ -3422,7 +3447,7 @@ public class MainActivity extends Activity {
         addCallout(content, tr(
                 "先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
                         + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
-                        + "配对完成后，连接端口在无线调试主页，再点「2. 连接无线调试」。",
+                        + "配对完成后，连接端口在无线调试主页，再点「连接无线调试」。",
                 "Open Settings → Developer options → Wireless debugging → "
                         + "Pair device with pairing code, then enter its IP, pairing port, "
                         + "and 6-digit code. The connection port is on the wireless debugging "
@@ -4654,7 +4679,7 @@ public class MainActivity extends Activity {
                 tr("电脑执行 adb devices，能看到设备即可",
                         "Run adb devices on the PC and confirm the device is listed"));
         addStepRow(content, "3", tr("复制并运行", "Copy and run"),
-                tr("关闭本窗口后，用页面上的「2. 复制 Windows 命令」或"
+                tr("关闭本窗口后，用页面上的「复制 Windows 命令」或"
                                 + "「复制 Linux/macOS 命令」复制命令并运行",
                         "Close this window, then use “2. Copy Windows command” or "
                                 + "“Copy Linux/macOS command” on the main screen."));
@@ -5186,7 +5211,7 @@ public class MainActivity extends Activity {
         content.setPadding(p, dp(4), p, dp(8));
         addCallout(content, tr(
                 "输入无线调试主页显示的 IP 地址和端口（连接端口，不是配对端口）。"
-                        + "首次使用前必须先用「1. 配对无线调试」完成配对。",
+                        + "首次使用前必须先用「配对无线调试」完成配对。",
                 "Enter the IP address and port shown on the wireless debugging screen "
                         + "(the connection port, not the pairing port). Pair with step 1 first."),
                 C_MUTED);
@@ -5534,7 +5559,7 @@ public class MainActivity extends Activity {
         if (!Shz.pingOK()) {
             setStatus("状态：Shizuku 未运行，请先启动 Shizuku", "#D88F8F");
         } else if (!Shz.permGranted()) {
-            setStatus("状态：已连上 Shizuku，但未授权，请点第 2 步", "#D8B36C");
+            setStatus("状态：已连上 Shizuku，但未授权，请点「请求授权」", "#D8B36C");
         } else {
             setReadyStatus();
             probeRootState();
@@ -5548,7 +5573,7 @@ public class MainActivity extends Activity {
         if (st.contains("pingBinder = false")) {
             setStatus("状态：Shizuku 未运行，请先启动 Shizuku", "#D88F8F");
         } else if (st.contains("permission = DENIED")) {
-            setStatus("状态：已连上 Shizuku，但未授权，请点第 2 步", "#D8B36C");
+            setStatus("状态：已连上 Shizuku，但未授权，请点「请求授权」", "#D8B36C");
         } else if (st.contains("permission = GRANTED")) {
             setReadyStatus();
             String up = firstLine(Shell.exec("cut -d. -f1 /proc/uptime 2>/dev/null"));
@@ -5566,7 +5591,7 @@ public class MainActivity extends Activity {
             setStatus(tr("所选内核与当前设备不一致", "Selected kernel does not match this device"),
                     "#D88F8F");
         } else {
-            setStatus("状态：Shizuku 已就绪，可以点第 3 步提权", "#A8D5BA");
+            setStatus("状态：Shizuku 已就绪，可以开始提权", "#A8D5BA");
         }
     }
 
@@ -5615,7 +5640,7 @@ public class MainActivity extends Activity {
         if (!Shell.ready()) {
             setStatus(Shell.isAdb()
                     ? "状态：无线调试未连接，请先配对并连接"
-                    : "状态：Shizuku 未就绪，请先完成第 1、2 步", "#D88F8F");
+                    : "状态：Shizuku 未就绪，请先连接并授权", "#D88F8F");
             return;
         }
         if (!supportsKernel(selectedChain, targetKernelRelease)) {
@@ -5784,7 +5809,7 @@ public class MainActivity extends Activity {
                     if (!Shell.ready()) {
                         setStatus(Shell.isAdb()
                                 ? "状态：无线调试未连接，请先配对并连接"
-                                : "状态：Shizuku 未授权，请先完成第 1、2 步", "#D88F8F");
+                                : "状态：Shizuku 未授权，请先连接并授权", "#D88F8F");
                         return;
                     }
                     if (!supportsKernel(selectedChain, targetKernelRelease)) {
@@ -6088,7 +6113,7 @@ public class MainActivity extends Activity {
         if (!Shell.ready()) {
             setStatus(Shell.isAdb()
                     ? "状态：无线调试未连接，请先配对并连接"
-                    : "状态：Shizuku 未就绪，请先完成第 1、2 步", "#D88F8F");
+                    : "状态：Shizuku 未就绪，请先连接并授权", "#D88F8F");
             return;
         }
         new AlertDialog.Builder(this)
