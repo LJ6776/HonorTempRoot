@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
 
     private TextView log, status, statusLabel;
     private LinearLayout successHero;
-    private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport;
+    private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport, selinuxValue;
     private TextView chainTime;
     private TextView kernelValue;
     private TextView quickModelValue;
@@ -391,13 +391,15 @@ public class MainActivity extends Activity {
         } else if (Shell.isUsb()) {
             setStatus("状态：USB 调试：复制电脑命令并在电脑终端运行", "#D8B36C");
         } else if (REL.equals(kernel)) {
-            setStatus("状态：内核已匹配 g142，等待检查 Shizuku", "#D8B36C");
+            setStatus("状态：内核已匹配 " + kernelVersionForRelease(kernel)
+                    + "，等待检查 Shizuku", "#D8B36C");
         } else {
             setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
         }
         append("提示：Shizuku 或无线调试通道任选其一；重启后请至少等待 5 分钟再提权。\n");
         restoreRootSuccessHero();
         probeRootState();
+        refreshSelinuxStatus();
     }
 
     @Override
@@ -420,6 +422,7 @@ public class MainActivity extends Activity {
         }
         maybeAutoConnectAfterPair();
         probeRootState();
+        refreshSelinuxStatus();
     }
 
     @Override
@@ -678,6 +681,96 @@ public class MainActivity extends Activity {
         v.setPadding(0, 0, 0, dp(2));
         card.addView(v);
         return v;
+    }
+
+    private void addInfoDivider(LinearLayout card) {
+        View line = new View(this);
+        line.setBackgroundColor(C_STROKE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lp.leftMargin = dp(16);
+        lp.rightMargin = dp(16);
+        card.addView(line, lp);
+    }
+
+    private TextView addInfoRow(LinearLayout card, String iconName, String label,
+                                String value, int valueColor, boolean dividerBefore) {
+        if (dividerBefore) addInfoDivider(card);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(13), dp(16), dp(13));
+
+        LinearLayout iconBox = new LinearLayout(this);
+        iconBox.setGravity(Gravity.CENTER);
+        iconBox.setBackground(rounded(C_ROW_CURRENT, C_STROKE, 12));
+        int iconId = getResources().getIdentifier(
+                iconName, "drawable", getPackageName());
+        if (iconId != 0) {
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(iconId);
+            icon.setColorFilter(C_TEXT);
+            iconBox.addView(icon, new LinearLayout.LayoutParams(dp(23), dp(23)));
+        }
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        ilp.rightMargin = dp(13);
+        row.addView(iconBox, ilp);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView labelView = new TextView(this);
+        labelView.setText(label);
+        labelView.setTextColor(C_MUTED);
+        labelView.setTextSize(10);
+        labelView.setLetterSpacing(0.06f);
+        labelView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        textCol.addView(labelView);
+        TextView valueView = new TextView(this);
+        valueView.setText(value);
+        valueView.setTextColor(valueColor);
+        valueView.setTextSize(13);
+        valueView.setLineSpacing(0f, 1.15f);
+        valueView.setPadding(0, dp(3), 0, 0);
+        textCol.addView(valueView);
+        row.addView(textCol);
+        card.addView(row);
+        return valueView;
+    }
+
+    private void refreshSelinuxStatus() {
+        if (selinuxValue == null) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final String value = querySelinuxFromChannel();
+                if (value == null) return;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (selinuxValue != null) {
+                            selinuxValue.setTextColor(C_TEXT);
+                            selinuxValue.setText(value);
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private String querySelinuxFromChannel() {
+        String out = null;
+        try {
+            if (!Shell.isUsb() && Shell.ready()) {
+                out = Shell.exec("getenforce 2>/dev/null");
+            }
+        } catch (Throwable ignored) {}
+        if (out == null && LocalAdb.isConnected()) {
+            out = LocalAdb.exec("getenforce 2>/dev/null");
+        }
+        if (out == null) return null;
+        if (out.contains("Enforcing")) return tr("强制模式", "Enforcing");
+        if (out.contains("Permissive")) return tr("宽容模式", "Permissive");
+        return null;
     }
 
     private Button makeButton(String text, int bg, int fg) {
@@ -986,6 +1079,7 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
+                refreshSelinuxStatus();
             }
         }).start();
     }
@@ -1777,6 +1871,42 @@ public class MainActivity extends Activity {
         slp.bottomMargin = dp(12);
         root.addView(status, slp);
 
+        // ---- 当前状态：设备 / 内核 / 系统 / 指纹 / SELinux ----
+        LinearLayout infoCard = addCard(root);
+        infoCard.setPadding(0, 0, 0, 0);
+        addInfoRow(infoCard, "ic_info_phone", tr("设备", "Device"),
+                deviceName(), C_TEXT, false);
+        kernelValue = addInfoRow(infoCard, "ic_info_chip",
+                tr("内核版本", "Kernel version"),
+                currentKernel(), C_TEXT, true);
+        addInfoRow(infoCard, "ic_info_android", tr("系统版本", "System version"),
+                Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
+                C_TEXT, true);
+        addInfoRow(infoCard, "ic_info_fingerprint", tr("指纹", "Fingerprint"),
+                Build.FINGERPRINT, C_TEXT, true);
+        selinuxValue = addInfoRow(infoCard, "ic_info_shield",
+                tr("SELinux 状态", "SELinux status"),
+                tr("检测中…", "Checking…"), C_MUTED, true);
+
+        LinearLayout payloadBox = new LinearLayout(this);
+        payloadBox.setOrientation(LinearLayout.VERTICAL);
+        int pp = dp(16);
+        payloadBox.setPadding(pp, dp(14), pp, pp);
+        addSection(payloadBox, tr("内核载荷", "Kernel payload"));
+        vulnValue = addPair(payloadBox, tr("当前漏洞链", "Selected chain"), "", C_TEXT);
+        payloadValue = addPair(payloadBox, tr("载荷来源", "Payload source"), "", C_TEXT);
+        modeValue = addPair(payloadBox, tr("利用模式", "Exploit mode"), "", C_TEXT);
+        addNote(payloadBox, tr("已验证 1 个 · 上游实验适配 " + (KERNELS.length - 1) + " 个",
+                "1 verified · " + (KERNELS.length - 1) + " upstream experimental"));
+        addNote(payloadBox, tr(
+                "主链 99491 仅 g142 内置完整载荷；备用链 53361 支持 g142，"
+                        + "98260 支持 g142 / g3a7ac / gfde。机型/内核完整列表在“检查数据库”中。",
+                "Main chain 99491 includes a complete payload for g142 only. Fallback chain "
+                        + "53361 supports g142; 98260 supports g142 / g3a7ac / gfde. See "
+                        + "\"Check database\" for the full model/kernel list."));
+        addInfoDivider(infoCard);
+        infoCard.addView(payloadBox);
+
         addQuickRow(root);
 
         // ---- 漏洞链 ----
@@ -1864,24 +1994,6 @@ public class MainActivity extends Activity {
                         + "LKM extracted from their installed APKs. Tap an uninstalled manager "
                         + "to open its download page; reopen the app after installing. Switching "
                         + "takes effect from the next root run."));
-
-        // ---- 内核载荷 ----
-        LinearLayout kcard = addCard(root);
-        addSection(kcard, tr("内核载荷", "Kernel payload"));
-        String kernel = currentKernel();
-        addPair(kcard, tr("设备", "Device"), deviceName(), C_TEXT);
-        kernelValue = addPair(kcard, tr("当前内核", "Current kernel"), kernel, C_TEXT);
-        vulnValue = addPair(kcard, tr("当前漏洞链", "Selected chain"), "", C_TEXT);
-        payloadValue = addPair(kcard, tr("载荷来源", "Payload source"), "", C_TEXT);
-        modeValue = addPair(kcard, tr("利用模式", "Exploit mode"), "", C_TEXT);
-        addNote(kcard, tr("已验证 1 个 · 上游实验适配 " + (KERNELS.length - 1) + " 个",
-                "1 verified · " + (KERNELS.length - 1) + " upstream experimental"));
-        addNote(kcard, tr(
-                "主链 99491 仅 g142 内置完整载荷；备用链 53361 支持 g142，"
-                        + "98260 支持 g142 / g3a7ac / gfde。机型/内核完整列表在“检查数据库”中。",
-                "Main chain 99491 includes a complete payload for g142 only. Fallback chain "
-                        + "53361 supports g142; 98260 supports g142 / g3a7ac / gfde. See "
-                        + "\"Check database\" for the full model/kernel list."));
 
         // ---- 清理 ----
         LinearLayout ccard = addCard(root);
