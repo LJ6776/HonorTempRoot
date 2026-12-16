@@ -232,7 +232,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private TextView log, status, statusLabel, channelStatus;
+    private TextView log, channelStatus;
     private LinearLayout successHero;
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport, selinuxValue;
     private TextView chainTime;
@@ -439,8 +439,8 @@ public class MainActivity extends Activity {
             }
         }
         maybeAutoConnectAfterPair();
-        if (Shell.getMode() == Shell.MODE_SHIZUKU && status != null
-                && status.getText().toString().contains("等待 Shizuku 授权弹窗")) {
+        if (Shell.getMode() == Shell.MODE_SHIZUKU && channelStatus != null
+                && channelStatus.getText().toString().contains("等待 Shizuku 授权弹窗")) {
             refreshShizukuPermissionStatus();
         }
         probeRootState();
@@ -1081,8 +1081,6 @@ public class MainActivity extends Activity {
 
     private void showRootSuccessHero() {
         if (successHero != null) successHero.setVisibility(View.VISIBLE);
-        if (statusLabel != null) statusLabel.setVisibility(View.GONE);
-        if (status != null) status.setVisibility(View.GONE);
         if (channelStatus != null) {
             channelStatus.setText(tr("临时 root 已生效（仅本次开机）",
                     "Temporary root active (this boot only)"));
@@ -1239,8 +1237,6 @@ public class MainActivity extends Activity {
         String now = readBootId();
         if (!saved.isEmpty() && saved.equals(now)) {
             if (successHero != null) successHero.setVisibility(View.VISIBLE);
-            if (statusLabel != null) statusLabel.setVisibility(View.GONE);
-            if (status != null) status.setVisibility(View.GONE);
             if (channelStatus != null) {
                 channelStatus.setText(tr("临时 root 已生效（仅本次开机）",
                         "Temporary root active (this boot only)"));
@@ -2349,31 +2345,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         heroLp.bottomMargin = dp(14);
         root.addView(successHero, heroLp);
-
-        statusLabel = new TextView(this);
-        statusLabel.setText(tr("当前状态", "Current status"));
-        statusLabel.setTextColor(C_MUTED);
-        statusLabel.setTextSize(10);
-        statusLabel.setLetterSpacing(0.1f);
-        statusLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        stlp.bottomMargin = dp(6);
-        root.addView(statusLabel, stlp);
-
-        status = new TextView(this);
-        status.setText(tr("等待操作", "Waiting"));
-        status.setTextColor(C_MUTED);
-        status.setTextSize(14);
-        status.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        status.setPadding(dp(16), dp(14), dp(16), dp(14));
-        status.setBackground(rounded(C_ROW, C_STROKE, 18));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        slp.bottomMargin = dp(12);
-        root.addView(status, slp);
 
         // ---- 当前状态：设备 / 内核 / 系统 / 指纹 / SELinux ----
         LinearLayout infoCard = addCard(root);
@@ -4957,10 +4928,6 @@ public class MainActivity extends Activity {
                     textColor = C_RED;
                 } else {
                     textColor = Color.parseColor(color);
-                }
-                if (status != null) {
-                    status.setText(text);
-                    status.setTextColor(textColor);
                 }
                 if (channelStatus != null) {
                     channelStatus.setText(text);
