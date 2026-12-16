@@ -254,7 +254,8 @@ public class MainActivity extends Activity {
     }
 
     private TextView log, channelStatus;
-    private LinearLayout successHero;
+    private LinearLayout successHero, rootStatsCard;
+    private TextView rootStatsText;
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport, selinuxValue;
     private TextView chainTime;
     private TextView kernelValue;
@@ -405,6 +406,7 @@ public class MainActivity extends Activity {
         lastPairResultTime = bootPrefs.getLong("pair_result_time", 0);
         loadManagers();
         buildUi();
+        refreshRootStatsCard();
         shizukuPermissionListener = new Shizuku.OnRequestPermissionResultListener() {
             public void onRequestPermissionResult(final int requestCode,
                                                   final int grantResult) {
@@ -1167,6 +1169,55 @@ public class MainActivity extends Activity {
             getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                     .putString("root_success_boot", boot).apply();
         }
+    }
+
+    private String rootStatsKey() {
+        String raw = Build.FINGERPRINT + "|" + currentKernel();
+        return Integer.toHexString(raw.hashCode());
+    }
+
+    private int[] loadRootStats() {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        String key = rootStatsKey();
+        return new int[]{
+                sp.getInt("root_attempts_" + key, 0),
+                sp.getInt("root_successes_" + key, 0)
+        };
+    }
+
+    private void recordRootAttempt(boolean success) {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        String key = rootStatsKey();
+        int attempts = sp.getInt("root_attempts_" + key, 0) + 1;
+        int successes = sp.getInt("root_successes_" + key, 0) + (success ? 1 : 0);
+        sp.edit()
+                .putInt("root_attempts_" + key, attempts)
+                .putInt("root_successes_" + key, successes)
+                .apply();
+    }
+
+    private void refreshRootStatsCard() {
+        if (rootStatsCard == null || rootStatsText == null) return;
+        int[] stats = loadRootStats();
+        if (stats[0] <= 0) {
+            rootStatsCard.setVisibility(View.GONE);
+            return;
+        }
+        int rate = Math.round(stats[1] * 100f / stats[0]);
+        String text = tr(
+                "机型：" + deviceName() + "\n"
+                        + "系统：" + Build.VERSION.RELEASE + " · " + Build.FINGERPRINT + "\n"
+                        + "内核：" + currentKernel() + "\n"
+                        + "成功 " + stats[1] + " 次 / 尝试 " + stats[0] + " 次 · 成功率 " + rate + "%\n"
+                        + "仅本机历史统计",
+                "Model: " + deviceName() + "\n"
+                        + "System: " + Build.VERSION.RELEASE + " · " + Build.FINGERPRINT + "\n"
+                        + "Kernel: " + currentKernel() + "\n"
+                        + "Successes: " + stats[1] + " / Attempts: " + stats[0]
+                        + " · Success rate: " + rate + "%\n"
+                        + "Local history only");
+        rootStatsText.setText(text);
+        rootStatsCard.setVisibility(View.VISIBLE);
     }
 
     private void probeRootState() {
@@ -2293,8 +2344,8 @@ public class MainActivity extends Activity {
                 "/sdcard/Download/DSH-Go/自助适配/" + Build.MODEL
                         + "/" + currentKernel());
         addStepRow(content, "1", tr("读取当前槽位", "Read current slot"),
-                tr("读取 boot、init_boot、vendor_boot 三个分区",
-                        "Read the boot, init_boot, and vendor_boot partitions"));
+                tr("读取三个分区，并收集 BTF 与内核配置",
+                        "Read the three partitions and collect BTF and kernel config"));
         addStepRow(content, "2", tr("生成适配信息", "Create adapt info"),
                 tr("adapt-info.json 与 SHA-256 校验", "adapt-info.json and SHA-256"));
         addStepRow(content, "3", tr("保存适配资料", "Save adaptation data"),
@@ -2327,9 +2378,10 @@ public class MainActivity extends Activity {
         int cp = dp(16);
         progressContent.setPadding(cp, dp(4), cp, dp(8));
         addCallout(progressContent, tr(
-                "正在读取当前槽位 boot、init_boot、vendor_boot，并生成 adapt-info.json 与 SHA-256，请稍候。",
-                "Reading the current slot's boot, init_boot, and vendor_boot images and "
-                        + "creating adapt-info.json with their SHA-256. Please wait."), C_MUTED);
+                "正在读取当前槽位 boot、init_boot、vendor_boot，并收集 BTF/内核配置，生成 adapt-info.json 与 SHA-256，请稍候。",
+                "Reading the current slot's boot, init_boot, and vendor_boot images, "
+                        + "collecting BTF/kernel config, and creating adapt-info.json with "
+                        + "SHA-256. Please wait."), C_MUTED);
         showCardDialog("SELF-ADAPT", tr("正在提取", "Extracting"),
                 tr("当前槽位三个镜像", "Current slot images"),
                 progressContent, "", null, progress, null, 0.40f);
@@ -2379,6 +2431,32 @@ public class MainActivity extends Activity {
                                 }
                             }
                         }
+                        String btfPath = base + "/vmlinux.btf";
+                        String cfgPath = base + "/kernel-config.gz";
+                        Shell.exec("(su -c 'cat /sys/kernel/btf/vmlinux > \"" + btfPath
+                                + "\"' 2>&1 || cat /sys/kernel/btf/vmlinux > \"" + btfPath
+                                + "\" 2>&1)");
+                        boolean btfOk = Shell.exec("test -s '" + btfPath + "' && echo OK")
+                                .contains("OK");
+                        String btfHash = "";
+                        if (btfOk) {
+                            String line = firstLine(Shell.exec("sha256sum '" + btfPath
+                                    + "' 2>/dev/null"));
+                            btfHash = line.length() > 64 ? line.substring(0, 64) : line;
+                        }
+                        Shell.exec("(su -c 'cat /proc/config.gz > \"" + cfgPath
+                                + "\"' 2>&1 || cat /proc/config.gz > \"" + cfgPath
+                                + "\" 2>&1)");
+                        boolean cfgOk = Shell.exec("test -s '" + cfgPath + "' && echo OK")
+                                .contains("OK");
+                        String cfgHash = "";
+                        if (cfgOk) {
+                            String line = firstLine(Shell.exec("sha256sum '" + cfgPath
+                                    + "' 2>/dev/null"));
+                            cfgHash = line.length() > 64 ? line.substring(0, 64) : line;
+                        }
+                        final boolean hasBtf = btfOk;
+                        final boolean hasCfg = cfgOk;
                         if (failed.isEmpty()) {
                             String info = "{\n"
                                     + "  \"model\": \"" + Build.MODEL + "\",\n"
@@ -2393,7 +2471,11 @@ public class MainActivity extends Activity {
                                     + "  \"vendor_boot_image\": \"" + fileNames[2] + "\",\n"
                                     + "  \"boot_sha256\": \"" + hashes[0] + "\",\n"
                                     + "  \"init_boot_sha256\": \"" + hashes[1] + "\",\n"
-                                    + "  \"vendor_boot_sha256\": \"" + hashes[2] + "\"\n"
+                                    + "  \"vendor_boot_sha256\": \"" + hashes[2] + "\",\n"
+                                    + "  \"btf_image\": \"" + (hasBtf ? "vmlinux.btf" : "") + "\",\n"
+                                    + "  \"btf_sha256\": \"" + (hasBtf ? btfHash : "") + "\",\n"
+                                    + "  \"kernel_config_image\": \"" + (hasCfg ? "kernel-config.gz" : "") + "\",\n"
+                                    + "  \"kernel_config_sha256\": \"" + (hasCfg ? cfgHash : "") + "\"\n"
                                     + "}\n";
                             writeShellFile(base + "/adapt-info.json", info);
                             String readme = tr(
@@ -2401,6 +2483,8 @@ public class MainActivity extends Activity {
                                             + fileNames[0] + "：当前槽位 boot 分区镜像。\n"
                                             + fileNames[1] + "：当前槽位 init_boot 分区镜像。\n"
                                             + fileNames[2] + "：当前槽位 vendor_boot 分区镜像。\n"
+                                            + (hasBtf ? "vmlinux.btf：当前内核 BTF，供后续生成 profile 使用。\n" : "")
+                                            + (hasCfg ? "kernel-config.gz：当前内核配置，供后续生成 profile 使用。\n" : "")
                                             + "adapt-info.json：设备、内核、目标机型与三个镜像的 SHA-256。\n"
                                             + "README.txt：本说明。\n\n"
                                             + "注意：资料供后续适配使用；这不会自动生成新的漏洞利用或 profile。\n",
@@ -2408,6 +2492,8 @@ public class MainActivity extends Activity {
                                             + fileNames[0] + ": current slot boot image.\n"
                                             + fileNames[1] + ": current slot init_boot image.\n"
                                             + fileNames[2] + ": current slot vendor_boot image.\n"
+                                            + (hasBtf ? "vmlinux.btf: current kernel BTF for later profile generation.\n" : "")
+                                            + (hasCfg ? "kernel-config.gz: current kernel config for later profile generation.\n" : "")
                                             + "adapt-info.json: device, kernel, target model, "
                                             + "and SHA-256 for the three images.\n"
                                             + "README.txt: this note.\n\n"
@@ -2434,6 +2520,14 @@ public class MainActivity extends Activity {
                                             tr("当前槽位 init_boot 镜像", "current slot init_boot image"));
                                     addFileRow(content, fileNames[2],
                                             tr("当前槽位 vendor_boot 镜像", "current slot vendor_boot image"));
+                                    if (hasBtf) {
+                                        addFileRow(content, "vmlinux.btf",
+                                                tr("当前内核 BTF", "current kernel BTF"));
+                                    }
+                                    if (hasCfg) {
+                                        addFileRow(content, "kernel-config.gz",
+                                                tr("当前内核配置", "current kernel config"));
+                                    }
                                     addFileRow(content, "adapt-info.json",
                                             tr("设备、内核与 SHA-256", "device, kernel and SHA-256"));
                                     addFileRow(content, "README.txt",
@@ -2622,6 +2716,15 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         heroLp.bottomMargin = dp(14);
         root.addView(successHero, heroLp);
+
+        rootStatsCard = addCard(root);
+        rootStatsCard.setVisibility(View.GONE);
+        addSection(rootStatsCard, tr("本机成功率", "Local success rate"));
+        rootStatsText = new TextView(this);
+        rootStatsText.setTextColor(C_TEXT);
+        rootStatsText.setTextSize(11);
+        rootStatsText.setLineSpacing(0f, 1.25f);
+        rootStatsCard.addView(rootStatsText);
 
         // ---- 当前状态：设备 / 内核 / 系统 / 指纹 / SELinux ----
         LinearLayout infoCard = addCard(root);
@@ -5811,6 +5914,7 @@ public class MainActivity extends Activity {
                 boolean ok = false;
                 boolean already = false;
                 boolean handled = false;
+                boolean attempted = false;
                 try {
                     append("\n=== 开始 ===\n");
                     if (!Shell.ready()) {
@@ -5942,6 +6046,7 @@ public class MainActivity extends Activity {
                         ui.post(new Runnable() {
                             public void run() { showExecDialog(); }
                         });
+                        attempted = true;
                         String out98260 = Shell.exec("sh /data/local/tmp/cve98260/run.sh 2>&1");
                         append(out98260);
                         String su98260 = Shell.exec("su -c id 2>&1");
@@ -5982,6 +6087,7 @@ public class MainActivity extends Activity {
                         ui.post(new Runnable() {
                             public void run() { showExecDialog(); }
                         });
+                        attempted = true;
                         String out53361 = Shell.exec(cmd53361);
                         append(out53361);
                         String su53361 = Shell.exec("su -c id 2>&1");
@@ -6055,6 +6161,7 @@ public class MainActivity extends Activity {
                     ui.post(new Runnable() {
                         public void run() { showExecDialog(); }
                     });
+                    attempted = true;
                     String out = Shell.exec(cmd);
                     append(out);
 
@@ -6067,9 +6174,14 @@ public class MainActivity extends Activity {
                     final boolean success = ok;
                     final boolean wasAlready = already;
                     final boolean wasHandled = handled;
+                    final boolean wasAttempted = attempted;
                     ui.post(new Runnable() {
                         public void run() {
                             runBtn.setEnabled(true);
+                            if (wasAttempted && !wasAlready) {
+                                recordRootAttempt(success);
+                            }
+                            refreshRootStatsCard();
                             if (success) {
                                 if (execDialog != null) {
                                     setStatus("状态：ROOT 成功，本次开机有效", "#A8D5BA");
