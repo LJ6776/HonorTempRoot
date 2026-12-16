@@ -30,6 +30,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.provider.DocumentsContract;
 import android.system.Os;
 import android.system.StructUtsname;
 import android.text.InputType;
@@ -68,6 +69,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final int REQ = 1001;
     private static final int REQ_NOTIF = 1002;
+    private static final int REQ_LOG_DIR = 1003;
     private static final String NSD_PAIR_TYPE = "_adb-tls-pairing._tcp.";
     private static final String NSD_CONNECT_TYPE = "_adb-tls-connect._tcp.";
     private static final String WORK = "/data/local/tmp/cve99491";
@@ -2112,7 +2114,50 @@ public class MainActivity extends Activity {
         if ("download".equals(logLocation())) {
             return "/sdcard/Download/DSH-Go/logs";
         }
+        if ("custom".equals(logLocation())) {
+            Uri uri = logTreeUri();
+            if (uri != null) return treeUriToPath(uri);
+            return tr("未选择文件夹", "No folder selected");
+        }
         return appLogDir().getAbsolutePath();
+    }
+
+    private Uri logTreeUri() {
+        String value = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getString("log_tree_uri", "");
+        if (value == null || value.isEmpty()) return null;
+        try {
+            return Uri.parse(value);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static String treeUriToPath(Uri treeUri) {
+        try {
+            String id = DocumentsContract.getTreeDocumentId(treeUri);
+            if (id.startsWith("primary:")) {
+                return "/storage/emulated/0/" + id.substring("primary:".length());
+            }
+            if (id.startsWith("raw:")) return id.substring("raw:".length());
+            return id;
+        } catch (Throwable t) {
+            return treeUri.toString();
+        }
+    }
+
+    private void chooseLogDirectory() {
+        try {
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            startActivityForResult(picker, REQ_LOG_DIR);
+        } catch (Throwable t) {
+            showDialog(tr("无法打开目录选择器", "Cannot open folder picker"),
+                    String.valueOf(t));
+        }
     }
 
     private void updateSettingsLogPath() {
@@ -2176,6 +2221,31 @@ public class MainActivity extends Activity {
                 }
                 Toast.makeText(this, tr("日志已保存到 DSH-Go/logs", "Log saved to DSH-Go/logs"),
                         Toast.LENGTH_LONG).show();
+            } else if ("custom".equals(location)) {
+                Uri tree = logTreeUri();
+                if (tree == null) {
+                    throw new IllegalStateException(tr(
+                            "还没有选择自定义目录", "No custom folder selected"));
+                }
+                Uri parent = DocumentsContract.buildDocumentUriUsingTree(
+                        tree, DocumentsContract.getTreeDocumentId(tree));
+                Uri document = DocumentsContract.createDocument(
+                        getContentResolver(), parent, "text/plain", name);
+                if (document == null) {
+                    throw new IllegalStateException("DocumentsContract.createDocument failed");
+                }
+                OutputStream out = getContentResolver().openOutputStream(document, "w");
+                if (out == null) {
+                    throw new IllegalStateException("openOutputStream failed");
+                }
+                try {
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                } finally {
+                    out.close();
+                }
+                Toast.makeText(this, tr("日志已保存：", "Log saved: ")
+                                + currentLogLocationPath(),
+                        Toast.LENGTH_LONG).show();
             } else {
                 File dir = appLogDir();
                 if (!dir.exists() && !dir.mkdirs()) {
@@ -2201,9 +2271,11 @@ public class MainActivity extends Activity {
     private void showLogLocationDialog() {
         final String[] items = {
                 tr("应用日志目录", "App log directory"),
-                tr("DSH-Go 日志目录", "DSH-Go log directory")
+                tr("DSH-Go 日志目录", "DSH-Go log directory"),
+                tr("选择其他位置…", "Choose another location…")
         };
-        int checked = "download".equals(logLocation()) ? 1 : 0;
+        int checked = "download".equals(logLocation()) ? 1
+                : ("custom".equals(logLocation()) ? 2 : 0);
         new AlertDialog.Builder(this)
                 .setTitle(tr("日志保存位置", "Log save location"))
                 .setMessage(tr("当前：", "Current: ") + currentLogLocationPath() + "\n\n"
@@ -2211,10 +2283,19 @@ public class MainActivity extends Activity {
                         + appLogDir().getAbsolutePath() + "\n"
                         + tr("DSH-Go 目录：", "DSH-Go directory: ")
                         + "/sdcard/Download/DSH-Go/logs\n\n"
+                        + tr("自定义目录：", "Custom directory: ")
+                        + ("custom".equals(logLocation())
+                        ? currentLogLocationPath()
+                        : tr("未选择", "not selected")) + "\n\n"
                         + tr("选择后会立即保存当前日志。",
                         "The current log is saved immediately after choosing."))
                 .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
+                        if (which == 2) {
+                            ((AlertDialog) d).dismiss();
+                            chooseLogDirectory();
+                            return;
+                        }
                         String loc = which == 1 ? "download" : "app";
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                                 .putString("log_location", loc).apply();
@@ -2771,6 +2852,25 @@ public class MainActivity extends Activity {
             append("[-] 没有通知权限\n");
             showDialog("需要通知权限", "要使用通知栏输入配对码，需要允许通知；也可以选择手动配对。");
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_LOG_DIR || resultCode != RESULT_OK
+                || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Throwable ignored) {}
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putString("log_tree_uri", uri.toString())
+                .putString("log_location", "custom")
+                .apply();
+        updateSettingsLogPath();
+        saveLogFile("custom");
     }
 
     private void beginPairDiscovery() {
