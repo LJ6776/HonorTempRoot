@@ -575,8 +575,12 @@ public class MainActivity extends Activity {
         if (slot.isEmpty()) {
             return tr("未知（非 A/B 或读取失败）", "Unknown (non-A/B or unreadable)");
         }
-        String img = "boot_" + slot.toLowerCase(Locale.ROOT) + ".img";
-        return tr(slot + " 槽 · " + img, "Slot " + slot + " · " + img);
+        String suffix = slot.toLowerCase(Locale.ROOT);
+        String boot = "boot_" + suffix + ".img";
+        String initBoot = "init_boot_" + suffix + ".img";
+        String vendorBoot = "vendor_boot_" + suffix + ".img";
+        return tr(slot + " 槽\n" + boot + "\n" + initBoot + "\n" + vendorBoot,
+                "Slot " + slot + "\n" + boot + "\n" + initBoot + "\n" + vendorBoot);
     }
 
     private static String deviceName() {
