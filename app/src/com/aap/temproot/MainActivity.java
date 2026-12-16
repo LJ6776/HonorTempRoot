@@ -4249,9 +4249,10 @@ public class MainActivity extends Activity {
                 tr("电脑执行 adb devices，能看到设备即可",
                         "Run adb devices on the PC and confirm the device is listed"));
         addStepRow(content, "3", tr("复制并运行", "Copy and run"),
-                tr("复制下方命令，在电脑终端（Windows 用 PowerShell）粘贴执行",
-                        "Copy a command below and run it in a PC terminal "
-                                + "(PowerShell on Windows)"));
+                tr("关闭本窗口后，用页面上的「2. 复制 Windows 命令」或"
+                                + "「复制 Linux/macOS 命令」复制命令并运行",
+                        "Close this window, then use “2. Copy Windows command” or "
+                                + "“Copy Linux/macOS command” on the main screen."));
         addCallout(content, tr(
                 "命令会自动从手机拉取电脑端提权包，完成当前所选漏洞链的提权。"
                         + "要求：电脑已安装 adb、手机已安装所选管理器；"
@@ -4262,24 +4263,6 @@ public class MainActivity extends Activity {
                         + "on the phone. Only one attempt per boot; reboot if uptime exceeds "
                         + "15 minutes; after failure reboot and wait 5 minutes."),
                 C_WARN);
-        Button windows = makeButton(tr("复制 Windows 命令", "Copy Windows command"),
-                C_BTN, C_TEXT);
-        windows.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (holder[0] != null) holder[0].dismiss();
-                copyUsbCommand(true);
-            }
-        });
-        content.addView(windows, dialogButtonParams());
-        Button unix = makeButton(tr("复制 Linux/macOS 命令", "Copy Linux/macOS command"),
-                C_BTN, C_TEXT);
-        unix.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (holder[0] != null) holder[0].dismiss();
-                copyUsbCommand(false);
-            }
-        });
-        content.addView(unix, dialogButtonParams());
         showCardDialog("USB DEBUG", tr("USB 调试", "USB debugging"),
                 tr("当前漏洞链：", "Chain: ") + cveIdForChain(selectedChain),
                 content, "", tr("关闭", "Close"), holder, null, 0.70f);
