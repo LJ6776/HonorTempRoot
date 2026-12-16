@@ -9,5 +9,12 @@ public final class Shizuku {
     public static int getVersion() { return 0; }
     public static int checkSelfPermission() { return -1; }
     public static void requestPermission(int requestCode) {}
+    public interface OnRequestPermissionResultListener {
+        void onRequestPermissionResult(int requestCode, int grantResult);
+    }
+    public static void addRequestPermissionResultListener(
+            OnRequestPermissionResultListener listener) {}
+    public static void removeRequestPermissionResultListener(
+            OnRequestPermissionResultListener listener) {}
     public static IBinder getBinder() { return null; }
 }
