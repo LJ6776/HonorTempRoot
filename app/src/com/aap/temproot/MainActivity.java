@@ -247,6 +247,8 @@ public class MainActivity extends Activity {
     private String selectedChain = CHAIN_99491;
     private Button runBtn, checkBtn, permBtn, cleanBtn;
     private boolean pendingStartPair;
+    private volatile boolean rootProbeRunning;
+    private long lastRootProbeTime;
     private NsdManager nsdManager;
     private NsdManager.DiscoveryListener pairDiscovery;
     private Runnable pairDiscoveryTimeout;
@@ -412,6 +414,7 @@ public class MainActivity extends Activity {
             }
         }
         maybeAutoConnectAfterPair();
+        probeRootState();
     }
 
     @Override
@@ -932,6 +935,33 @@ public class MainActivity extends Activity {
             getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                     .putString("root_success_boot", boot).apply();
         }
+    }
+
+    private void probeRootState() {
+        if (rootProbeRunning || Shell.isUsb() || !Shell.ready()) return;
+        if (successHero != null && successHero.getVisibility() == View.VISIBLE) return;
+        if (execDialog != null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastRootProbeTime < 4000) return;
+        lastRootProbeTime = now;
+        rootProbeRunning = true;
+        new Thread(new Runnable() {
+            public void run() {
+                boolean rooted = false;
+                try {
+                    String id = Shell.exec("su -c id 2>&1");
+                    rooted = id.contains("uid=0");
+                } catch (Throwable ignored) {}
+                rootProbeRunning = false;
+                if (rooted) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            showRootSuccessHero();
+                        }
+                    });
+                }
+            }
+        }).start();
     }
 
     private void restoreRootSuccessHero() {
@@ -3944,6 +3974,7 @@ public class MainActivity extends Activity {
             setReadyStatus();
             String up = firstLine(Shell.exec("cut -d. -f1 /proc/uptime 2>/dev/null"));
             append("[*] 开机时长: " + up + " 秒\n");
+            probeRootState();
         }
     }
 
@@ -3966,6 +3997,7 @@ public class MainActivity extends Activity {
         }
         if (Shz.permGranted()) {
             setReadyStatus();
+            probeRootState();
             return;
         }
         append("\n[*] 请求授权，请在 Shizuku 弹窗点「允许」\n");
