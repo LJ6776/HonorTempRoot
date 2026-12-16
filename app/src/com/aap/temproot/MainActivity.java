@@ -199,12 +199,19 @@ public class MainActivity extends Activity {
             "https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1";
     private static final String DEVICE_FILES_BASE =
             "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-v1/";
+    private static final String CURRENT_BOOT_SLOT = "B";
     private static final String[][] DEVICE_IMAGE_FILES = {
-            {"boot_b.img", "96 MB", "boot",
+            {"boot_a.img", "A", "96 MB", "boot",
                     "697a6356f2157665fff4926f5f4efbac08c3efcd0d20a8b08c8609ac084c5051"},
-            {"init_boot_b.img", "8.0 MB", "init_boot",
+            {"init_boot_a.img", "A", "8.0 MB", "init_boot",
                     "486991f8f2049c0b65de9e1807aa4ab36f93718a8e63cd3e47720d98e04e60ea"},
-            {"vendor_boot_b.img", "96 MB", "vendor_boot",
+            {"vendor_boot_a.img", "A", "96 MB", "vendor_boot",
+                    "ee3e37c53d8fe1e806e5e26ebd499fd31666903ff738eedbe66ed1d53393f622"},
+            {"boot_b.img", "B", "96 MB", "boot",
+                    "697a6356f2157665fff4926f5f4efbac08c3efcd0d20a8b08c8609ac084c5051"},
+            {"init_boot_b.img", "B", "8.0 MB", "init_boot",
+                    "486991f8f2049c0b65de9e1807aa4ab36f93718a8e63cd3e47720d98e04e60ea"},
+            {"vendor_boot_b.img", "B", "96 MB", "vendor_boot",
                     "ee3e37c53d8fe1e806e5e26ebd499fd31666903ff738eedbe66ed1d53393f622"}
     };
     private static final String SHIZUKU_URL =
@@ -1710,8 +1717,8 @@ public class MainActivity extends Activity {
         if (hasAapAn00Files()) {
             addSelectorRow(content, false,
                     tr("本机镜像文件", "Device image files"),
-                    tr("荣耀 WIN (AAP-AN00) · B 槽 · 3 个文件",
-                            "Honor WIN (AAP-AN00) · Slot B · 3 files"),
+                    tr("荣耀 WIN (AAP-AN00) · 当前启动：B 槽 · A/B 共 6 个文件",
+                            "Honor WIN (AAP-AN00) · Current slot: B · 6 files across A/B"),
                     C_MUTED, null, C_MUTED, "",
                     new View.OnClickListener() {
                         public void onClick(View v) {
@@ -1816,28 +1823,39 @@ public class MainActivity extends Activity {
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
         addCallout(content, tr(
-                "这三个文件来自荣耀 WIN B 槽备份，共约 200 MB。"
+                "当前机型启动的是 B 槽；A 槽为备用槽。\n"
+                        + "共有 A/B 两槽 6 个镜像（共约 400 MB），当前两槽镜像内容一致。\n"
                         + "点击文件名打开下载；刷写前请核对槽位和 SHA-256。",
-                "These files are backups from the B slot of Honor WIN (about 200 MB). "
+                "This device currently boots from slot B; slot A is the backup slot.\n"
+                        + "There are 6 images across slots A/B (about 400 MB); the two slots "
+                        + "currently contain identical images.\n"
                         + "Tap a file to download it; verify the slot and SHA-256 before flashing."),
                 C_MUTED);
-        for (final String[] file : DEVICE_IMAGE_FILES) {
-            final String name = file[0];
-            final String size = file[1];
-            final String kind = file[2];
-            final String hash = file[3];
-            addSelectorRow(content, false, name,
-                    tr("B 槽 · ", "Slot B · ") + size + " · " + kind
-                            + " · SHA-256 " + hash.substring(0, 12) + "…",
-                    C_MUTED, null, C_MUTED, "",
-                    new View.OnClickListener() {
-                        public void onClick(View v) {
-                            openDownloadUrl(DEVICE_FILES_BASE + name, name);
-                        }
-                    });
+        String[] slots = new String[]{CURRENT_BOOT_SLOT, "A"};
+        for (String slot : slots) {
+            addSection(content, "B".equals(slot)
+                    ? tr("B 槽 · 当前启动", "Slot B · current boot")
+                    : tr("A 槽 · 备用槽", "Slot A · backup"));
+            for (final String[] file : DEVICE_IMAGE_FILES) {
+                if (!slot.equals(file[1])) continue;
+                final String name = file[0];
+                final String size = file[2];
+                final String kind = file[3];
+                final String hash = file[4];
+                addSelectorRow(content, false, name,
+                        size + " · " + kind
+                                + " · SHA-256 " + hash.substring(0, 12) + "…",
+                        C_MUTED, null, C_MUTED, "",
+                        new View.OnClickListener() {
+                            public void onClick(View v) {
+                                openDownloadUrl(DEVICE_FILES_BASE + name, name);
+                            }
+                        });
+            }
         }
         showCardDialog("DEVICE FILES", tr("本机镜像文件", "Device image files"),
-                tr("荣耀 WIN (AAP-AN00) · B 槽", "Honor WIN (AAP-AN00) · Slot B"),
+                tr("荣耀 WIN (AAP-AN00) · 当前启动：B 槽",
+                        "Honor WIN (AAP-AN00) · Current boot: slot B"),
                 content, tr("点击文件下载", "Tap a file to download"), "GitHub",
                 holder, new Runnable() {
                     public void run() {
