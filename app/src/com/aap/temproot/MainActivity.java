@@ -2297,9 +2297,9 @@ public class MainActivity extends Activity {
                         "Read the boot, init_boot, and vendor_boot partitions"));
         addStepRow(content, "2", tr("生成适配信息", "Create adapt info"),
                 tr("adapt-info.json 与 SHA-256 校验", "adapt-info.json and SHA-256"));
-        addStepRow(content, "3", tr("保存说明文件", "Save README"),
-                tr("只做备份，不自动生成漏洞利用",
-                        "Backup only; no exploit is generated"));
+        addStepRow(content, "3", tr("保存适配资料", "Save adaptation data"),
+                tr("供未适配机型后续使用；不自动生成漏洞利用",
+                        "For later adaptation of unsupported models; no exploit is generated"));
         addCallout(content, tr(
                 "Shizuku 只有 shell 权限；未完成临时 root 时，读取 boot、init_boot、vendor_boot 分区可能失败。",
                 "Shizuku has shell-only privileges; reading boot, init_boot, or vendor_boot "
@@ -2403,7 +2403,7 @@ public class MainActivity extends Activity {
                                             + fileNames[2] + "：当前槽位 vendor_boot 分区镜像。\n"
                                             + "adapt-info.json：设备、内核、目标机型与三个镜像的 SHA-256。\n"
                                             + "README.txt：本说明。\n\n"
-                                            + "注意：这不会自动生成新的漏洞利用或 profile。\n",
+                                            + "注意：资料供后续适配使用；这不会自动生成新的漏洞利用或 profile。\n",
                                     "Self-adapt files:\n\n"
                                             + fileNames[0] + ": current slot boot image.\n"
                                             + fileNames[1] + ": current slot init_boot image.\n"
@@ -2411,7 +2411,8 @@ public class MainActivity extends Activity {
                                             + "adapt-info.json: device, kernel, target model, "
                                             + "and SHA-256 for the three images.\n"
                                             + "README.txt: this note.\n\n"
-                                            + "Note: this does not generate a new exploit or profile.\n");
+                                            + "Note: the files are for later adaptation; this does "
+                                            + "not generate a new exploit or profile.\n");
                             writeShellFile(base + "/README.txt", readme);
                             ui.post(new Runnable() {
                                 public void run() {
@@ -2438,8 +2439,9 @@ public class MainActivity extends Activity {
                                     addFileRow(content, "README.txt",
                                             tr("文件说明", "file description"));
                                     addCallout(content, tr(
-                                            "不会自动生成新的漏洞利用或 profile。",
-                                            "No new exploit or profile is generated."),
+                                            "适配资料已保存；后续仍需对应内核的 profile / 载荷才能提权。",
+                                            "Adaptation data saved; a matching kernel profile / "
+                                                    + "payload is still required to root."),
                                             C_MUTED);
                                     showCardDialog("SELF-ADAPT",
                                             tr("适配资料已生成", "Adapt files created"),
@@ -2691,8 +2693,13 @@ public class MainActivity extends Activity {
                         "For Shizuku / wireless tap “4. Start root”; for USB run the copied "
                                 + "command in a PC terminal"));
         addNote(flowCard, tr(
-                "「检查数据库」和「适配手机」是辅助工具，不参与提权步骤。",
-                "“Database” and “Self-adapt” are auxiliary tools, not root-flow steps."));
+                "「检查数据库」用于查看已有模型与资源。\n"
+                        + "当前机型/内核未适配时，先用「适配手机」采集 boot/init_boot/vendor_boot，"
+                        + "再由后续适配流程使用这些资料；已适配机型可直接按上面 1-4 步操作。",
+                "“Database” shows supported models and resources.\n"
+                        + "If the current model/kernel is not adapted, use “Self-adapt” first to "
+                        + "collect boot/init_boot/vendor_boot for the later adaptation workflow; "
+                        + "already-adapted models can follow steps 1-4 directly."));
 
         // ---- 临时 root 管理工具 ----
         LinearLayout mcard = addCard(root);
