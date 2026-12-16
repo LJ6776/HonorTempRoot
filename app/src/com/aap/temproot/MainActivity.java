@@ -489,6 +489,12 @@ public class MainActivity extends Activity {
         return "";
     }
 
+    private static String kernelVersionForRelease(String release) {
+        if (release == null) return "";
+        int dash = release.indexOf('-');
+        return dash > 0 ? release.substring(0, dash) : release;
+    }
+
     private void loadTargetSelection() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         String savedName = sp.getString("target_model_name", null);
@@ -759,7 +765,8 @@ public class MainActivity extends Activity {
                 suffix = tr("点击切换", "Tap to change");
                 quickModelCaption.setTextColor(C_MUTED);
             }
-            quickModelCaption.setText(targetKernelShort + " · " + suffix);
+            quickModelCaption.setText(kernelVersionForRelease(targetKernelRelease)
+                    + " · " + suffix);
         }
     }
 
@@ -1124,7 +1131,8 @@ public class MainActivity extends Activity {
         showChoiceDialog(
                 tr("机型", "MODEL"),
                 tr("选择机型", "Choose model"),
-                tr("当前目标：", "Current target: ") + targetModelName + " / " + targetKernelShort,
+                tr("当前目标：", "Current target: ") + targetModelName + " / "
+                        + kernelVersionForRelease(targetKernelRelease),
                 rows, tr("取消", "Cancel"), holder, null);
     }
 
@@ -1147,6 +1155,12 @@ public class MainActivity extends Activity {
             String release = releases.get(i);
             String status = kernelStatus(release);
             String chains = chainListForKernel(release);
+            String version = kernelVersionForRelease(release);
+            int sameVersion = 0;
+            for (String other : releases) {
+                if (kernelVersionForRelease(other).equals(version)) sameVersion++;
+            }
+            String rowTitle = sameVersion > 1 ? version + " · " + shortCode : version;
             boolean selected = shortCode.equals(targetKernelShort)
                     && modelName.equals(targetModelName);
             boolean currentDevice = release.equals(actual);
@@ -1159,7 +1173,7 @@ public class MainActivity extends Activity {
             else if (selected) badge = tr("当前目标", "Selected");
             else if (currentDevice) badge = tr("当前设备", "Device");
             else badge = "";
-            addSelectorRow(rows, selected, shortCode, subtitle,
+            addSelectorRow(rows, selected, rowTitle, subtitle,
                     hasChains ? C_ACCENT : C_RED, release, C_MUTED, badge,
                     new View.OnClickListener() {
                         public void onClick(View v) {
@@ -1204,7 +1218,7 @@ public class MainActivity extends Activity {
         updateQuickModel();
         updateChannelButtons();
         append("\n[*] " + tr("已选择机型", "Selected model") + ": "
-                + modelName + " / " + shortCode + "\n");
+                + modelName + " / " + kernelVersionForRelease(release) + "\n");
         String message;
         if (preferred == null) {
             message = tr("该版本未内置载荷；正在检查 Shizuku",
@@ -1483,7 +1497,8 @@ public class MainActivity extends Activity {
                     .append("\n");
         }
         sb.append("\n").append(tr("当前目标", "Selected target")).append(": ")
-                .append(targetModelName).append(" / ").append(targetKernelShort);
+                .append(targetModelName).append(" / ")
+                .append(kernelVersionForRelease(targetKernelRelease));
         ScrollView scroll = new ScrollView(this);
         TextView tv = new TextView(this);
         tv.setText(sb.toString());
@@ -4373,7 +4388,8 @@ public class MainActivity extends Activity {
 
     private void setReadyStatus() {
         if (preferredChainForKernel(targetKernelRelease) == null) {
-            setStatus(targetKernelShort + " " + tr("未内置载荷，无法提权",
+            setStatus(kernelVersionForRelease(targetKernelRelease) + " "
+                    + tr("未内置载荷，无法提权",
                     "has no bundled payload; cannot root"), "#D88F8F");
         } else if (!targetKernelRelease.equals(currentKernel())) {
             setStatus(tr("所选内核与当前设备不一致", "Selected kernel does not match this device"),
@@ -4403,7 +4419,8 @@ public class MainActivity extends Activity {
         if (preferred == null) {
             setStatus("状态：所选内核未内置载荷", "#D88F8F");
             showDialog("所选内核未内置载荷",
-                    "所选目标：" + targetModelName + " / " + targetKernelShort
+                    "所选目标：" + targetModelName + " / "
+                            + kernelVersionForRelease(targetKernelRelease)
                             + "\n目标内核：\n" + targetKernelRelease
                             + "\n\n当前版本还没有内置该内核的提权载荷。"
                             + "请先切换到当前内核，或等待适配载荷接入。");
@@ -4412,7 +4429,8 @@ public class MainActivity extends Activity {
         if (!targetKernelRelease.equals(currentKernel())) {
             setStatus("状态：所选内核与当前设备内核不一致", "#D88F8F");
             showDialog("内核版本不一致",
-                    "所选目标：" + targetModelName + " / " + targetKernelShort
+                    "所选目标：" + targetModelName + " / "
+                            + kernelVersionForRelease(targetKernelRelease)
                             + "\n所选内核：\n" + targetKernelRelease
                             + "\n\n当前设备内核：\n" + currentKernel()
                             + "\n\n提权必须使用当前设备实际运行的内核版本，"
