@@ -4325,29 +4325,28 @@ public class MainActivity extends Activity {
         final String token = pcManagerToken();
         final String chain = pcChainToken();
         final String chainId = cveIdForChain(selectedChain);
-        setStatus("状态：正在生成电脑端提权包…", "#D8B36C");
+        final String cmd = windows
+                ? PcToolkit.windowsCommand(token, chain)
+                : PcToolkit.unixCommand(token, chain);
+        final String label = windows ? "Windows" : "Linux/macOS";
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("USB root command", cmd));
+        }
+        append("[*] 已复制 " + label + " 的 USB 提权命令（" + chainId + "）\n");
+        Toast.makeText(MainActivity.this,
+                label + " 电脑命令已复制（" + chainId + "），正在准备提权包",
+                Toast.LENGTH_LONG).show();
+        setStatus("状态：命令已复制，正在生成电脑端提权包…", "#D8B36C");
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    PcToolkit.buildZip(MainActivity.this);
-                    final String cmd = windows
-                            ? PcToolkit.windowsCommand(token, chain)
-                            : PcToolkit.unixCommand(token, chain);
-                    final String label = windows ? "Windows" : "Linux/macOS";
+                    synchronized (PcToolkit.class) {
+                        PcToolkit.buildZip(MainActivity.this);
+                    }
                     ui.post(new Runnable() {
                         public void run() {
-                            ClipboardManager cm =
-                                    (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                            if (cm != null) {
-                                cm.setPrimaryClip(ClipData.newPlainText(
-                                        "USB root command", cmd));
-                            }
-                            append("[*] 已复制 " + label + " 的 USB 提权命令（"
-                                    + chainId + "）\n");
-                            Toast.makeText(MainActivity.this,
-                                    label + " 电脑命令已复制（"
-                                            + chainId + "）",
-                                    Toast.LENGTH_LONG).show();
+                            append("[*] 电脑端提权包已生成\n");
                             setStatus("状态：USB 调试命令已复制，请在电脑终端运行", "#A8D5BA");
                         }
                     });
