@@ -1892,18 +1892,31 @@ public class MainActivity extends Activity {
         payloadBox.setOrientation(LinearLayout.VERTICAL);
         int pp = dp(16);
         payloadBox.setPadding(pp, dp(14), pp, pp);
-        addSection(payloadBox, tr("内核载荷", "Kernel payload"));
-        vulnValue = addPair(payloadBox, tr("当前漏洞链", "Selected chain"), "", C_TEXT);
-        payloadValue = addPair(payloadBox, tr("载荷来源", "Payload source"), "", C_TEXT);
-        modeValue = addPair(payloadBox, tr("利用模式", "Exploit mode"), "", C_TEXT);
-        addNote(payloadBox, tr("已验证 1 个 · 上游实验适配 " + (KERNELS.length - 1) + " 个",
-                "1 verified · " + (KERNELS.length - 1) + " upstream experimental"));
-        addNote(payloadBox, tr(
-                "主链 99491 仅 g142 内置完整载荷；备用链 53361 支持 g142，"
-                        + "98260 支持 g142 / g3a7ac / gfde。机型/内核完整列表在“检查数据库”中。",
-                "Main chain 99491 includes a complete payload for g142 only. Fallback chain "
-                        + "53361 supports g142; 98260 supports g142 / g3a7ac / gfde. See "
-                        + "\"Check database\" for the full model/kernel list."));
+        addSection(payloadBox, tr("当前机型适配的漏洞",
+                "Vulnerabilities for this model"));
+        String actualKernel = currentKernel();
+        boolean anyVuln = false;
+        if (supportsKernel(CHAIN_99491, actualKernel)) {
+            addPair(payloadBox, tr("主链 · 已验证", "Main · verified"),
+                    tr("CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
+                            "CVE-2026-99491 (KASLR assist CVE-2026-98499)"),
+                    C_ACCENT);
+            anyVuln = true;
+        }
+        if (supportsKernel(CHAIN_98260, actualKernel)) {
+            addPair(payloadBox, tr("实验备用", "Experimental fallback"),
+                    "CVE-2026-98260", C_WARN);
+            anyVuln = true;
+        }
+        if (supportsKernel(CHAIN_53361, actualKernel)) {
+            addPair(payloadBox, tr("实验备用", "Experimental fallback"),
+                    "CVE-2026-53361", C_WARN);
+            anyVuln = true;
+        }
+        if (!anyVuln) {
+            addNote(payloadBox, tr("当前内核暂无已适配漏洞",
+                    "No adapted vulnerability for the current kernel"));
+        }
         addInfoDivider(infoCard);
         infoCard.addView(payloadBox);
 
