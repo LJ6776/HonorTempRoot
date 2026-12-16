@@ -218,6 +218,9 @@ if ([int]::TryParse($upText, [ref]$up)) {
 } else {
     Write-Host "[!] 未读取到开机时间，继续执行。"
 }
+if ($up -gt 900) {
+    Fail "本次开机已经运行 $up 秒，超过 15 分钟。请重启手机，开机后等待至少 5 分钟并在 15 分钟内再试。"
+}
 
 $pushFiles = @($baseFiles)
 if ($Chain -ne "53361") { $pushFiles += $syms }
