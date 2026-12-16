@@ -703,8 +703,19 @@ public class MainActivity extends Activity {
             quickModelValue.setText(targetModelName);
         }
         if (quickModelCaption != null) {
-            quickModelCaption.setText(targetKernelShort + " · "
-                    + tr("点击切换", "Tap to change"));
+            String preferred = preferredChainForKernel(targetKernelRelease);
+            String suffix;
+            if (preferred == null) {
+                suffix = tr("未内置载荷", "no bundled payload");
+                quickModelCaption.setTextColor(C_RED);
+            } else if (!targetKernelRelease.equals(currentKernel())) {
+                suffix = tr("与当前不一致", "does not match current");
+                quickModelCaption.setTextColor(C_WARN);
+            } else {
+                suffix = tr("点击切换", "Tap to change");
+                quickModelCaption.setTextColor(C_MUTED);
+            }
+            quickModelCaption.setText(targetKernelShort + " · " + suffix);
         }
     }
 
@@ -803,8 +814,13 @@ public class MainActivity extends Activity {
             if (!r[0].equals(modelName)) continue;
             String release = kernelReleaseForShort(r[2]);
             String status = kernelStatus(release);
+            String chains = chainListForKernel(release);
             shorts.add(r[2]);
-            labels.add(r[2] + " · " + trStatus(status) + "\n" + release);
+            labels.add(r[2] + " · " + trStatus(status)
+                    + (chains.isEmpty()
+                    ? " · " + tr("未内置载荷", "no bundled payload")
+                    : " · " + chains)
+                    + "\n" + release);
         }
         new AlertDialog.Builder(this)
                 .setTitle(modelName + " · " + tr("内核版本", "kernel version"))
@@ -823,12 +839,31 @@ public class MainActivity extends Activity {
                         targetModelCode = code;
                         targetKernelShort = shortCode;
                         targetKernelRelease = release;
+                        String preferred = preferredChainForKernel(release);
+                        if (preferred != null) {
+                            selectedChain = preferred;
+                            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                    .putString("chain", selectedChain).apply();
+                            refreshChainRows();
+                        }
                         saveTargetSelection();
                         updateQuickModel();
+                        updateChannelButtons();
                         append("\n[*] " + tr("已选择机型", "Selected model") + ": "
                                 + modelName + " / " + shortCode + "\n");
+                        String message;
+                        if (preferred == null) {
+                            message = tr("该版本未内置载荷；正在检查 Shizuku",
+                                    "No bundled payload for this version; checking Shizuku");
+                        } else if (!release.equals(currentKernel())) {
+                            message = tr("所选版本与当前内核不一致；正在检查 Shizuku",
+                                    "Selected version does not match current kernel; checking Shizuku");
+                        } else {
+                            message = tr("已选择，正在检查 Shizuku",
+                                    "Selected; checking Shizuku");
+                        }
                         Toast.makeText(MainActivity.this,
-                                tr("已选择，正在检查 Shizuku", "Selected; checking Shizuku"),
+                                message,
                                 Toast.LENGTH_SHORT).show();
                         check();
                     }
@@ -846,6 +881,27 @@ public class MainActivity extends Activity {
             if (k[0].equals(release)) return k[2];
         }
         return "未在数据库";
+    }
+
+    private static String preferredChainForKernel(String release) {
+        if (REL.equals(release)) return CHAIN_99491;
+        if (supportsKernel(CHAIN_98260, release)) return CHAIN_98260;
+        if (supportsKernel(CHAIN_53361, release)) return CHAIN_53361;
+        if (supportsKernel(CHAIN_99491, release)) return CHAIN_99491;
+        return null;
+    }
+
+    private static String chainListForKernel(String release) {
+        StringBuilder sb = new StringBuilder();
+        if (supportsKernel(CHAIN_99491, release)) appendChainName(sb, "99491");
+        if (supportsKernel(CHAIN_98260, release)) appendChainName(sb, "98260");
+        if (supportsKernel(CHAIN_53361, release)) appendChainName(sb, "53361");
+        return sb.toString();
+    }
+
+    private static void appendChainName(StringBuilder sb, String name) {
+        if (sb.length() > 0) sb.append(" / ");
+        sb.append(name);
     }
 
     private String trStatus(String status) {
@@ -1801,6 +1857,13 @@ public class MainActivity extends Activity {
             checkBtn.setText(tr("1. 检查 Shizuku", "1. Check Shizuku"));
             permBtn.setText(tr("2. 请求授权", "2. Request permission"));
             if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
+        }
+        if (runBtn != null) {
+            if (preferredChainForKernel(targetKernelRelease) == null) {
+                runBtn.setText(tr("该版本无内置载荷", "No bundled payload for this version"));
+            } else if (!targetKernelRelease.equals(currentKernel())) {
+                runBtn.setText(tr("所选内核与当前不一致", "Selected kernel mismatch"));
+            }
         }
     }
 
@@ -3324,9 +3387,21 @@ public class MainActivity extends Activity {
         } else if (st.contains("permission = DENIED")) {
             setStatus("状态：已连上 Shizuku，但未授权，请点第 2 步", "#D8B36C");
         } else if (st.contains("permission = GRANTED")) {
-            setStatus("状态：Shizuku 已就绪，可以点第 3 步提权", "#A8D5BA");
+            setReadyStatus();
             String up = firstLine(Shell.exec("cut -d. -f1 /proc/uptime 2>/dev/null"));
             append("[*] 开机时长: " + up + " 秒\n");
+        }
+    }
+
+    private void setReadyStatus() {
+        if (preferredChainForKernel(targetKernelRelease) == null) {
+            setStatus(targetKernelShort + " " + tr("未内置载荷，无法提权",
+                    "has no bundled payload; cannot root"), "#D88F8F");
+        } else if (!targetKernelRelease.equals(currentKernel())) {
+            setStatus(tr("所选内核与当前设备不一致", "Selected kernel does not match this device"),
+                    "#D88F8F");
+        } else {
+            setStatus("状态：Shizuku 已就绪，可以点第 3 步提权", "#A8D5BA");
         }
     }
 
@@ -3336,7 +3411,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (Shz.permGranted()) {
-            setStatus("状态：已授权，可以点第 3 步提权", "#A8D5BA");
+            setReadyStatus();
             return;
         }
         append("\n[*] 请求授权，请在 Shizuku 弹窗点「允许」\n");
@@ -3345,6 +3420,26 @@ public class MainActivity extends Activity {
     }
 
     private void run() {
+        String preferred = preferredChainForKernel(targetKernelRelease);
+        if (preferred == null) {
+            setStatus("状态：所选内核未内置载荷", "#D88F8F");
+            showDialog("所选内核未内置载荷",
+                    "所选目标：" + targetModelName + " / " + targetKernelShort
+                            + "\n目标内核：\n" + targetKernelRelease
+                            + "\n\n当前版本还没有内置该内核的提权载荷。"
+                            + "请先切换到当前内核，或等待适配载荷接入。");
+            return;
+        }
+        if (!targetKernelRelease.equals(currentKernel())) {
+            setStatus("状态：所选内核与当前设备内核不一致", "#D88F8F");
+            showDialog("内核版本不一致",
+                    "所选目标：" + targetModelName + " / " + targetKernelShort
+                            + "\n所选内核：\n" + targetKernelRelease
+                            + "\n\n当前设备内核：\n" + currentKernel()
+                            + "\n\n提权必须使用当前设备实际运行的内核版本，"
+                            + "请在“选择机型”里选择当前内核。");
+            return;
+        }
         if (Shell.isUsb()) {
             copyUsbCommand(false);
             return;
@@ -3355,13 +3450,21 @@ public class MainActivity extends Activity {
                     : "状态：Shizuku 未就绪，请先完成第 1、2 步", "#D88F8F");
             return;
         }
-        if (!supportsKernel(selectedChain, currentKernel())) {
+        if (!supportsKernel(selectedChain, targetKernelRelease)) {
+            selectedChain = preferred;
+            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                    .putString("chain", selectedChain).apply();
+            refreshChainRows();
+            append("[*] " + tr("已按所选内核切换漏洞链", "Switched chain for selected kernel")
+                    + ": " + preferred + "\n");
+        }
+        if (!supportsKernel(selectedChain, targetKernelRelease)) {
             String supported = CHAIN_98260.equals(selectedChain)
                     ? String.join("\n", KERNELS_98260) : REL;
             setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
             showDialog("当前内核未适配",
                     "当前漏洞链只支持以下内核：\n\n" + supported
-                    + "\n\n当前内核：\n" + currentKernel());
+                    + "\n\n所选内核：\n" + targetKernelRelease);
             return;
         }
         if (!CHAIN_99491.equals(selectedChain) && !isKernelSuReady()) {
@@ -3480,7 +3583,7 @@ public class MainActivity extends Activity {
                                 : "状态：Shizuku 未授权，请先完成第 1、2 步", "#D88F8F");
                         return;
                     }
-                    if (!supportsKernel(selectedChain, currentKernel())) {
+                    if (!supportsKernel(selectedChain, targetKernelRelease)) {
                         append("[-] 当前内核未匹配内置载荷\n");
                         setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
                         return;
