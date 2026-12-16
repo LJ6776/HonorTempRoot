@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.60 (61)`
+当前版本：`v1.61 (62)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -46,7 +46,8 @@
 - 顶部重复的“当前状态”卡片已移除，只保留运行通道卡片内的当前状态。
 - “需要先重启”弹窗改为与主页一致的自定义卡片；“立即重启”会在当前通道不可用时自动尝试 Shizuku / 无线调试，仍不可用时会明确提示手动长按电源键重启。
 - 电源操作会进一步尝试临时 root；若 Shizuku 正在运行但尚未授权，会先请求授权，授权成功后自动继续原先的电源操作。
-- 数据库概览在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”，标注当前启动的是 B 槽，可查看并下载 A/B 两槽的 `boot`、`init_boot`、`vendor_boot` 镜像；文件托管在 [device-resources-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1)。
+- 主界面设备信息新增“启动槽位”行，动态读取 `ro.boot.slot_suffix` 并显示当前 `boot_x.img`；数据库中的本机镜像文件也会按实际启动槽位标注。
+- 数据库概览在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”，可查看并下载 A/B 两槽的 `boot`、`init_boot`、`vendor_boot` 镜像；文件托管在 [device-resources-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1)。
 - “本机镜像文件”入口仅在机型 AAP-AN00、系统指纹与当前内核完全匹配时显示；其他机型或系统/内核不匹配时隐藏。
 - “适配手机”提取过程中显示同风格的进行中卡片，成功/失败结果仍使用卡片弹窗。
 - 关于页面内包含检查更新和 GitHub 项目按钮。
