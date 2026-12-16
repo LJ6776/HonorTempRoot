@@ -1887,6 +1887,14 @@ public class MainActivity extends Activity {
                         + "currently contain identical images.\n"
                         + "Tap a file to download it; verify the slot and SHA-256 before flashing."),
                 C_MUTED);
+        Button help = makeButton(tr("查看使用说明", "View usage notes"),
+                C_BTN, C_TEXT);
+        help.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showDeviceFilesHelpDialog();
+            }
+        });
+        content.addView(help, dialogButtonParams());
         String[] slots = new String[]{currentSlot, otherSlot};
         for (String slot : slots) {
             boolean isCurrent = slot.equals(currentSlot);
@@ -1918,6 +1926,58 @@ public class MainActivity extends Activity {
                         openDownloadUrl(DEVICE_FILES_PAGE, "device files");
                     }
                 }, 0.62f);
+    }
+
+    private void showDeviceFilesHelpDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        String currentSlot = currentBootSlotLabel();
+        if (!"A".equals(currentSlot) && !"B".equals(currentSlot)) currentSlot = "B";
+        String otherSlot = "A".equals(currentSlot) ? "B" : "A";
+        addCallout(content, tr(
+                "这些是当前槽位的原始镜像，不是已经打好永久 root 的镜像。"
+                        + "只能用于备份/恢复，或按官方工具说明作为打补丁的基础镜像。",
+                "These are original images from the current slot, not pre-rooted "
+                        + "permanent root images. Use them only for backup/restore, or as "
+                        + "the base image for patching according to the official tool docs."),
+                C_WARN);
+        addSection(content, tr("分别是什么", "What each image is for"));
+        addNote(content, tr(
+                "boot_x.img：boot 分区镜像，包含内核和启动数据。\n"
+                        + "init_boot_x.img：init_boot 镜像，包含通用 ramdisk；部分设备的永久 root 方案会修改它。\n"
+                        + "vendor_boot_x.img：vendor_boot 镜像，包含厂商 ramdisk/DTB 等；通常不是 root 目标，主要用于恢复和分析。",
+                "boot_x.img: boot image with the kernel and boot data.\n"
+                        + "init_boot_x.img: init_boot image with the generic ramdisk; some "
+                        + "permanent root methods patch this partition.\n"
+                        + "vendor_boot_x.img: vendor_boot image with vendor ramdisk/DTB; "
+                        + "usually not a root target, mainly for restore and analysis."));
+        addSection(content, tr("使用前确认", "Before flashing"));
+        addNote(content, tr(
+                "必须是同一机型、同一系统指纹、同一内核。当前启动 " + currentSlot
+                        + " 槽；" + otherSlot + " 槽为备用槽，A/B 槽不要混刷。"
+                        + "确认 bootloader 已解锁；解锁可能清除数据并失去保修。",
+                "Use only on the same model, system fingerprint, and kernel. This device "
+                        + "boots from slot " + currentSlot + "; slot " + otherSlot
+                        + " is backup. Do not mix A/B slots. Confirm the bootloader is "
+                        + "unlocked; unlocking may wipe data and void the warranty."));
+        addSection(content, tr("永久 root 与恢复", "Permanent root and restore"));
+        addNote(content, tr(
+                "临时 root 不需要刷这些镜像。永久 root 请按 KernelSU / APatch 官方文档，"
+                        + "对正确分区打补丁后再刷；不要直接刷未打补丁的原厂镜像来获得 root。"
+                        + "恢复时只刷对应槽位，并核对 SHA-256。刷错可能导致无法开机、"
+                        + "数据损坏或需要救砖。",
+                "Temporary root does not require flashing these images. For permanent root, "
+                        + "patch the correct partition using the official KernelSU / APatch "
+                        + "instructions; do not flash unpatched stock images expecting root. "
+                        + "Restore only the matching slot and verify SHA-256. Flashing the wrong "
+                        + "image may prevent booting, corrupt data, or require recovery."));
+        showCardDialog("USAGE", tr("镜像使用说明", "Image usage notes"),
+                tr("荣耀 WIN (AAP-AN00) · 当前启动：" + currentSlot + " 槽",
+                        "Honor WIN (AAP-AN00) · Current boot: slot " + currentSlot),
+                content, "", tr("关闭", "Close"), holder, null, 0.66f);
     }
 
     private void addMetricCell(LinearLayout parent, String value, String label, int valueColor) {
