@@ -2042,12 +2042,19 @@ public class MainActivity extends Activity {
             }
         });
         settingsLogPath = new TextView(this);
-        settingsLogPath.setText(tr("当前路径：", "Current path: ") + currentLogLocationPath());
-        settingsLogPath.setTextColor(C_MUTED);
+        settingsLogPath.setText(logPathSummary());
+        settingsLogPath.setTextColor(C_TEXT);
         settingsLogPath.setTextSize(10);
         settingsLogPath.setTypeface(Typeface.MONOSPACE);
-        settingsLogPath.setPadding(dp(6), dp(2), dp(6), dp(4));
+        settingsLogPath.setPadding(dp(10), dp(8), dp(10), dp(8));
         settingsLogPath.setLineSpacing(0f, 1.15f);
+        settingsLogPath.setBackground(rounded(C_ROW, C_STROKE, 12));
+        settingsLogPath.setClickable(true);
+        settingsLogPath.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showLogLocationDialog();
+            }
+        });
         box.addView(settingsLogPath);
         addSettingsButton(box, tr("清除缓存", "Clear cache"),
                 new View.OnClickListener() {
@@ -2162,9 +2169,13 @@ public class MainActivity extends Activity {
 
     private void updateSettingsLogPath() {
         if (settingsLogPath != null) {
-            settingsLogPath.setText(tr("当前路径：", "Current path: ")
-                    + currentLogLocationPath());
+            settingsLogPath.setText(logPathSummary());
         }
+    }
+
+    private String logPathSummary() {
+        return tr("当前路径：", "Current path: ") + currentLogLocationPath()
+                + "\n" + tr("点击更改保存位置", "Tap to change the location");
     }
 
     private File appLogDir() {
@@ -2269,43 +2280,108 @@ public class MainActivity extends Activity {
     }
 
     private void showLogLocationDialog() {
-        final String[] items = {
-                tr("应用日志目录", "App log directory"),
-                tr("DSH-Go 日志目录", "DSH-Go log directory"),
-                tr("选择其他位置…", "Choose another location…")
-        };
-        int checked = "download".equals(logLocation()) ? 1
-                : ("custom".equals(logLocation()) ? 2 : 0);
-        new AlertDialog.Builder(this)
-                .setTitle(tr("日志保存位置", "Log save location"))
-                .setMessage(tr("当前：", "Current: ") + currentLogLocationPath() + "\n\n"
-                        + tr("应用目录：", "App directory: ")
-                        + appLogDir().getAbsolutePath() + "\n"
-                        + tr("DSH-Go 目录：", "DSH-Go directory: ")
-                        + "/sdcard/Download/DSH-Go/logs\n\n"
-                        + tr("自定义目录：", "Custom directory: ")
-                        + ("custom".equals(logLocation())
-                        ? currentLogLocationPath()
-                        : tr("未选择", "not selected")) + "\n\n"
-                        + tr("选择后会立即保存当前日志。",
-                        "The current log is saved immediately after choosing."))
-                .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        if (which == 2) {
-                            ((AlertDialog) d).dismiss();
-                            chooseLogDirectory();
-                            return;
-                        }
-                        String loc = which == 1 ? "download" : "app";
+        final String loc = logLocation();
+        final AlertDialog[] holder = new AlertDialog[1];
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(18);
+        box.setPadding(p, p, p, p);
+
+        TextView current = new TextView(this);
+        current.setText(tr("当前路径：", "Current path: ") + currentLogLocationPath());
+        current.setTextColor(C_MUTED);
+        current.setTextSize(10);
+        current.setTypeface(Typeface.MONOSPACE);
+        current.setLineSpacing(0f, 1.2f);
+        current.setPadding(0, 0, 0, dp(10));
+        box.addView(current);
+
+        addLogLocationRow(box, tr("应用日志目录", "App log directory"),
+                appLogDir().getAbsolutePath(), "app".equals(loc),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                                .putString("log_location", loc).apply();
-                        ((AlertDialog) d).dismiss();
+                                .putString("log_location", "app").apply();
+                        if (holder[0] != null) holder[0].dismiss();
                         updateSettingsLogPath();
-                        saveLogFile(loc);
+                        saveLogFile("app");
                     }
-                })
+                });
+        addLogLocationRow(box, tr("DSH-Go 日志目录", "DSH-Go log directory"),
+                "/sdcard/Download/DSH-Go/logs", "download".equals(loc),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putString("log_location", "download").apply();
+                        if (holder[0] != null) holder[0].dismiss();
+                        updateSettingsLogPath();
+                        saveLogFile("download");
+                    }
+                });
+        if (logTreeUri() != null) {
+            addLogLocationRow(box, tr("自定义目录", "Custom directory"),
+                    treeUriToPath(logTreeUri()), "custom".equals(loc),
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                    .putString("log_location", "custom").apply();
+                            if (holder[0] != null) holder[0].dismiss();
+                            updateSettingsLogPath();
+                            saveLogFile("custom");
+                        }
+                    });
+        }
+        addLogLocationRow(box, tr("＋ 选择其他位置…", "＋ Choose another location…"),
+                tr("打开系统目录选择器", "Open the system folder picker"), false,
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        chooseLogDirectory();
+                    }
+                });
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(tr("日志保存位置", "Log save location"))
+                .setView(box)
                 .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+                .create();
+        holder[0] = dialog;
+        dialog.show();
+    }
+
+    private void addLogLocationRow(LinearLayout parent, String title, String subtitle,
+                                   boolean selected, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackground(rounded(selected ? C_ROW_CURRENT : C_ROW,
+                selected ? C_ACCENT_DIM : C_STROKE, 14));
+        int p = dp(14);
+        row.setPadding(p, p, p, p);
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        TextView t = new TextView(this);
+        t.setText(title + (selected ? "  ✓" : ""));
+        t.setTextColor(selected ? C_ACCENT : C_TEXT);
+        t.setTextSize(14);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        row.addView(t);
+
+        TextView s = new TextView(this);
+        s.setText(subtitle);
+        s.setTextColor(C_MUTED);
+        s.setTextSize(10);
+        s.setTypeface(Typeface.MONOSPACE);
+        s.setLineSpacing(0f, 1.15f);
+        s.setPadding(0, dp(3), 0, 0);
+        row.addView(s);
+
+        row.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        parent.addView(row, lp);
     }
 
     private void confirmClearCache() {
