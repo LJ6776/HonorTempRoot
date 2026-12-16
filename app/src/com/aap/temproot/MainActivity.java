@@ -3862,15 +3862,33 @@ public class MainActivity extends Activity {
                 tr("重启至恢复模式", "Reboot to recovery"),
                 tr("重启至 Fastboot", "Reboot to fastboot")
         };
-        new AlertDialog.Builder(this)
-                .setTitle(tr("电源", "Power"))
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        confirmPowerAction(which);
-                    }
-                })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+        final String[] subtitles = new String[]{
+                tr("关闭手机，临时 root 会失效", "Power off; temporary root is lost"),
+                tr("重新启动手机", "Restart the phone"),
+                tr("重启 Android 框架，部分设备需要 root", "Restart Android framework; root may be required"),
+                tr("只关闭屏幕，进程继续运行", "Turn off the screen while processes keep running"),
+                tr("进入 Recovery，临时 root 会失效", "Enter recovery; temporary root is lost"),
+                tr("进入 Fastboot / Bootloader", "Enter fastboot / bootloader")
+        };
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        for (int i = 0; i < labels.length; i++) {
+            final int which = i;
+            addSelectorRow(content, false, labels[i], subtitles[i],
+                    C_MUTED, null, C_MUTED, "",
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (holder[0] != null) holder[0].dismiss();
+                            confirmPowerAction(which);
+                        }
+                    });
+        }
+        showChoiceDialog("POWER", tr("电源", "Power"),
+                tr("选择电源操作", "Choose a power action"),
+                content, tr("取消", "Cancel"), holder, null);
     }
 
     private void confirmPowerAction(final int which) {
@@ -3915,21 +3933,27 @@ public class MainActivity extends Activity {
                 cmd = "svc power reboot fastboot";
                 break;
         }
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton(tr("执行", "Run"), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        executePowerAction(cmd, title);
+        final String actionTitle = title;
+        final String actionCmd = cmd;
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, message, C_WARN);
+        addCardButtonPair(content, holder, tr("取消", "Cancel"), null,
+                tr("执行", "Run"), new Runnable() {
+                    public void run() {
+                        executePowerAction(actionCmd, actionTitle);
                     }
-                })
-                .setNegativeButton(tr("取消", "Cancel"), null)
-                .show();
+                });
+        showCardDialog("POWER", actionTitle, "", content, "", null,
+                holder, null, 0.50f);
     }
 
     private void executePowerAction(final String cmd, final String title) {
         if (!Shell.ready()) {
-            showDialog(tr("无法执行", "Cannot run"),
+            showMessageCard("POWER", tr("无法执行", "Cannot run"),
                     tr("请先连接 Shizuku 或无线调试。",
                             "Connect Shizuku or wireless debugging first."));
             return;
