@@ -26,6 +26,19 @@ final class PcToolkit {
             "exp", "ksud", "kernelsu.ko", "profile.json",
             "extract_manager.sh", SYMS
     };
+    private static final String[] FILES_98260 = {
+            "LICENSE", "THIRD_PARTY_NOTICES.md",
+            "libmagicroot.so", "magicroot", "run.sh", "root_stage.sh", "clean.sh",
+            "ko-syms-6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k.txt",
+            "ko-syms-6.12.58-android16-6-g142ddad31e60-abogki576095858-4k.txt",
+            "ko-syms-6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k.txt"
+    };
+    private static final String[] FILES_53361 = {
+            "LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md",
+            "cve53361", "ksu_chain.sh", "cve53361-post.sh",
+            "hb-manager.ko", "ko_patch", "ksud-cleanroom",
+            "syms_kernel.txt", "run_53361.sh"
+    };
 
     static File buildZip(Context ctx) throws IOException {
         File dir = ctx.getExternalFilesDir(null);
@@ -42,6 +55,14 @@ final class PcToolkit {
             }
             for (String name : PAYLOAD_FILES) {
                 addAsset(zos, am, name, TOP_DIR + "/payload/" + name);
+            }
+            for (String name : FILES_98260) {
+                addAsset(zos, am, "cve98260/" + name,
+                        TOP_DIR + "/payload/cve98260/" + name);
+            }
+            for (String name : FILES_53361) {
+                addAsset(zos, am, "cve53361/" + name,
+                        TOP_DIR + "/payload/cve53361/" + name);
             }
             zos.finish();
         } finally {
@@ -71,17 +92,19 @@ final class PcToolkit {
         }
     }
 
-    static String windowsCommand(String managerToken) {
+    static String windowsCommand(String managerToken, String chainToken) {
         return "adb pull " + REMOTE_ZIP + " .; "
                 + "Expand-Archive -Path \".\\pc-usb-root.zip\" -DestinationPath \".\" -Force; "
-                + "& \".\\" + TOP_DIR + "\\usb_root.bat\" -Manager " + managerToken;
+                + "& \".\\" + TOP_DIR + "\\usb_root.bat\" -Manager " + managerToken
+                + " -Chain " + chainToken;
     }
 
-    static String unixCommand(String managerToken) {
+    static String unixCommand(String managerToken, String chainToken) {
         return "adb pull " + REMOTE_ZIP + " /tmp/ && cd /tmp && rm -rf " + TOP_DIR
                 + " && unzip -o " + ZIP_NAME
                 + " && chmod +x " + TOP_DIR + "/usb_root.sh"
-                + " && ./" + TOP_DIR + "/usb_root.sh --manager " + managerToken;
+                + " && ./" + TOP_DIR + "/usb_root.sh --manager " + managerToken
+                + " --chain " + chainToken;
     }
 
     private PcToolkit() {}

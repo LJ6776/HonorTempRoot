@@ -683,6 +683,27 @@ public class MainActivity extends Activity {
         return v;
     }
 
+    private void addVulnHeading(LinearLayout card, String text) {
+        TextView heading = new TextView(this);
+        heading.setText(text);
+        heading.setTextColor(C_MUTED);
+        heading.setTextSize(10);
+        heading.setLetterSpacing(0.06f);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heading.setPadding(0, dp(7), 0, 0);
+        card.addView(heading);
+    }
+
+    private void addVulnLine(LinearLayout card, String text, int color) {
+        TextView value = new TextView(this);
+        value.setText(text);
+        value.setTextColor(color);
+        value.setTextSize(13);
+        value.setTypeface(Typeface.MONOSPACE);
+        value.setPadding(0, dp(1), 0, dp(2));
+        card.addView(value);
+    }
+
     private void addInfoDivider(LinearLayout card) {
         View line = new View(this);
         line.setBackgroundColor(C_STROKE);
@@ -1895,23 +1916,20 @@ public class MainActivity extends Activity {
         addSection(payloadBox, tr("当前机型适配的漏洞",
                 "Vulnerabilities for this model"));
         String actualKernel = currentKernel();
-        boolean anyVuln = false;
-        if (supportsKernel(CHAIN_99491, actualKernel)) {
-            addPair(payloadBox, tr("主链 · 已验证", "Main · verified"),
-                    tr("CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
-                            "CVE-2026-99491 (KASLR assist CVE-2026-98499)"),
-                    C_ACCENT);
-            anyVuln = true;
+        boolean mainVuln = supportsKernel(CHAIN_99491, actualKernel);
+        boolean vuln98260 = supportsKernel(CHAIN_98260, actualKernel);
+        boolean vuln53361 = supportsKernel(CHAIN_53361, actualKernel);
+        boolean anyVuln = mainVuln || vuln98260 || vuln53361;
+        if (mainVuln) {
+            addVulnHeading(payloadBox, tr("主链 · 已验证", "Main · verified"));
+            addVulnLine(payloadBox, tr(
+                    "CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
+                    "CVE-2026-99491 (KASLR assist CVE-2026-98499)"), C_ACCENT);
         }
-        if (supportsKernel(CHAIN_98260, actualKernel)) {
-            addPair(payloadBox, tr("实验备用", "Experimental fallback"),
-                    "CVE-2026-98260", C_WARN);
-            anyVuln = true;
-        }
-        if (supportsKernel(CHAIN_53361, actualKernel)) {
-            addPair(payloadBox, tr("实验备用", "Experimental fallback"),
-                    "CVE-2026-53361", C_WARN);
-            anyVuln = true;
+        if (vuln98260 || vuln53361) {
+            addVulnHeading(payloadBox, tr("实验备用", "Experimental fallback"));
+            if (vuln98260) addVulnLine(payloadBox, "CVE-2026-98260", C_WARN);
+            if (vuln53361) addVulnLine(payloadBox, "CVE-2026-53361", C_WARN);
         }
         if (!anyVuln) {
             addNote(payloadBox, tr("当前内核暂无已适配漏洞",
@@ -1942,10 +1960,12 @@ public class MainActivity extends Activity {
         chainCard.addView(chainTime);
         addNote(chainCard, tr(
                 "CVE-2026-53361 / 98260 为实验备用链，在 AAP-AN00 上尚未验证成功，"
-                        + "失败可能导致重启，请谨慎。\nUSB 调试模式目前只支持 99491。",
+                        + "失败可能导致重启，请谨慎。\n"
+                        + "USB 调试模式也支持这三条链；备用链需要 KernelSU 官方管理器。",
                 "CVE-2026-53361 / 98260 are experimental fallback chains and are not yet "
                         + "verified on AAP-AN00. A failure may reboot the phone.\n"
-                        + "USB command mode currently supports 99491 only."));
+                        + "USB command mode supports all three chains; fallback chains "
+                        + "require official KernelSU."));
 
         LinearLayout chcard = addCard(root);
         addSection(chcard, tr("运行通道", "Execution channel"));
@@ -2323,7 +2343,7 @@ public class MainActivity extends Activity {
                     .setMessage("这是一条实验备用链，当前仅支持 g142 内核 + KernelSU 官方管理器。\n\n"
                             + "该链此前在 AAP-AN00 上尚未验证成功，可能引起内核 panic 或重启；"
                             + "失败后必须完整重启手机。\n\n"
-                            + "USB 调试模式目前仍只支持 CVE-2026-99491。\n\n"
+                            + "USB 调试模式也支持此链（备用链需要 KernelSU 官方管理器）。\n\n"
                             + "确认启用？")
                     .setPositiveButton("启用", new DialogInterface.OnClickListener() {
                         public void onClick(DialogInterface d, int w) {
@@ -2341,7 +2361,7 @@ public class MainActivity extends Activity {
                             + "KernelSU 官方管理器。\n\n"
                             + "公开验证只确认了 MagicPad 3 Pro 13.3（YLP-W00）；其他同内核机型"
                             + "尚未实机验证，可能失败、触发 panic 或重启。\n\n"
-                            + "USB 调试模式目前仍只支持 CVE-2026-99491。\n\n"
+                            + "USB 调试模式也支持此链（备用链需要 KernelSU 官方管理器）。\n\n"
                             + "确认启用？")
                     .setPositiveButton("启用", new DialogInterface.OnClickListener() {
                         public void onClick(DialogInterface d, int w) {
@@ -2677,6 +2697,12 @@ public class MainActivity extends Activity {
             if ("com.sukisu.nova".equals(pkg)) return "nova";
         }
         return "kernelsu";
+    }
+
+    private String pcChainToken() {
+        if (CHAIN_98260.equals(selectedChain)) return "98260";
+        if (CHAIN_53361.equals(selectedChain)) return "53361";
+        return "99491";
     }
 
     private String appVersionLabel() {
@@ -3692,7 +3718,7 @@ public class MainActivity extends Activity {
                 + "2. 点“复制 Windows 命令”或“复制 Linux/macOS 命令”。\n"
                 + "3. 在电脑终端粘贴执行（Windows 命令请在 PowerShell 中运行）。\n\n"
                 + "命令会自动从手机拉取本 APP 生成的电脑端提权包，解压并运行 usb_root；"
-                + "它会自动检查设备、部署 payload 并完成 99491 提权。\n\n"
+                + "它会自动检查设备、部署 payload 并完成当前所选的漏洞链提权。\n\n"
                 + "要求：电脑已安装 adb；手机已安装所选管理器。\n"
                 + "同一开机周期只能执行一次；失败后请重启手机并等待 5 分钟。";
         new AlertDialog.Builder(this)
@@ -3713,22 +3739,44 @@ public class MainActivity extends Activity {
     }
 
     private void copyUsbCommand(final boolean windows) {
-        if (!CHAIN_99491.equals(selectedChain)) {
-            setStatus("状态：USB 模式暂只支持 99491，备用链请使用手机内通道", "#D8B36C");
-            showDialog("USB 模式", "备用漏洞链目前只支持手机内运行：\n\n"
-                    + "请切换到 Shizuku 或无线调试通道后使用；\n"
-                    + "USB 调试（电脑命令）当前只支持 CVE-2026-99491。");
+        if (!targetKernelRelease.equals(currentKernel())) {
+            setStatus("状态：所选内核与当前设备内核不一致", "#D88F8F");
+            showDialog("内核版本不一致",
+                    "所选目标：" + targetModelName + " / "
+                            + kernelVersionForRelease(targetKernelRelease)
+                            + "\n\n当前设备内核：\n" + currentKernel()
+                            + "\n\n提权必须使用当前设备实际运行的内核版本。");
+            return;
+        }
+        if (!supportsKernel(selectedChain, currentKernel())) {
+            String chainName = cveIdForChain(selectedChain);
+            String supported = CHAIN_98260.equals(selectedChain)
+                    ? String.join("\n", KERNELS_98260) : REL;
+            setStatus("状态：当前内核未匹配所选漏洞链", "#D88F8F");
+            showDialog("当前内核未适配",
+                    chainName + " 只支持以下内核：\n\n" + supported
+                            + "\n\n当前设备内核：\n" + currentKernel());
+            return;
+        }
+        if (!CHAIN_99491.equals(selectedChain) && !isKernelSuReady()) {
+            String chainName = cveIdForChain(selectedChain);
+            setStatus("状态：" + chainName + " 备用链需要 KernelSU 官方管理器", "#D88F8F");
+            showDialog("备用链需要 KernelSU",
+                    chainName + " 当前只支持 KernelSU 官方管理器。\n\n"
+                            + "请先在「临时 root 管理工具」里选择 KernelSU。");
             return;
         }
         final String token = pcManagerToken();
+        final String chain = pcChainToken();
+        final String chainId = cveIdForChain(selectedChain);
         setStatus("状态：正在生成电脑端提权包…", "#D8B36C");
         new Thread(new Runnable() {
             public void run() {
                 try {
                     PcToolkit.buildZip(MainActivity.this);
                     final String cmd = windows
-                            ? PcToolkit.windowsCommand(token)
-                            : PcToolkit.unixCommand(token);
+                            ? PcToolkit.windowsCommand(token, chain)
+                            : PcToolkit.unixCommand(token, chain);
                     final String label = windows ? "Windows" : "Linux/macOS";
                     ui.post(new Runnable() {
                         public void run() {
@@ -3738,9 +3786,12 @@ public class MainActivity extends Activity {
                                 cm.setPrimaryClip(ClipData.newPlainText(
                                         "USB root command", cmd));
                             }
-                            append("[*] 已复制 " + label + " 的 USB 提权命令\n");
+                            append("[*] 已复制 " + label + " 的 USB 提权命令（"
+                                    + chainId + "）\n");
                             Toast.makeText(MainActivity.this,
-                                    label + " 电脑命令已复制", Toast.LENGTH_LONG).show();
+                                    label + " 电脑命令已复制（"
+                                            + chainId + "）",
+                                    Toast.LENGTH_LONG).show();
                             setStatus("状态：USB 调试命令已复制，请在电脑终端运行", "#A8D5BA");
                         }
                     });
