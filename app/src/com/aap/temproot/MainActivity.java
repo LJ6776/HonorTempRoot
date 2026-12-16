@@ -3018,100 +3018,165 @@ public class MainActivity extends Activity {
         TextView tv = new TextView(this);
         tv.setText(label);
         tv.setTextColor(C_MUTED);
-        tv.setTextSize(11);
-        tv.setPadding(0, dp(8), 0, dp(2));
+        tv.setTextSize(10);
+        tv.setLetterSpacing(0.04f);
+        tv.setPadding(0, dp(10), 0, dp(4));
         box.addView(tv);
         EditText et = new EditText(this);
         et.setText(value);
         et.setHint(hint);
         et.setInputType(inputType);
+        et.setSingleLine(true);
         et.setTextColor(C_TEXT);
         et.setHintTextColor(C_MUTED);
-        et.setTextSize(14);
-        box.addView(et);
+        et.setTextSize(13);
+        et.setBackground(rounded(C_ROW, C_STROKE, 14));
+        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        box.addView(et, lp);
         return et;
+    }
+
+    private void addFormButtons(LinearLayout parent, final Dialog[] holder,
+                                String confirmLabel, final Runnable onConfirm) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button cancel = makeButton(tr("取消", "Cancel"), C_BTN, C_TEXT);
+        Button confirm = makeButton(confirmLabel, C_ACCENT, C_ACCENT_FG);
+        cancel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+            }
+        });
+        confirm.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (onConfirm != null) onConfirm.run();
+            }
+        });
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp1.rightMargin = dp(4);
+        row.addView(cancel, lp1);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.leftMargin = dp(8);
+        row.addView(confirm, lp2);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(14);
+        parent.addView(row, lp);
+    }
+
+    private void showMessageCard(String kicker, String title, String message) {
+        showMessageCard(kicker, title, message, C_WARN);
+    }
+
+    private void showMessageCard(String kicker, String title, String message, int color) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, message, color);
+        showCardDialog(kicker, title, "", content, "", tr("关闭", "Close"),
+                holder, null, 0.55f);
     }
 
     private void showPairDialog() {
         final SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(20);
-        box.setPadding(p, p, p, p);
-        TextView msg = new TextView(this);
-        msg.setText("先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
-                + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
-                + "配对完成后，连接端口在无线调试主页，再点「2. 连接无线调试」。");
-        msg.setTextColor(C_MUTED);
-        msg.setTextSize(12);
-        msg.setLineSpacing(0f, 1.15f);
-        box.addView(msg);
-        final EditText host = addDialogField(box, "IP 地址 / 主机",
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
+                        + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
+                        + "配对完成后，连接端口在无线调试主页，再点「2. 连接无线调试」。",
+                "Open Settings → Developer options → Wireless debugging → "
+                        + "Pair device with pairing code, then enter its IP, pairing port, "
+                        + "and 6-digit code. The connection port is on the wireless debugging "
+                        + "screen; use step 2 to connect after pairing."),
+                C_MUTED);
+        final EditText host = addDialogField(content,
+                tr("IP 地址 / 主机", "IP address / host"),
                 sp.getString("adb_host", "127.0.0.1"),
                 "例如 192.168.1.20 或 127.0.0.1",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        final EditText port = addDialogField(box, "配对端口",
+        final EditText port = addDialogField(content,
+                tr("配对端口", "Pairing port"),
                 "", "配对弹窗显示的端口",
                 InputType.TYPE_CLASS_NUMBER);
-        final EditText code = addDialogField(box, "6 位配对码", "", "配对码",
+        final EditText code = addDialogField(content,
+                tr("6 位配对码", "6-digit pairing code"), "", "配对码",
                 InputType.TYPE_CLASS_NUMBER);
-        new AlertDialog.Builder(this)
-                .setTitle("配对无线调试")
-                .setView(box)
-                .setPositiveButton("配对", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        final String h = host.getText().toString().trim();
-                        final String ps = port.getText().toString().trim();
-                        final String c = code.getText().toString().trim();
-                        int pt;
-                        try { pt = Integer.parseInt(ps); } catch (Throwable t) { pt = -1; }
-                        final int pairPort = pt;
-                        if (h.isEmpty() || pt <= 0 || pt > 65535 || c.length() != 6) {
-                            showDialog("输入不完整", "请检查 IP/主机、配对端口和 6 位配对码。");
-                            return;
-                        }
-                        sp.edit().putString("adb_host", h)
-                                .putString("adb_pair_port", ps).apply();
-                        setStatus("状态：正在配对无线调试…", "#D8B36C");
-                        append("[*] 正在配对无线调试 " + h + ":" + pt + "…\n");
-                        new Thread(new Runnable() {
+        addFormButtons(content, holder, tr("配对", "Pair"), new Runnable() {
+            public void run() {
+                submitPairInputs(holder, host, port, code, sp);
+            }
+        });
+        showCardDialog("WIRELESS", tr("配对无线调试", "Pair wireless debugging"),
+                tr("填写系统显示的配对信息", "Enter the pairing details shown by Android"),
+                content, "", null, holder, null, 0.74f);
+    }
+
+    private void submitPairInputs(final Dialog[] holder, final EditText host,
+                                  final EditText port, final EditText code,
+                                  final SharedPreferences sp) {
+        final String h = host.getText().toString().trim();
+        final String ps = port.getText().toString().trim();
+        final String c = code.getText().toString().trim();
+        int pt;
+        try { pt = Integer.parseInt(ps); } catch (Throwable t) { pt = -1; }
+        final int pairPort = pt;
+        if (h.isEmpty() || pt <= 0 || pt > 65535 || c.length() != 6) {
+            showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
+                    tr("请检查 IP/主机、配对端口和 6 位配对码。",
+                            "Check the IP/host, pairing port, and 6-digit code."));
+            return;
+        }
+        if (holder[0] != null) holder[0].dismiss();
+        sp.edit().putString("adb_host", h)
+                .putString("adb_pair_port", ps).apply();
+        setStatus("状态：正在配对无线调试…", "#D8B36C");
+        append("[*] 正在配对无线调试 " + h + ":" + pt + "…\n");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    boolean ok = LocalAdb.pair(h, pairPort, c);
+                    if (ok) {
+                        sp.edit().putBoolean("pair_result_ok", true)
+                                .putString("pair_result_error", "")
+                                .putLong("pair_result_time",
+                                        System.currentTimeMillis()).apply();
+                        append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
+                        setStatus("状态：配对成功，正在自动查找连接端口…", "#D8B36C");
+                        ui.post(new Runnable() {
                             public void run() {
-                                try {
-                                    boolean ok = LocalAdb.pair(h, pairPort, c);
-                                    if (ok) {
-                                        sp.edit().putBoolean("pair_result_ok", true)
-                                                .putString("pair_result_error", "")
-                                                .putLong("pair_result_time",
-                                                        System.currentTimeMillis()).apply();
-                                        append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
-                                        setStatus("状态：配对成功，正在自动查找连接端口…", "#D8B36C");
-                                        ui.post(new Runnable() {
-                                            public void run() {
-                                                maybeAutoConnectAfterPair();
-                                            }
-                                        });
-                                    } else {
-                                        sp.edit().putBoolean("pair_result_ok", false)
-                                                .putString("pair_result_error", "ADB 未接受配对")
-                                                .putLong("pair_result_time",
-                                                        System.currentTimeMillis()).apply();
-                                        append("[-] 无线调试配对失败\n");
-                                        setStatus("状态：配对失败", "#D88F8F");
-                                    }
-                                } catch (Throwable t) {
-                                    sp.edit().putBoolean("pair_result_ok", false)
-                                            .putString("pair_result_error", t.toString())
-                                            .putLong("pair_result_time",
-                                                    System.currentTimeMillis()).apply();
-                                    append("[-] 配对异常: " + t + "\n");
-                                    setStatus("状态：配对失败，请查看日志", "#D88F8F");
-                                }
+                                maybeAutoConnectAfterPair();
                             }
-                        }).start();
+                        });
+                    } else {
+                        sp.edit().putBoolean("pair_result_ok", false)
+                                .putString("pair_result_error", "ADB 未接受配对")
+                                .putLong("pair_result_time",
+                                        System.currentTimeMillis()).apply();
+                        append("[-] 无线调试配对失败\n");
+                        setStatus("状态：配对失败", "#D88F8F");
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                } catch (Throwable t) {
+                    sp.edit().putBoolean("pair_result_ok", false)
+                            .putString("pair_result_error", t.toString())
+                            .putLong("pair_result_time",
+                                    System.currentTimeMillis()).apply();
+                    append("[-] 配对异常: " + t + "\n");
+                    setStatus("状态：配对失败，请查看日志", "#D88F8F");
+                }
+            }
+        }).start();
     }
 
     private String pcManagerToken() {
@@ -3129,6 +3194,11 @@ public class MainActivity extends Activity {
         if (CHAIN_98260.equals(selectedChain)) return "98260";
         if (CHAIN_53361.equals(selectedChain)) return "53361";
         return "99491";
+    }
+
+    private static String supportedKernelVersionsForChain(String chain) {
+        if (CHAIN_98260.equals(chain)) return "6.12.58 / 6.12.38";
+        return "6.12.58";
     }
 
     private String appVersionLabel() {
@@ -3527,7 +3597,7 @@ public class MainActivity extends Activity {
                     | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
             startActivityForResult(picker, REQ_LOG_DIR);
         } catch (Throwable t) {
-            showDialog(tr("无法打开目录选择器", "Cannot open folder picker"),
+            showMessageCard("FILES", tr("无法打开目录选择器", "Cannot open folder picker"),
                     String.valueOf(t));
         }
     }
@@ -3571,7 +3641,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(Intent.createChooser(send, tr("发送日志", "Share logs")));
         } catch (Throwable t) {
-            showDialog(tr("发送失败", "Share failed"), String.valueOf(t));
+            showMessageCard("LOGS", tr("发送失败", "Share failed"), String.valueOf(t));
         }
     }
 
@@ -3639,7 +3709,8 @@ public class MainActivity extends Activity {
             }
             return true;
         } catch (Throwable t) {
-            showDialog(tr("保存日志失败", "Failed to save log"), String.valueOf(t));
+            showMessageCard("LOGS", tr("保存日志失败", "Failed to save log"),
+                    String.valueOf(t));
             return false;
         }
     }
@@ -3993,7 +4064,8 @@ public class MainActivity extends Activity {
             startActivity(i);
             append("[*] 已打开 " + name + " 下载页\n");
         } catch (Throwable t) {
-            showDialog("无法打开下载页", "请手动在浏览器打开：\n\n" + url);
+            showMessageCard("TOOLS", tr("无法打开下载页", "Cannot open download page"),
+                    tr("请手动在浏览器打开：", "Open this URL manually: ") + "\n\n" + url);
         }
     }
 
@@ -4003,7 +4075,8 @@ public class MainActivity extends Activity {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             current = pi.versionName == null ? "0" : pi.versionName;
         } catch (Throwable t) {
-            showDialog("检查更新失败", "无法读取当前版本。");
+            showMessageCard("UPDATE", tr("检查更新失败", "Update check failed"),
+                    tr("无法读取当前版本。", "Cannot read the current version."));
             return;
         }
         Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
@@ -4164,57 +4237,82 @@ public class MainActivity extends Activity {
     }
 
     private void showUsbHelpDialog() {
-        String msg = "USB 调试由电脑端通过 ADB 执行，不需要 Shizuku，也不需要在本 APP 里点“开始提权”。\n\n"
-                + "1. 手机打开 USB 调试，连接电脑并允许调试。\n"
-                + "2. 点“复制 Windows 命令”或“复制 Linux/macOS 命令”。\n"
-                + "3. 在电脑终端粘贴执行（Windows 命令请在 PowerShell 中运行）。\n\n"
-                + "命令会自动从手机拉取本 APP 生成的电脑端提权包，解压并运行 usb_root；"
-                + "它会自动检查设备、部署 payload 并完成当前所选的漏洞链提权。\n\n"
-                + "要求：电脑已安装 adb；手机已安装所选管理器。\n"
-                + "同一开机周期只能执行一次；失败后请重启手机并等待 5 分钟。";
-        new AlertDialog.Builder(this)
-                .setTitle("USB 调试（电脑 ADB 直接提权）")
-                .setMessage(msg)
-                .setPositiveButton("复制 Windows 命令", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        copyUsbCommand(true);
-                    }
-                })
-                .setNeutralButton("复制 Linux/macOS 命令", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        copyUsbCommand(false);
-                    }
-                })
-                .setNegativeButton("关闭", null)
-                .show();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addStepRow(content, "1", tr("连接手机与电脑", "Connect phone and computer"),
+                tr("手机打开 USB 调试，并允许电脑调试",
+                        "Enable USB debugging and allow this computer"));
+        addStepRow(content, "2", tr("准备 adb", "Prepare adb"),
+                tr("电脑执行 adb devices，能看到设备即可",
+                        "Run adb devices on the PC and confirm the device is listed"));
+        addStepRow(content, "3", tr("复制并运行", "Copy and run"),
+                tr("复制下方命令，在电脑终端（Windows 用 PowerShell）粘贴执行",
+                        "Copy a command below and run it in a PC terminal "
+                                + "(PowerShell on Windows)"));
+        addCallout(content, tr(
+                "命令会自动从手机拉取电脑端提权包，完成当前所选漏洞链的提权。"
+                        + "要求：电脑已安装 adb、手机已安装所选管理器；"
+                        + "同一开机周期只能执行一次；开机超过 15 分钟需要重启；"
+                        + "失败后也请重启并等待 5 分钟。",
+                "The command pulls the PC package from the phone and runs the selected "
+                        + "exploit chain. Requirements: adb on the PC and the selected manager "
+                        + "on the phone. Only one attempt per boot; reboot if uptime exceeds "
+                        + "15 minutes; after failure reboot and wait 5 minutes."),
+                C_WARN);
+        Button windows = makeButton(tr("复制 Windows 命令", "Copy Windows command"),
+                C_BTN, C_TEXT);
+        windows.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                copyUsbCommand(true);
+            }
+        });
+        content.addView(windows, dialogButtonParams());
+        Button unix = makeButton(tr("复制 Linux/macOS 命令", "Copy Linux/macOS command"),
+                C_BTN, C_TEXT);
+        unix.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                copyUsbCommand(false);
+            }
+        });
+        content.addView(unix, dialogButtonParams());
+        showCardDialog("USB DEBUG", tr("USB 调试", "USB debugging"),
+                tr("当前漏洞链：", "Chain: ") + cveIdForChain(selectedChain),
+                content, "", tr("关闭", "Close"), holder, null, 0.70f);
     }
 
     private void copyUsbCommand(final boolean windows) {
         if (!targetKernelRelease.equals(currentKernel())) {
             setStatus("状态：所选内核与当前设备内核不一致", "#D88F8F");
-            showDialog("内核版本不一致",
-                    "所选目标：" + targetModelName + " / "
+            showMessageCard("USB", tr("内核版本不一致", "Kernel mismatch"),
+                    tr("所选目标：", "Selected target: ") + targetModelName + " / "
                             + kernelVersionForRelease(targetKernelRelease)
-                            + "\n\n当前设备内核：\n" + currentKernel()
-                            + "\n\n提权必须使用当前设备实际运行的内核版本。");
+                            + "\n\n" + tr("当前设备内核：", "Current kernel: ") + currentKernel()
+                            + "\n\n" + tr("提权必须使用当前设备实际运行的内核版本。",
+                            "Rooting must use the kernel version actually running on this device."));
             return;
         }
         if (!supportsKernel(selectedChain, currentKernel())) {
             String chainName = cveIdForChain(selectedChain);
-            String supported = CHAIN_98260.equals(selectedChain)
-                    ? String.join("\n", KERNELS_98260) : REL;
             setStatus("状态：当前内核未匹配所选漏洞链", "#D88F8F");
-            showDialog("当前内核未适配",
-                    chainName + " 只支持以下内核：\n\n" + supported
-                            + "\n\n当前设备内核：\n" + currentKernel());
+            showMessageCard("USB", tr("当前内核未适配", "Kernel not supported"),
+                    chainName + " " + tr("只支持内核版本：", "supports kernel versions: ")
+                            + supportedKernelVersionsForChain(selectedChain)
+                            + "\n\n" + tr("当前设备内核：", "Current kernel: ") + currentKernel());
             return;
         }
         if (!CHAIN_99491.equals(selectedChain) && !isKernelSuReady()) {
             String chainName = cveIdForChain(selectedChain);
             setStatus("状态：" + chainName + " 备用链需要 KernelSU 官方管理器", "#D88F8F");
-            showDialog("备用链需要 KernelSU",
-                    chainName + " 当前只支持 KernelSU 官方管理器。\n\n"
-                            + "请先在「临时 root 管理工具」里选择 KernelSU。");
+            showMessageCard("USB", tr("备用链需要 KernelSU", "KernelSU required"),
+                    chainName + " " + tr("当前只支持 KernelSU 官方管理器。", 
+                    "requires official KernelSU.") + "\n\n"
+                            + tr("请先在「临时 root 管理工具」里选择 KernelSU。",
+                            "Select KernelSU in Temporary root manager first."));
             return;
         }
         final String token = pcManagerToken();
@@ -4252,8 +4350,9 @@ public class MainActivity extends Activity {
                         public void run() {
                             append("[-] 生成电脑端提权包失败: " + err + "\n");
                             setStatus("状态：生成电脑端提权包失败", "#D88F8F");
-                            showDialog("生成失败",
-                                    "无法生成电脑端提权包：\n\n" + err);
+                            showMessageCard("USB", tr("生成失败", "Generation failed"),
+                                    tr("无法生成电脑端提权包：", 
+                                    "Cannot generate the PC root package: ") + err);
                         }
                     });
                 }
@@ -4262,23 +4361,36 @@ public class MainActivity extends Activity {
     }
 
     private void showPairMethodDialog() {
-        try {
-            new AlertDialog.Builder(this)
-                    .setTitle("配对无线调试")
-                    .setItems(new String[]{
-                            "在通知栏输入配对码（自动发现）",
-                            "手动输入 IP / 配对端口 / 配对码"
-                    }, new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface d, int which) {
-                            if (which == 0) startNotificationPairing();
-                            else showPairDialog();
-                        }
-                    })
-                    .setNegativeButton("取消", null)
-                    .show();
-        } catch (Throwable t) {
-            showPairDialog();
-        }
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addSelectorRow(content, false,
+                tr("在通知栏输入配对码", "Enter the code from the notification"),
+                tr("自动发现无线调试配对服务", "Automatically discover the pairing service"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        startNotificationPairing();
+                    }
+                });
+        addSelectorRow(content, false,
+                tr("手动输入 IP / 配对端口 / 配对码",
+                        "Enter IP / pairing port / code manually"),
+                tr("使用系统无线调试里的配对信息",
+                        "Use the pairing details shown by Android"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showPairDialog();
+                    }
+                });
+        showChoiceDialog("WIRELESS", tr("配对无线调试", "Pair wireless debugging"),
+                tr("选择配对方式", "Choose a pairing method"),
+                content, tr("取消", "Cancel"), holder, null);
     }
 
     private void startNotificationPairing() {
@@ -4292,7 +4404,9 @@ public class MainActivity extends Activity {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null && !nm.areNotificationsEnabled()) {
             append("[-] 通知未开启，无法在通知栏输入配对码\n");
-            showDialog("通知未开启", "请允许本 APP 发送通知，或使用手动输入 IP / 端口 / 配对码。");
+            showMessageCard("WIRELESS", tr("通知未开启", "Notifications disabled"),
+                    tr("请允许本 APP 发送通知，或使用手动输入 IP / 端口 / 配对码。",
+                            "Allow notifications for this app, or use manual IP/port/code entry."));
             return;
         }
         beginPairDiscovery();
@@ -4309,7 +4423,10 @@ public class MainActivity extends Activity {
             startNotificationPairing();
         } else {
             append("[-] 没有通知权限\n");
-            showDialog("需要通知权限", "要使用通知栏输入配对码，需要允许通知；也可以选择手动配对。");
+            showMessageCard("WIRELESS", tr("需要通知权限", "Notification permission required"),
+                    tr("要使用通知栏输入配对码，需要允许通知；也可以选择手动配对。",
+                            "Allow notifications to enter the pairing code from the notification "
+                                    + "bar, or use manual pairing."));
         }
     }
 
@@ -4488,26 +4605,42 @@ public class MainActivity extends Activity {
         if (LocalAdb.isConnected()) {
             append("[*] 无线调试已连接\n");
             setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
-            showDialog("已经连接", "当前无线调试已连接，可以直接点「3. 开始提权」。");
+            showMessageCard("WIRELESS", tr("已经连接", "Already connected"),
+                    tr("当前无线调试已连接，可以直接点「3. 开始提权」。",
+                            "Wireless debugging is connected; you can start rooting now."),
+                    C_ACCENT);
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("连接无线调试")
-                .setItems(new String[]{
-                        "自动发现连接端口并连接（推荐）",
-                        "手动输入 IP / 连接端口"
-                }, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        if (which == 0) {
-                            stopPairDiscovery();
-                            beginConnectDiscovery();
-                        } else {
-                            showConnectDialog();
-                        }
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addSelectorRow(content, false,
+                tr("自动发现连接端口", "Auto-discover connection port"),
+                tr("推荐 · 扫描无线调试连接服务",
+                        "Recommended · scan the wireless debugging service"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        stopPairDiscovery();
+                        beginConnectDiscovery();
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                });
+        addSelectorRow(content, false,
+                tr("手动输入 IP / 连接端口", "Enter IP / connection port manually"),
+                tr("连接端口在无线调试主页", "The connection port is on the wireless debugging screen"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showConnectDialog();
+                    }
+                });
+        showChoiceDialog("WIRELESS", tr("连接无线调试", "Connect wireless debugging"),
+                tr("选择连接方式", "Choose a connection method"),
+                content, tr("取消", "Cancel"), holder, null);
     }
 
     private void maybeAutoConnectAfterPair() {
@@ -4659,63 +4792,71 @@ public class MainActivity extends Activity {
 
     private void showConnectDialog() {
         final SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(20);
-        box.setPadding(p, p, p, p);
-        TextView msg = new TextView(this);
-        msg.setText("输入无线调试主页显示的 IP 地址和端口（连接端口，不是配对端口）。"
-                + "首次使用前必须先用「1. 配对无线调试」完成配对。");
-        msg.setTextColor(C_MUTED);
-        msg.setTextSize(12);
-        msg.setLineSpacing(0f, 1.15f);
-        box.addView(msg);
-        final EditText host = addDialogField(box, "IP 地址 / 主机",
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "输入无线调试主页显示的 IP 地址和端口（连接端口，不是配对端口）。"
+                        + "首次使用前必须先用「1. 配对无线调试」完成配对。",
+                "Enter the IP address and port shown on the wireless debugging screen "
+                        + "(the connection port, not the pairing port). Pair with step 1 first."),
+                C_MUTED);
+        final EditText host = addDialogField(content,
+                tr("IP 地址 / 主机", "IP address / host"),
                 sp.getString("adb_host", "127.0.0.1"),
                 "例如 192.168.1.20 或 127.0.0.1",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        final EditText port = addDialogField(box, "连接端口",
+        final EditText port = addDialogField(content,
+                tr("连接端口", "Connection port"),
                 "", "无线调试主页显示的端口",
                 InputType.TYPE_CLASS_NUMBER);
-        new AlertDialog.Builder(this)
-                .setTitle("连接无线调试")
-                .setView(box)
-                .setPositiveButton("连接", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        final String h = host.getText().toString().trim();
-                        final String ps = port.getText().toString().trim();
-                        int pt;
-                        try { pt = Integer.parseInt(ps); } catch (Throwable t) { pt = -1; }
-                        final int connectPort = pt;
-                        if (h.isEmpty() || pt <= 0 || pt > 65535) {
-                            showDialog("输入不完整", "请检查 IP/主机和连接端口。");
-                            return;
-                        }
-                        sp.edit().putString("adb_host", h)
-                                .putString("adb_connect_port", ps).apply();
-                        setStatus("状态：正在连接无线调试…", "#D8B36C");
-                        append("[*] 正在连接无线调试 " + h + ":" + pt + "…\n");
-                        new Thread(new Runnable() {
-                            public void run() {
-                                try {
-                                    boolean ok = LocalAdb.connect(h, connectPort);
-                                    if (ok) {
-                                        append("[*] 无线调试已连接\n");
-                                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
-                                    } else {
-                                        append("[-] 无线调试连接失败（ADB 未接受连接）\n");
-                                        setStatus("状态：连接失败，请检查端口/配对", "#D88F8F");
-                                    }
-                                } catch (Throwable t) {
-                                    append("[-] 连接异常: " + t + "\n");
-                                    setStatus("状态：连接失败，请查看日志", "#D88F8F");
-                                }
-                            }
-                        }).start();
+        addFormButtons(content, holder, tr("连接", "Connect"), new Runnable() {
+            public void run() {
+                submitConnectInputs(holder, host, port, sp);
+            }
+        });
+        showCardDialog("WIRELESS", tr("连接无线调试", "Connect wireless debugging"),
+                tr("填写连接端口信息", "Enter the connection port details"),
+                content, "", null, holder, null, 0.68f);
+    }
+
+    private void submitConnectInputs(final Dialog[] holder, final EditText host,
+                                     final EditText port, final SharedPreferences sp) {
+        final String h = host.getText().toString().trim();
+        final String ps = port.getText().toString().trim();
+        int pt;
+        try { pt = Integer.parseInt(ps); } catch (Throwable t) { pt = -1; }
+        final int connectPort = pt;
+        if (h.isEmpty() || pt <= 0 || pt > 65535) {
+            showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
+                    tr("请检查 IP/主机和连接端口。",
+                            "Check the IP/host and connection port."));
+            return;
+        }
+        if (holder[0] != null) holder[0].dismiss();
+        sp.edit().putString("adb_host", h)
+                .putString("adb_connect_port", ps).apply();
+        setStatus("状态：正在连接无线调试…", "#D8B36C");
+        append("[*] 正在连接无线调试 " + h + ":" + pt + "…\n");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    boolean ok = LocalAdb.connect(h, connectPort);
+                    if (ok) {
+                        append("[*] 无线调试已连接\n");
+                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else {
+                        append("[-] 无线调试连接失败（ADB 未接受连接）\n");
+                        setStatus("状态：连接失败，请检查端口/配对", "#D88F8F");
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                } catch (Throwable t) {
+                    append("[-] 连接异常: " + t + "\n");
+                    setStatus("状态：连接失败，请查看日志", "#D88F8F");
+                }
+            }
+        }).start();
     }
 
     private void setStatus(final String s, final String color) {
@@ -5083,8 +5224,7 @@ public class MainActivity extends Activity {
                     + ": " + preferred + "\n");
         }
         if (!supportsKernel(selectedChain, targetKernelRelease)) {
-            String supported = CHAIN_98260.equals(selectedChain)
-                    ? String.join("\n", KERNELS_98260) : REL;
+            String supported = supportedKernelVersionsForChain(selectedChain);
             setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
             showDialog("当前内核未适配",
                     "当前漏洞链只支持以下内核：\n\n" + supported
