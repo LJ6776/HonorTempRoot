@@ -67,6 +67,7 @@ import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
+import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
     private static final int REQ = 1001;
@@ -231,7 +232,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private TextView log, status, statusLabel;
+    private TextView log, status, statusLabel, channelStatus;
     private LinearLayout successHero;
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport, selinuxValue;
     private TextView chainTime;
@@ -249,6 +250,7 @@ public class MainActivity extends Activity {
     private String selectedChain = CHAIN_99491;
     private Button runBtn, checkBtn, permBtn, cleanBtn;
     private boolean pendingStartPair;
+    private Shizuku.OnRequestPermissionResultListener shizukuPermissionListener;
     private volatile boolean rootProbeRunning;
     private long lastRootProbeTime;
     private long lastLocalAdbProbeTime;
@@ -380,6 +382,23 @@ public class MainActivity extends Activity {
         lastPairResultTime = bootPrefs.getLong("pair_result_time", 0);
         loadManagers();
         buildUi();
+        shizukuPermissionListener = new Shizuku.OnRequestPermissionResultListener() {
+            public void onRequestPermissionResult(final int requestCode,
+                                                  final int grantResult) {
+                if (requestCode != REQ) return;
+                ui.post(new Runnable() {
+                    public void run() {
+                        append((grantResult == PackageManager.PERMISSION_GRANTED
+                                ? "[*] Shizuku 授权已允许\n"
+                                : "[-] Shizuku 授权被拒绝\n"));
+                        refreshShizukuPermissionStatus();
+                    }
+                });
+            }
+        };
+        try {
+            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
+        } catch (Throwable ignored) {}
         String kernel = currentKernel();
         if (Shell.isAdb()) {
             if (LocalAdb.isConnected()) {
@@ -420,6 +439,10 @@ public class MainActivity extends Activity {
             }
         }
         maybeAutoConnectAfterPair();
+        if (Shell.getMode() == Shell.MODE_SHIZUKU && status != null
+                && status.getText().toString().contains("等待 Shizuku 授权弹窗")) {
+            refreshShizukuPermissionStatus();
+        }
         probeRootState();
         refreshSelinuxStatus();
     }
@@ -428,6 +451,11 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         stopPairDiscovery();
         stopConnectDiscovery();
+        try {
+            if (shizukuPermissionListener != null) {
+                Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
+            }
+        } catch (Throwable ignored) {}
         if (execDialog != null) {
             try { execDialog.dismiss(); } catch (Throwable ignored) {}
             cleanupExecDialog();
@@ -1055,6 +1083,11 @@ public class MainActivity extends Activity {
         if (successHero != null) successHero.setVisibility(View.VISIBLE);
         if (statusLabel != null) statusLabel.setVisibility(View.GONE);
         if (status != null) status.setVisibility(View.GONE);
+        if (channelStatus != null) {
+            channelStatus.setText(tr("临时 root 已生效（仅本次开机）",
+                    "Temporary root active (this boot only)"));
+            channelStatus.setTextColor(C_ACCENT);
+        }
         String boot = readBootId();
         if (!boot.isEmpty()) {
             getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
@@ -1208,6 +1241,11 @@ public class MainActivity extends Activity {
             if (successHero != null) successHero.setVisibility(View.VISIBLE);
             if (statusLabel != null) statusLabel.setVisibility(View.GONE);
             if (status != null) status.setVisibility(View.GONE);
+            if (channelStatus != null) {
+                channelStatus.setText(tr("临时 root 已生效（仅本次开机）",
+                        "Temporary root active (this boot only)"));
+                channelStatus.setTextColor(C_ACCENT);
+            }
         }
     }
 
@@ -2068,8 +2106,19 @@ public class MainActivity extends Activity {
 
     private void startSelfAdapt() {
         append("\n--- " + tr("自助适配", "Self-adapt") + " ---\n");
-        Toast.makeText(this, tr("正在尝试提取当前 boot…", "Trying to extract current boot…"),
-                Toast.LENGTH_SHORT).show();
+        setStatus("状态：正在提取当前 boot.img…", "#D8B36C");
+        final Dialog[] progress = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int cp = dp(16);
+        content.setPadding(cp, dp(4), cp, dp(8));
+        addCallout(content, tr(
+                "正在读取当前槽位 boot.img，并生成 adapt-info.json 与 SHA-256，请稍候。",
+                "Reading the current slot boot.img and creating adapt-info.json "
+                        + "with its SHA-256. Please wait."), C_MUTED);
+        showCardDialog("SELF-ADAPT", tr("正在提取", "Extracting"),
+                tr("当前槽位 boot.img", "Current slot boot.img"),
+                content, "", null, progress, null, 0.40f);
         ui.postDelayed(new Runnable() {
             public void run() {
                 new Thread(new Runnable() {
@@ -2114,6 +2163,10 @@ public class MainActivity extends Activity {
                                     + "EOF\n");
                             ui.post(new Runnable() {
                                 public void run() {
+                                    if (progress[0] != null) {
+                                        try { progress[0].dismiss(); } catch (Throwable ignored) {}
+                                    }
+                                    setStatus("状态：适配资料已生成", "#A8D5BA");
                                     append("[*] " + tr("已保存", "Saved") + ": " + base + "\n");
                                     final Dialog[] holder = new Dialog[1];
                                     LinearLayout content = new LinearLayout(MainActivity.this);
@@ -2141,6 +2194,10 @@ public class MainActivity extends Activity {
                         } else {
                             ui.post(new Runnable() {
                                 public void run() {
+                                    if (progress[0] != null) {
+                                        try { progress[0].dismiss(); } catch (Throwable ignored) {}
+                                    }
+                                    setStatus("状态：boot 提取失败", "#D88F8F");
                                     append("[-] " + tr("boot 提取失败", "boot extraction failed")
                                             + ": " + firstLine(out) + "\n");
                                     final Dialog[] holder = new Dialog[1];
@@ -2407,6 +2464,28 @@ public class MainActivity extends Activity {
                         + "pair with the code, then enter the connect port to run without Shizuku.\n"
                         + "USB debugging: copy the command and run it on the PC over USB ADB; "
                         + "Shizuku is not required."));
+
+        TextView chStatusLabel = new TextView(this);
+        chStatusLabel.setText(tr("当前状态", "Current status"));
+        chStatusLabel.setTextColor(C_MUTED);
+        chStatusLabel.setTextSize(10);
+        chStatusLabel.setLetterSpacing(0.1f);
+        chStatusLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        chStatusLabel.setPadding(0, dp(4), 0, dp(6));
+        chcard.addView(chStatusLabel);
+
+        channelStatus = new TextView(this);
+        channelStatus.setText(tr("等待操作", "Waiting"));
+        channelStatus.setTextColor(C_MUTED);
+        channelStatus.setTextSize(13);
+        channelStatus.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        channelStatus.setPadding(dp(14), dp(12), dp(14), dp(12));
+        channelStatus.setBackground(rounded(C_ROW, C_STROKE, 16));
+        LinearLayout.LayoutParams cslp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        cslp.bottomMargin = dp(10);
+        chcard.addView(channelStatus, cslp);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -4869,15 +4948,23 @@ public class MainActivity extends Activity {
         ui.post(new Runnable() {
             public void run() {
                 String text = s.startsWith("状态：") ? s.substring(3) : s;
-                status.setText(text);
+                int textColor;
                 if ("#A8D5BA".equals(color)) {
-                    status.setTextColor(C_ACCENT);
+                    textColor = C_ACCENT;
                 } else if ("#D8B36C".equals(color)) {
-                    status.setTextColor(C_WARN);
+                    textColor = C_WARN;
                 } else if ("#D88F8F".equals(color)) {
-                    status.setTextColor(C_RED);
+                    textColor = C_RED;
                 } else {
-                    status.setTextColor(Color.parseColor(color));
+                    textColor = Color.parseColor(color);
+                }
+                if (status != null) {
+                    status.setText(text);
+                    status.setTextColor(textColor);
+                }
+                if (channelStatus != null) {
+                    channelStatus.setText(text);
+                    channelStatus.setTextColor(textColor);
                 }
             }
         });
@@ -5142,6 +5229,18 @@ public class MainActivity extends Activity {
         if (s == null) return "";
         int i = s.indexOf('\n');
         return (i >= 0 ? s.substring(0, i) : s).trim();
+    }
+
+    private void refreshShizukuPermissionStatus() {
+        if (Shell.getMode() != Shell.MODE_SHIZUKU) return;
+        if (!Shz.pingOK()) {
+            setStatus("状态：Shizuku 未运行，请先启动 Shizuku", "#D88F8F");
+        } else if (!Shz.permGranted()) {
+            setStatus("状态：已连上 Shizuku，但未授权，请点第 2 步", "#D8B36C");
+        } else {
+            setReadyStatus();
+            probeRootState();
+        }
     }
 
     private void check() {
