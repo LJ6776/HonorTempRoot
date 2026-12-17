@@ -66,6 +66,7 @@ import java.text.SimpleDateFormat;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -273,7 +274,7 @@ public class MainActivity extends Activity {
     private TextView rootStatsText;
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport, selinuxValue;
     private TextView chainTime;
-    private TextView kernelValue;
+    private TextView kernelValue, uptimeValue, bootloaderValue, rootStatusValue;
     private TextView quickModelValue;
     private TextView quickModelCaption;
     private TextView settingsLogPath;
@@ -425,6 +426,7 @@ public class MainActivity extends Activity {
         loadManagers();
         buildUi();
         refreshRootStatsCard();
+        refreshDeviceStatuses();
         shizukuPermissionListener = new Shizuku.OnRequestPermissionResultListener() {
             public void onRequestPermissionResult(final int requestCode,
                                                   final int grantResult) {
@@ -472,6 +474,7 @@ public class MainActivity extends Activity {
         restoreRootSuccessHero();
         probeRootState();
         refreshSelinuxStatus();
+        refreshDeviceStatuses();
     }
 
     @Override
@@ -596,14 +599,7 @@ public class MainActivity extends Activity {
         if (slot.isEmpty()) {
             return tr("未知（非 A/B 或读取失败）", "Unknown (non-A/B or unreadable)");
         }
-        String suffix = slot.toLowerCase(Locale.ROOT);
-        String boot = "boot_" + suffix + ".img";
-        String initBoot = "init_boot_" + suffix + ".img";
-        String vendorBoot = "vendor_boot_" + suffix + ".img";
-        return tr(slot + " 槽\n" + boot + "\n" + initBoot + "\n" + vendorBoot
-                        + "\nvmlinux.btf（两槽共用）\nkernel-config.gz（两槽共用）",
-                "Slot " + slot + "\n" + boot + "\n" + initBoot + "\n" + vendorBoot
-                        + "\nvmlinux.btf (shared)\nkernel-config.gz (shared)");
+        return tr(slot + " 槽", "Slot " + slot);
     }
 
     private static String deviceName() {
@@ -937,6 +933,113 @@ public class MainActivity extends Activity {
         return valueView;
     }
 
+    private static String systemProperty(String name) {
+        Process p = null;
+        BufferedReader r = null;
+        try {
+            p = new ProcessBuilder("/system/bin/getprop", name)
+                    .redirectErrorStream(true).start();
+            r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
+            String line = r.readLine();
+            p.waitFor(2, TimeUnit.SECONDS);
+            return line == null ? "" : line.trim();
+        } catch (Throwable ignored) {
+            return "";
+        } finally {
+            try { if (r != null) r.close(); } catch (Throwable ignored) {}
+            try { if (p != null) p.destroy(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private String securityPatchValue() {
+        String value = Build.VERSION.SECURITY_PATCH;
+        if (value == null || value.trim().isEmpty()) {
+            value = systemProperty("ro.build.version.security_patch");
+        }
+        return value == null || value.trim().isEmpty() ? "—" : value.trim();
+    }
+
+    private String basebandValue() {
+        String raw = Build.getRadioVersion();
+        if (raw == null || raw.trim().isEmpty()) {
+            raw = systemProperty("gsm.version.baseband");
+        }
+        if (raw == null || raw.trim().isEmpty() || "unknown".equalsIgnoreCase(raw.trim())) {
+            return "—";
+        }
+        LinkedHashSet<String> parts = new LinkedHashSet<>();
+        for (String part : raw.split("\\s*,\\s*")) {
+            if (!part.trim().isEmpty()) parts.add(part.trim());
+        }
+        return parts.isEmpty() ? "—" : String.join(", ", parts);
+    }
+
+    private String formatUptimeHuman(long sec) {
+        if (sec < 0) sec = 0;
+        long days = sec / 86400;
+        long hours = (sec % 86400) / 3600;
+        long minutes = (sec % 3600) / 60;
+        long seconds = sec % 60;
+        if (days > 0) {
+            return tr(days + " 天 " + hours + " 小时 " + minutes + " 分",
+                    days + "d " + hours + "h " + minutes + "m");
+        }
+        if (hours > 0) {
+            return tr(hours + " 小时 " + minutes + " 分",
+                    hours + "h " + minutes + "m");
+        }
+        if (minutes > 0) {
+            return tr(minutes + " 分", minutes + "m");
+        }
+        return tr(seconds + " 秒", seconds + "s");
+    }
+
+    private String detectBootloaderStatus() {
+        String locked = systemProperty("ro.boot.flash.locked");
+        String state = systemProperty("ro.boot.verifiedbootstate");
+        String suffix = state.isEmpty() ? "" : " · " + state;
+        if ("1".equals(locked)) return tr("已锁定" + suffix, "Locked" + suffix);
+        if ("0".equals(locked)) return tr("已解锁" + suffix, "Unlocked" + suffix);
+        if ("orange".equals(state)) return tr("已解锁 · orange", "Unlocked · orange");
+        if ("green".equals(state) || "yellow".equals(state)) {
+            return tr("已锁定 · " + state, "Locked · " + state);
+        }
+        if ("red".equals(state)) {
+            return tr("校验失败 · red", "Verification failed · red");
+        }
+        return tr("未知", "Unknown");
+    }
+
+    private void refreshDeviceStatuses() {
+        if (bootloaderValue == null && rootStatusValue == null && uptimeValue == null) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final String bootloader = detectBootloaderStatus();
+                final boolean rooted = isTempRootActive();
+                final String uptime = formatUptimeHuman(
+                        SystemClock.elapsedRealtime() / 1000);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (bootloaderValue != null) {
+                            boolean unlocked = bootloader.contains("已解锁")
+                                    || bootloader.contains("Unlocked")
+                                    || bootloader.contains("orange");
+                            bootloaderValue.setTextColor(unlocked ? C_ACCENT : C_TEXT);
+                            bootloaderValue.setText(bootloader);
+                        }
+                        if (rootStatusValue != null) {
+                            rootStatusValue.setTextColor(rooted ? C_ACCENT : C_MUTED);
+                            rootStatusValue.setText(rooted
+                                    ? tr("已获取临时 root", "Temporary root active")
+                                    : tr("未获取临时 root", "Temporary root not active"));
+                        }
+                        if (uptimeValue != null) uptimeValue.setText(uptime);
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void refreshSelinuxStatus() {
         if (selinuxValue == null) return;
         new Thread(new Runnable() {
@@ -1241,6 +1344,7 @@ public class MainActivity extends Activity {
             getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                     .putString("root_success_boot", boot).apply();
         }
+        refreshDeviceStatuses();
     }
 
     private void showRootResultCard(final boolean already, final String pkg,
@@ -3582,6 +3686,20 @@ public class MainActivity extends Activity {
         kernelValue = addInfoRow(infoCard, "ic_info_chip",
                 tr("内核版本", "Kernel version"),
                 currentKernel(), C_TEXT, true);
+        addInfoRow(infoCard, "ic_info_shield", tr("安全补丁", "Security patch"),
+                securityPatchValue(), C_TEXT, true);
+        addInfoRow(infoCard, "ic_info_phone", tr("基带", "Baseband"),
+                basebandValue(), C_TEXT, true);
+        uptimeValue = addInfoRow(infoCard, "ic_info_android",
+                tr("开机时长", "Uptime"),
+                formatUptimeHuman(SystemClock.elapsedRealtime() / 1000),
+                C_TEXT, true);
+        bootloaderValue = addInfoRow(infoCard, "ic_info_shield",
+                tr("Bootloader 状态", "Bootloader status"),
+                tr("检测中…", "Checking…"), C_MUTED, true);
+        rootStatusValue = addInfoRow(infoCard, "ic_success_check",
+                tr("Root 状态", "Root status"),
+                tr("检测中…", "Checking…"), C_MUTED, true);
         addInfoRow(infoCard, "ic_info_android", tr("系统版本", "System version"),
                 Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
                 C_TEXT, true);
