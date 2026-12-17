@@ -1015,6 +1015,7 @@ public class MainActivity extends Activity {
             public void run() {
                 final String bootloader = detectBootloaderStatus();
                 final boolean rooted = isTempRootActive();
+                final boolean ksuLoaded = !rooted && isKsuModuleLoaded();
                 final String uptime = formatUptimeHuman(
                         SystemClock.elapsedRealtime() / 1000);
                 ui.post(new Runnable() {
@@ -1027,10 +1028,15 @@ public class MainActivity extends Activity {
                             bootloaderValue.setText(bootloader);
                         }
                         if (rootStatusValue != null) {
-                            rootStatusValue.setTextColor(rooted ? C_ACCENT : C_MUTED);
+                            rootStatusValue.setTextColor(rooted ? C_ACCENT
+                                    : (ksuLoaded ? C_WARN : C_MUTED));
                             rootStatusValue.setText(rooted
                                     ? tr("已获取临时 root", "Temporary root active")
-                                    : tr("未获取临时 root", "Temporary root not active"));
+                                    : (ksuLoaded
+                                            ? tr("KSU 已加载，但 su 不可用（需重启）",
+                                                    "KSU loaded, but su is unavailable (reboot)")
+                                            : tr("未获取临时 root",
+                                                    "Temporary root not active")));
                         }
                         if (uptimeValue != null) uptimeValue.setText(uptime);
                     }
@@ -2613,17 +2619,21 @@ public class MainActivity extends Activity {
     }
 
     private boolean isTempRootActive() {
+        if (Shell.ready()) {
+            String id = Shell.exec("su -c id 2>&1");
+            return id.contains("uid=0");
+        }
+        return false;
+    }
+
+    private boolean isKsuModuleLoaded() {
         if (rootModuleLoadedNow()) return true;
         if (Shell.ready()) {
             String modules = Shell.exec("grep -E '^(kernelsu|sukisu|ksu|apatch|magisk) '"
                     + " /proc/modules 2>/dev/null");
-            if (modules.contains("kernelsu") || modules.contains("sukisu")
+            return modules.contains("kernelsu") || modules.contains("sukisu")
                     || modules.contains("apatch") || modules.contains("magisk")
-                    || modules.contains("ksu ")) {
-                return true;
-            }
-            String id = Shell.exec("su -c id 2>&1");
-            return id.contains("uid=0");
+                    || modules.contains("ksu ");
         }
         return false;
     }
