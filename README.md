@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.67 (68)`
+当前版本：`v1.68 (69)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -51,8 +51,8 @@
 - 电源操作会进一步尝试临时 root；若 Shizuku 正在运行但尚未授权，会先请求授权，授权成功后自动继续原先的电源操作。
 - 主界面设备信息新增“启动槽位”行，动态读取 `ro.boot.slot_suffix`，并在当前槽位下显示 `boot_x.img`、`init_boot_x.img`、`vendor_boot_x.img`；数据库中的本机镜像文件也会按实际启动槽位标注。
 - 主界面新增“使用流程”卡片，按“准备 → 1 选择机型和内核 → 2 确认漏洞链 → 3 完成运行通道 → 4 开始提权”排序；管理器卡片移到流程前，通道内部不再使用 1/2/3 嵌套编号。
-- 数据库概览在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”，可查看并下载 A/B 两槽的 `boot`、`init_boot`、`vendor_boot` 镜像；文件托管在 [device-resources-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1)。
-- 本机镜像文件弹窗新增“查看使用说明”，说明三个分区的用途、永久 root 打补丁方式、恢复注意事项和刷错风险。
+- 数据库概览在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”，可查看并下载 A/B 两槽的 `boot`、`init_boot`、`vendor_boot` 镜像，以及两槽共用的 `vmlinux.btf`、`kernel-config.gz`；文件托管在 [device-resources-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1)。
+- 本机镜像文件弹窗新增“查看使用说明”，说明三个分区以及 BTF/内核配置的用途、永久 root 打补丁方式、恢复注意事项和刷错风险；并明确 BTF/内核配置不是可刷写镜像。
 - “本机镜像文件”入口仅在机型 AAP-AN00、系统指纹与当前内核完全匹配时显示；其他机型或系统/内核不匹配时隐藏。
 - “适配手机”提取过程中显示同风格的进行中卡片，成功/失败结果仍使用卡片弹窗。
 - 关于页面内包含检查更新和 GitHub 项目按钮。
@@ -85,13 +85,15 @@
 
 ## 设备镜像文件使用说明
 
-`device-resources-v1` Release 中的 6 个文件是荣耀 WIN（AAP-AN00）A/B 两槽的原始镜像；当前设备启动 **B 槽**，A 槽为备用槽，当前两槽内容一致。它们**不是已经打好永久 root 补丁的镜像**。
+`device-resources-v1` Release 中的 6 个分区影像是荣耀 WIN（AAP-AN00）A/B 两槽的原始镜像；当前设备启动 **B 槽**，A 槽为备用槽，当前两槽内容一致。它们**不是已经打好永久 root 补丁的镜像**。另附两槽共用的 `vmlinux.btf` 和 `kernel-config.gz`，它们不是可刷写镜像，只用于在手机端生成临时 root 的 profile / ko-syms 适配资料。
 
 ### 文件作用
 
 - `boot_b.img`：B 槽 boot 分区镜像，包含内核和启动数据；用于备份、恢复，或按永久 root 工具说明作为打补丁的基础镜像。
 - `init_boot_b.img`：B 槽 init_boot 镜像，包含通用 ramdisk；部分 Android 13+ 设备的永久 root 方案会修改该分区，具体以工具实际检测为准。
 - `vendor_boot_b.img`：B 槽 vendor_boot 镜像，包含厂商 ramdisk/DTB 等；通常不是 root 补丁目标，主要用于恢复、分析和救砖。
+- `vmlinux.btf`：当前内核的 BTF 类型信息，不是可刷写镜像；用于配合 `boot.img` 生成临时 root 的 `profile` / `ko-syms` 适配资料。
+- `kernel-config.gz`：当前内核配置，不是可刷写镜像；用于生成适配资料时判断内核配置项。
 - A 槽文件与 B 槽文件对应；文件名中的 `_a` / `_b` 必须与实际槽位一致。
 
 ### 使用前必须确认
