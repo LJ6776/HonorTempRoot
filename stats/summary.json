@@ -1,14 +1,4 @@
 {
-  "updated": "2026-12-17 22:50:00",
-  "devices": {
-    "testdevice|6.12.58-android16-6-g142ddad31e60-abogki576095858-4k": {
-      "model": "HONOR AAP-AN00",
-      "modelCode": "AAP-AN00",
-      "kernel": "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k",
-      "attempts": 2,
-      "successes": 1,
-      "appVersion": "1.80",
-      "updated": "2026-12-17 22:52:00"
-    }
-  }
+  "updated": "2026-12-17 22:55:00",
+  "devices": {}
 }
