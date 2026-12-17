@@ -2037,6 +2037,14 @@ public class MainActivity extends Activity {
                         + "permanent root images. Use them only for backup/restore, or as "
                         + "the base image for patching according to the official tool docs."),
                 C_WARN);
+        addCallout(content, tr(
+                "未解锁 bootloader 时不要刷入修补过的 boot / init_boot 等未签名镜像。"
+                        + "bootloader 校验会失败，可能导致无法开机；严重时需要救砖或送修，个别机型可能永久变砖。",
+                "Do not flash patched boot / init_boot or other unsigned images while the "
+                        + "bootloader is locked. Boot verification will fail, which can make the "
+                        + "device unbootable; recovery may require rescue flashing or service, and "
+                        + "some devices can be permanently bricked."),
+                C_WARN);
         addSection(content, tr("分别是什么", "What each image is for"));
         addNote(content, tr(
                 "boot_x.img：boot 分区镜像，包含内核和启动数据。\n"
@@ -2066,11 +2074,14 @@ public class MainActivity extends Activity {
         addNote(content, tr(
                 "必须是同一机型、同一系统指纹、同一内核。当前启动 " + currentSlot
                         + " 槽；" + otherSlot + " 槽为备用槽，A/B 槽不要混刷。"
-                        + "确认 bootloader 已解锁；解锁可能清除数据并失去保修。",
+                        + "确认 bootloader 已解锁；未解锁时刷入修补镜像会校验失败，可能导致无法开机/变砖。"
+                        + "解锁可能清除数据并失去保修。",
                 "Use only on the same model, system fingerprint, and kernel. This device "
                         + "boots from slot " + currentSlot + "; slot " + otherSlot
                         + " is backup. Do not mix A/B slots. Confirm the bootloader is "
-                        + "unlocked; unlocking may wipe data and void the warranty."));
+                        + "unlocked; flashing a patched image while locked fails verification "
+                        + "and can make the device unbootable/bricked. Unlocking may wipe data "
+                        + "and void the warranty."));
         addSection(content, tr("永久 root 与恢复", "Permanent root and restore"));
         addNote(content, tr(
                 "临时 root 不需要刷这些镜像。永久 root 请按 KernelSU / APatch 官方文档，"
