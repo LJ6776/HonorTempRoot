@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     private static final int REQ = 1001;
     private static final int REQ_NOTIF = 1002;
     private static final int REQ_LOG_DIR = 1003;
+    private static final int REQ_BOOT_IMG = 1004;
     private static final String NSD_PAIR_TYPE = "_adb-tls-pairing._tcp.";
     private static final String NSD_CONNECT_TYPE = "_adb-tls-connect._tcp.";
     private static final String WORK = "/data/local/tmp/cve99491";
@@ -2477,6 +2478,24 @@ public class MainActivity extends Activity {
         addStepRow(content, "3", tr("保存适配资料", "Save adaptation data"),
                 tr("下载适配环境后生成临时 root 适配资料",
                         "Download the adaptation runtime and generate temporary-root data"));
+        Button localBoot = makeButton(tr("选择本地 boot.img", "Choose local boot.img"),
+                C_BTN, C_TEXT);
+        localBoot.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) {
+                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+                pickLocalBootImage();
+            }
+        });
+        content.addView(localBoot, dialogButtonParams());
+        addCallout(content, tr(
+                "未 root 或读取分区失败时，可以选择当前设备对应的本地 boot.img；"
+                        + "BTF 和内核配置会从当前设备读取。boot.img 必须与当前系统/内核匹配。",
+                "If the device is not rooted or partition reads fail, choose the matching local "
+                        + "boot.img for this device; BTF and kernel config are read from the "
+                        + "current device. The boot.img must match the current system/kernel."),
+                C_MUTED);
         addCallout(content, tr(
                 "Shizuku 只有 shell 权限；未完成临时 root 时，读取 boot、init_boot、vendor_boot 分区可能失败。",
                 "Shizuku has shell-only privileges; reading boot, init_boot, or vendor_boot "
@@ -2507,6 +2526,19 @@ public class MainActivity extends Activity {
                 view.setText(text);
             }
         });
+    }
+
+    private void pickLocalBootImage() {
+        try {
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            picker.addCategory(Intent.CATEGORY_OPENABLE);
+            picker.setType("*/*");
+            picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(picker, REQ_BOOT_IMG);
+        } catch (Throwable t) {
+            showMessageCard("FILES", tr("无法打开文件选择器", "Cannot open file picker"),
+                    String.valueOf(t));
+        }
     }
 
     private boolean adaptRuntimeInstalled() {
@@ -2705,6 +2737,250 @@ public class MainActivity extends Activity {
             return line;
         }
         return "";
+    }
+
+    private void startSelfAdaptFromLocalBoot(final Uri uri) {
+        append("\n--- " + tr("本地 boot.img 适配", "Local boot.img adaptation") + " ---\n");
+        setStatus("状态：正在读取本地 boot.img…", "#D8B36C");
+        final Dialog[] progress = new Dialog[1];
+        LinearLayout progressContent = new LinearLayout(this);
+        progressContent.setOrientation(LinearLayout.VERTICAL);
+        int cp = dp(16);
+        progressContent.setPadding(cp, dp(4), cp, dp(8));
+        addCallout(progressContent, tr(
+                "正在读取本地 boot.img，并收集当前设备的 BTF/内核配置，随后生成 profile 与 ko-syms。",
+                "Reading the local boot.img and current device BTF/kernel config, then "
+                        + "generating profile and ko-syms."), C_MUTED);
+        final TextView progressStatus = new TextView(this);
+        progressStatus.setText(tr("准备复制 boot.img…", "Preparing to copy boot.img…"));
+        progressStatus.setTextColor(C_ACCENT);
+        progressStatus.setTextSize(11);
+        progressStatus.setLineSpacing(0f, 1.2f);
+        progressStatus.setPadding(0, dp(8), 0, 0);
+        progressContent.addView(progressStatus);
+        showCardDialog("SELF-ADAPT", tr("本地 boot.img 适配", "Local boot.img adaptation"),
+                tr("从本地文件生成 profile / ko-syms", "Generate profile / ko-syms from a local file"),
+                progressContent, "", null, progress, null, 0.40f);
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                new Thread(new Runnable() {
+                    public void run() {
+                        final String base = "/sdcard/Download/DSH-Go/自助适配/"
+                                + Build.MODEL + "/" + currentKernel();
+                        String bootName = "boot_import.img";
+                        boolean bootOk = false;
+                        boolean hasBtf = false;
+                        boolean hasCfg = false;
+                        String bootHash = "";
+                        String btfHash = "";
+                        String cfgHash = "";
+                        String[] gen = {"", "", ""};
+                        String error = "";
+                        try {
+                            File dir = getExternalFilesDir(null);
+                            if (dir == null) throw new IllegalStateException("无法获取外部文件目录");
+                            File tmp = new File(dir, "import-boot.img");
+                            updateAdaptProgress(progressStatus,
+                                    tr("正在复制本地 boot.img…", "Copying local boot.img…"));
+                            InputStream in = null;
+                            FileOutputStream out = null;
+                            try {
+                                in = getContentResolver().openInputStream(uri);
+                                if (in == null) throw new IllegalStateException("无法读取所选文件");
+                                out = new FileOutputStream(tmp);
+                                byte[] buf = new byte[65536];
+                                int n;
+                                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                            } finally {
+                                try { if (in != null) in.close(); } catch (Throwable ignored) {}
+                                try { if (out != null) out.close(); } catch (Throwable ignored) {}
+                            }
+                            Shell.exec("mkdir -p '" + base + "'");
+                            String cpOut = Shell.exec("cp '" + tmp.getAbsolutePath()
+                                    + "' '" + base + "/" + bootName
+                                    + "' && test -s '" + base + "/" + bootName
+                                    + "' && echo __BOOT_IMPORT_OK__");
+                            if (!cpOut.contains("__BOOT_IMPORT_OK__")) {
+                                throw new IllegalStateException("复制 boot.img 到适配目录失败");
+                            }
+                            bootOk = true;
+                            String hashLine = firstLine(Shell.exec(
+                                    "sha256sum '" + base + "/" + bootName + "' 2>/dev/null"));
+                            bootHash = hashLine.length() > 64
+                                    ? hashLine.substring(0, 64) : hashLine;
+                            updateAdaptProgress(progressStatus,
+                                    tr("正在收集 vmlinux.btf 与内核配置…",
+                                            "Collecting vmlinux.btf and kernel config…"));
+                            String btfPath = base + "/vmlinux.btf";
+                            String cfgPath = base + "/kernel-config.gz";
+                            Shell.exec("(su -c 'cat /sys/kernel/btf/vmlinux > \"" + btfPath
+                                    + "\"' 2>&1 || cat /sys/kernel/btf/vmlinux > \"" + btfPath
+                                    + "\" 2>&1)");
+                            boolean btfOk = Shell.exec("test -s '" + btfPath + "' && echo OK")
+                                    .contains("OK");
+                            if (btfOk) {
+                                String line = firstLine(Shell.exec("sha256sum '" + btfPath
+                                        + "' 2>/dev/null"));
+                                btfHash = line.length() > 64 ? line.substring(0, 64) : line;
+                            }
+                            Shell.exec("(su -c 'cat /proc/config.gz > \"" + cfgPath
+                                    + "\"' 2>&1 || cat /proc/config.gz > \"" + cfgPath
+                                    + "\" 2>&1)");
+                            boolean cfgOk = Shell.exec("test -s '" + cfgPath + "' && echo OK")
+                                    .contains("OK");
+                            if (cfgOk) {
+                                String line = firstLine(Shell.exec("sha256sum '" + cfgPath
+                                        + "' 2>/dev/null"));
+                                cfgHash = line.length() > 64 ? line.substring(0, 64) : line;
+                            }
+                            hasBtf = btfOk;
+                            hasCfg = cfgOk;
+                            if (hasBtf && hasCfg) {
+                                gen = generateAdaptFiles(base, bootName, hasBtf, hasCfg,
+                                        progressStatus);
+                            } else {
+                                gen[2] = "未读取到 vmlinux.btf 或 kernel-config.gz";
+                            }
+                            String info = "{\n"
+                                    + "  \"model\": \"" + Build.MODEL + "\",\n"
+                                    + "  \"device\": \"" + deviceName() + "\",\n"
+                                    + "  \"kernel\": \"" + currentKernel() + "\",\n"
+                                    + "  \"source\": \"local_boot_img\",\n"
+                                    + "  \"boot_image\": \"" + bootName + "\",\n"
+                                    + "  \"boot_sha256\": \"" + bootHash + "\",\n"
+                                    + "  \"btf_image\": \"" + (hasBtf ? "vmlinux.btf" : "") + "\",\n"
+                                    + "  \"btf_sha256\": \"" + (hasBtf ? btfHash : "") + "\",\n"
+                                    + "  \"kernel_config_image\": \"" + (hasCfg ? "kernel-config.gz" : "") + "\",\n"
+                                    + "  \"kernel_config_sha256\": \"" + (hasCfg ? cfgHash : "") + "\",\n"
+                                    + "  \"generated_profile\": " + (!gen[0].isEmpty()) + ",\n"
+                                    + "  \"generated_syms\": " + (!gen[1].isEmpty()) + "\n"
+                                    + "}\n";
+                            writeShellFile(base + "/adapt-info.json", info);
+                            String readme = tr(
+                                    "本地 boot.img 适配资料：\n\n"
+                                            + bootName + "：用户提供的 boot.img。\n"
+                                            + (hasBtf ? "vmlinux.btf：从当前设备读取的 BTF。\n" : "")
+                                            + (hasCfg ? "kernel-config.gz：从当前设备读取的内核配置。\n" : "")
+                                            + (gen[0].isEmpty()
+                                                    ? "未生成 profile/ko-syms：" + gen[2] + "\n"
+                                                    : "profile.json / ko-syms.txt：本次生成的临时 root 适配资料。\n")
+                                            + "注意：boot.img 必须与当前系统/内核匹配；生成的适配资料仅用于临时 root。\n",
+                                    "Local boot.img adaptation files:\n\n"
+                                            + bootName + ": user-provided boot.img.\n"
+                                            + (hasBtf ? "vmlinux.btf: BTF read from the current device.\n" : "")
+                                            + (hasCfg ? "kernel-config.gz: current kernel config read from device.\n" : "")
+                                            + (gen[0].isEmpty()
+                                                    ? "profile/ko-syms not generated: " + gen[2] + "\n"
+                                                    : "profile.json / ko-syms.txt: generated temporary-root data.\n")
+                                            + "Note: boot.img must match the current system/kernel; the "
+                                            + "adaptation data is only for temporary root.\n");
+                            writeShellFile(base + "/README.txt", readme);
+                        } catch (Throwable t) {
+                            error = t.toString();
+                        }
+                        final boolean bootOkFinal = bootOk;
+                        final boolean hasBtfFinal = hasBtf;
+                        final boolean hasCfgFinal = hasCfg;
+                        final String[] genFinal = gen;
+                        final String errorFinal = error;
+                        final String bootNameFinal = bootName;
+                        final String bootHashFinal = bootHash;
+                        final String btfHashFinal = btfHash;
+                        final String cfgHashFinal = cfgHash;
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (progress[0] != null) {
+                                    try { progress[0].dismiss(); } catch (Throwable ignored) {}
+                                }
+                                if (bootOkFinal) {
+                                    if (!genFinal[0].isEmpty() && !genFinal[1].isEmpty()) {
+                                        rememberGeneratedAdapt(currentKernel(), base);
+                                        selectedChain = CHAIN_99491;
+                                        getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                                                .edit()
+                                                .putString("chain", selectedChain)
+                                                .apply();
+                                        updateQuickModel();
+                                        refreshChainRows();
+                                    }
+                                    setStatus("状态：本地 boot.img 适配资料已生成", "#A8D5BA");
+                                    append("[*] " + tr("已保存", "Saved") + ": " + base + "\n");
+                                    final Dialog[] holder = new Dialog[1];
+                                    LinearLayout content = new LinearLayout(MainActivity.this);
+                                    content.setOrientation(LinearLayout.VERTICAL);
+                                    int cp = dp(16);
+                                    content.setPadding(cp, dp(4), cp, dp(8));
+                                    addPathBlock(content, tr("保存目录", "Saved directory"), base);
+                                    addFileRow(content, bootNameFinal,
+                                            tr("本地 boot.img", "local boot.img"));
+                                    if (hasBtfFinal) {
+                                        addFileRow(content, "vmlinux.btf",
+                                                tr("当前内核 BTF", "current kernel BTF"));
+                                    }
+                                    if (hasCfgFinal) {
+                                        addFileRow(content, "kernel-config.gz",
+                                                tr("当前内核配置", "current kernel config"));
+                                    }
+                                    if (!genFinal[0].isEmpty()) {
+                                        addFileRow(content, "profile.json",
+                                                tr("生成的临时 root profile",
+                                                        "generated temporary-root profile"));
+                                        addFileRow(content, "ko-syms.txt",
+                                                tr("生成的 KernelSU 符号表",
+                                                        "generated KernelSU symbol table"));
+                                        addFileRow(content, "vmlinux.elf",
+                                                tr("重建的内核 ELF（中间产物）",
+                                                        "rebuilt kernel ELF (intermediate)"));
+                                    }
+                                    addFileRow(content, "adapt-info.json",
+                                            tr("设备、来源与 SHA-256", "device, source and SHA-256"));
+                                    addFileRow(content, "README.txt",
+                                            tr("文件说明", "file description"));
+                                    if (!genFinal[0].isEmpty() && !genFinal[1].isEmpty()) {
+                                        addCallout(content, tr(
+                                                "已从本地 boot.img 生成 profile.json 与 ko-syms.txt；"
+                                                        + "点击下方“开始提权”调用 99491 提权流程。",
+                                                "profile.json and ko-syms.txt were generated from "
+                                                        + "the local boot.img; tap Root now to run the "
+                                                        + "99491 chain."), C_MUTED);
+                                        Button rootNow = makeButton(
+                                                tr("开始提权", "Root now"), C_BTN, C_TEXT);
+                                        rootNow.setOnClickListener(new View.OnClickListener() {
+                                            public void onClick(View v) {
+                                                if (holder[0] != null) {
+                                                    try { holder[0].dismiss(); }
+                                                    catch (Throwable ignored) {}
+                                                }
+                                                run();
+                                            }
+                                        });
+                                        content.addView(rootNow, dialogButtonParams());
+                                    } else {
+                                        addCallout(content, tr(
+                                                "未生成 profile/ko-syms：" + genFinal[2],
+                                                "profile/ko-syms not generated: " + genFinal[2]),
+                                                C_WARN);
+                                    }
+                                    showCardDialog("SELF-ADAPT",
+                                            tr("本地适配资料已生成", "Local adapt files created"),
+                                            "", content, "", tr("关闭", "Close"),
+                                            holder, null, 0.67f);
+                                } else {
+                                    setStatus("状态：本地 boot.img 适配失败", "#D88F8F");
+                                    append("[-] " + tr("本地 boot.img 适配失败", "Local boot adapt failed")
+                                            + ": " + errorFinal + "\n");
+                                    showMessageCard("SELF-ADAPT",
+                                            tr("本地 boot.img 适配失败", "Local boot adapt failed"),
+                                            tr("无法读取或复制所选 boot.img。\n\n",
+                                                    "Cannot read or copy the selected boot.img.\n\n")
+                                                    + errorFinal);
+                                }
+                            }
+                        });
+                    }
+                }).start();
+            }
+        }, 150);
     }
 
     private void startSelfAdapt() {
@@ -2937,20 +3213,6 @@ public class MainActivity extends Activity {
                                                         + "\n\nThe downloaded adaptation runtime is kept "
                                                         + "for a later retry."),
                                                 C_WARN);
-                                    }
-                                    if (!gen[0].isEmpty() && !gen[1].isEmpty()) {
-                                        Button rootNow = makeButton(
-                                                tr("开始提权", "Root now"), C_BTN, C_TEXT);
-                                        rootNow.setOnClickListener(new View.OnClickListener() {
-                                            public void onClick(View v) {
-                                                if (holder[0] != null) {
-                                                    try { holder[0].dismiss(); }
-                                                    catch (Throwable ignored) {}
-                                                }
-                                                run();
-                                            }
-                                        });
-                                        content.addView(rootNow, dialogButtonParams());
                                     }
                                     showCardDialog("SELF-ADAPT",
                                             tr("适配资料已生成", "Adapt files created"),
@@ -5392,6 +5654,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_BOOT_IMG) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                startSelfAdaptFromLocalBoot(data.getData());
+            }
+            return;
+        }
         if (requestCode != REQ_LOG_DIR || resultCode != RESULT_OK
                 || data == null || data.getData() == null) return;
         Uri uri = data.getData();
