@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.68 (69)`
+当前版本：`v1.69 (70)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -35,7 +35,8 @@
 - “检查数据库”改为数据库概览卡片：统计指标、已验证/实验适配图例、每个机型的圆角内核版本胶囊；不再是大段文字。
 - “适配手机”改为步骤式卡片：输出目录、三步流程、权限提示和底部操作。
 - “适配手机”现在一次提取当前槽位的 `boot_x.img`、`init_boot_x.img`、`vendor_boot_x.img`，并生成包含三个 SHA-256 的 `adapt-info.json` 与说明文件。
-- “适配手机”定位为未适配机型采集入口：先采集当前槽位镜像、`vmlinux.btf`、`kernel-config.gz` 与设备/内核资料，供后续适配流程使用；采集本身不会直接生成 root 载荷。
+- “适配手机”定位为未适配机型采集入口：先采集当前槽位镜像、`vmlinux.btf`、`kernel-config.gz` 与设备/内核资料，再按需下载 Android Python 运行时生成本机 `profile.json` 与 `ko-syms.txt`；仍需接入对应漏洞链才能提权。
+- 适配运行时单独托管在 [adapt-runtime-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/adapt-runtime-v1)（约 26 MB，Android arm64）；首次生成时自动下载、校验 SHA-256、解压到 `/data/local/tmp/adaptenv`，之后复用，不随 APK 分发。
 - 提权流程新增本机尝试/成功统计，按“系统指纹 + 内核版本 + 机型”分组显示成功次数和成功率；仅统计本机历史，不是云端全网统计。
 - 日志保存位置设置项下方显示当前实际路径，弹窗同时显示应用日志目录和 DSH-Go 日志目录路径。
 - 日志保存位置支持“选择其他位置…”，通过系统目录选择器选择任意可写文件夹并持久化授权；选择后立即保存当前日志。
