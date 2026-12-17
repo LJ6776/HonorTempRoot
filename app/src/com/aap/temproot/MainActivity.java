@@ -1276,14 +1276,16 @@ public class MainActivity extends Activity {
                 "本次 root 仅对当前开机有效，重启后会失效。",
                 "This root is valid only for the current boot and is lost after reboot."),
                 C_MUTED);
-        Button open = makeButton(KERNELSU_PKG.equals(pkg)
-                        ? tr("打开 KernelSU 管理器", "Open KernelSU manager")
-                        : tr("打开管理器", "Open manager"),
-                C_BTN, C_TEXT);
-        open.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { openManager(pkg); }
-        });
-        content.addView(open, dialogButtonParams());
+        if (pkg != null) {
+            Button open = makeButton(KERNELSU_PKG.equals(pkg)
+                            ? tr("打开 KernelSU 管理器", "Open KernelSU manager")
+                            : tr("打开管理器", "Open manager"),
+                    C_BTN, C_TEXT);
+            open.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { openManager(pkg); }
+            });
+            content.addView(open, dialogButtonParams());
+        }
         showCardDialog("ROOT",
                 already ? tr("已处于 root 状态", "Already rooted")
                         : tr("提权成功", "Root succeeded"),
@@ -2500,7 +2502,109 @@ public class MainActivity extends Activity {
         parent.addView(row, lp);
     }
 
+    private boolean hasLocalAdaptFiles() {
+        return generatedAdaptKernel.equals(currentKernel())
+                && generatedAdaptDir != null && !generatedAdaptDir.isEmpty();
+    }
+
+    private boolean isTempRootActive() {
+        if (rootModuleLoadedNow()) return true;
+        if (Shell.ready()) {
+            String modules = Shell.exec("grep -E '^(kernelsu|sukisu|ksu|apatch|magisk) '"
+                    + " /proc/modules 2>/dev/null");
+            if (modules.contains("kernelsu") || modules.contains("sukisu")
+                    || modules.contains("apatch") || modules.contains("magisk")
+                    || modules.contains("ksu ")) {
+                return true;
+            }
+            String id = Shell.exec("su -c id 2>&1");
+            return id.contains("uid=0");
+        }
+        return false;
+    }
+
+    private void openManagerAndShowAlreadyRoot() {
+        if (selectedManager >= 0 && selectedManager < managers.size()) {
+            final ManagerInfo m = managers.get(selectedManager);
+            showRootResultCard(true, m.pkg, m.name);
+            ui.postDelayed(new Runnable() {
+                public void run() {
+                    openManager(m.pkg);
+                }
+            }, 2000L);
+        } else {
+            showRootResultCard(true, null, null);
+        }
+    }
+
+    private void showExistingAdaptDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int cp = dp(16);
+        content.setPadding(cp, dp(4), cp, dp(8));
+        final boolean rooted = isTempRootActive();
+        addCallout(content, tr(
+                rooted ? "已检测到当前内核的本机适配文件，并且手机已经处于临时 root 状态。"
+                        : "已检测到当前内核的本机适配文件，当前未检测到临时 root。",
+                rooted ? "Local adaptation files for this kernel were found, and temporary "
+                        + "root is already active."
+                        : "Local adaptation files for this kernel were found; temporary root "
+                        + "is not active."),
+                rooted ? C_ACCENT : C_WARN);
+        addPathBlock(content, tr("适配目录", "Adapt directory"), generatedAdaptDir);
+        addFileRow(content, "profile.json", tr("本机 profile", "local profile"));
+        addFileRow(content, "ko-syms.txt", tr("本机 KernelSU 符号表", "local KernelSU symbol table"));
+        addCallout(content, tr(
+                "开始提权会检查当前开机状态：未 root 时启动 99491 提权；已 root 时打开 KernelSU 并显示已 root 提示。",
+                "Root now checks the current boot: if not rooted it starts the 99491 chain; "
+                        + "if already rooted it opens KernelSU and shows the already-rooted card."),
+                C_MUTED);
+        Button action = makeButton(rooted
+                        ? tr("打开 KernelSU", "Open KernelSU")
+                        : tr("开始提权", "Root now"),
+                C_BTN, C_TEXT);
+        action.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) {
+                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+                if (rooted) openManagerAndShowAlreadyRoot(); else run();
+            }
+        });
+        content.addView(action, dialogButtonParams());
+        Button reAdapt = makeButton(tr("重新适配 / 选择本地 boot.img",
+                        "Re-adapt / choose local boot.img"), C_BTN, C_TEXT);
+        reAdapt.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) {
+                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+                showAdaptDialogForce();
+            }
+        });
+        content.addView(reAdapt, dialogButtonParams());
+        showCardDialog("SELF-ADAPT", tr("本机适配文件已存在", "Local adaptation files found"),
+                tr("当前启动：", "Current boot: ") + currentKernel(),
+                content, "", tr("关闭", "Close"), holder, null, 0.56f);
+        if (rooted) {
+            ui.postDelayed(new Runnable() {
+                public void run() {
+                    openManagerAndShowAlreadyRoot();
+                }
+            }, 600L);
+        }
+    }
+
     private void showAdaptDialog() {
+        if (hasLocalAdaptFiles()) {
+            showExistingAdaptDialog();
+            return;
+        }
+        showAdaptDialogForce();
+    }
+
+    private void showAdaptDialogForce() {
         final Dialog[] holder = new Dialog[1];
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -3264,6 +3368,20 @@ public class MainActivity extends Activity {
                                                         + "\n\nThe downloaded adaptation runtime is kept "
                                                         + "for a later retry."),
                                                 C_WARN);
+                                    }
+                                    if (!gen[0].isEmpty() && !gen[1].isEmpty()) {
+                                        Button rootNow = makeButton(
+                                                tr("开始提权", "Root now"), C_BTN, C_TEXT);
+                                        rootNow.setOnClickListener(new View.OnClickListener() {
+                                            public void onClick(View v) {
+                                                if (holder[0] != null) {
+                                                    try { holder[0].dismiss(); }
+                                                    catch (Throwable ignored) {}
+                                                }
+                                                run();
+                                            }
+                                        });
+                                        content.addView(rootNow, dialogButtonParams());
                                     }
                                     showCardDialog("SELF-ADAPT",
                                             tr("适配资料已生成", "Adapt files created"),
