@@ -600,8 +600,10 @@ public class MainActivity extends Activity {
         String boot = "boot_" + suffix + ".img";
         String initBoot = "init_boot_" + suffix + ".img";
         String vendorBoot = "vendor_boot_" + suffix + ".img";
-        return tr(slot + " 槽\n" + boot + "\n" + initBoot + "\n" + vendorBoot,
-                "Slot " + slot + "\n" + boot + "\n" + initBoot + "\n" + vendorBoot);
+        return tr(slot + " 槽\n" + boot + "\n" + initBoot + "\n" + vendorBoot
+                        + "\nvmlinux.btf（两槽共用）\nkernel-config.gz（两槽共用）",
+                "Slot " + slot + "\n" + boot + "\n" + initBoot + "\n" + vendorBoot
+                        + "\nvmlinux.btf (shared)\nkernel-config.gz (shared)");
     }
 
     private static String deviceName() {
