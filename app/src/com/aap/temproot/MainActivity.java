@@ -1959,7 +1959,7 @@ public class MainActivity extends Activity {
             }
             if (stats == null) stats = cloudStatsFor(code, "*");
             if (stats != null && stats.length >= 2 && stats[0] > 0) {
-                modelSubtitle += " · " + tr("成功率：", "Success rate: ") + rateShort(stats);
+                modelSubtitle += "\n" + tr("成功率：", "Success rate: ") + rateShort(stats);
             }
             addSelectorRow(rows, selected, name,
                     modelSubtitle,
@@ -2021,7 +2021,7 @@ public class MainActivity extends Activity {
             }
             if (stats == null) stats = cloudStatsFor(codes.get(i), release);
             if (stats != null && stats.length >= 2 && stats[0] > 0) {
-                subtitle += " · " + tr("成功率：", "Success rate: ") + rateShort(stats);
+                subtitle += "\n" + tr("成功率：", "Success rate: ") + rateShort(stats);
             }
             String badge;
             if (selected && currentDevice) badge = tr("当前", "Current");
