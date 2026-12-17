@@ -1241,6 +1241,57 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showRootResultCard(final boolean already, final String pkg,
+                                    final String managerName) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                already ? "KernelSU 内核模块已经加载，su 可用，无需再次提权。"
+                        : "KernelSU 已加载，root 权限已获得。",
+                already ? "The KernelSU kernel module is already loaded and su is available; "
+                        + "no need to root again."
+                        : "KernelSU is loaded and root access is available."),
+                C_ACCENT);
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setBackground(rounded(C_ROW, C_STROKE, 14));
+        info.setPadding(dp(12), dp(10), dp(12), dp(10));
+        addPair(info, tr("管理器", "Manager"), managerName == null ? "KernelSU" : managerName,
+                C_TEXT);
+        addPair(info, tr("su 状态", "su status"), tr("可用", "Available"), C_ACCENT);
+        addPair(info, tr("有效期", "Validity"), tr("本次开机", "This boot"), C_TEXT);
+        content.addView(info);
+        addNote(content, tr(
+                already ? "可直接打开 KernelSU 管理器确认「工作中」状态和超级用户授权。"
+                        : "请在 KernelSU 管理器中确认状态显示「工作中」，"
+                        + "并在「超级用户」里给需要的应用授权。",
+                already ? "Open the KernelSU manager to confirm the Working state and "
+                        + "superuser grants."
+                        : "Open the KernelSU manager, confirm the Working state, and grant "
+                        + "superuser access to the apps you need."));
+        addCallout(content, tr(
+                "本次 root 仅对当前开机有效，重启后会失效。",
+                "This root is valid only for the current boot and is lost after reboot."),
+                C_MUTED);
+        Button open = makeButton(KERNELSU_PKG.equals(pkg)
+                        ? tr("打开 KernelSU 管理器", "Open KernelSU manager")
+                        : tr("打开管理器", "Open manager"),
+                C_BTN, C_TEXT);
+        open.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openManager(pkg); }
+        });
+        content.addView(open, dialogButtonParams());
+        showCardDialog("ROOT",
+                already ? tr("已处于 root 状态", "Already rooted")
+                        : tr("提权成功", "Root succeeded"),
+                already ? tr("临时 root 已生效", "Temporary root is active")
+                        : tr("本次开机有效", "Valid for this boot"),
+                content, "", tr("关闭", "Close"), holder, null, 0.56f);
+    }
+
     private String rootStatsKey() {
         String raw = Build.FINGERPRINT + "|" + currentKernel();
         return Integer.toHexString(raw.hashCode());
@@ -6310,7 +6361,8 @@ public class MainActivity extends Activity {
         }
         cleanupExecDialog();
         if (success) {
-            Toast.makeText(this, "提权成功 · 本次开机有效", Toast.LENGTH_LONG).show();
+            // The main-UI styled result card is shown by the caller after the
+            // execution log closes; avoid a system Toast as a second style.
         } else if (showFailure) {
             showFailureDialog();
         }
@@ -6922,21 +6974,25 @@ public class MainActivity extends Activity {
                                     setStatus("状态：ROOT 成功，本次开机有效", "#A8D5BA");
                                     append("[+] ROOT 成功\n");
                                     finishExecSuccess();
+                                    ui.postDelayed(new Runnable() {
+                                        public void run() {
+                                            showRootResultCard(false, chosen.pkg, chosen.name);
+                                            ui.postDelayed(new Runnable() {
+                                                public void run() {
+                                                    openManager(chosen.pkg);
+                                                }
+                                            }, 2000L);
+                                        }
+                                    }, 1600L);
                                 } else {
                                     setStatus("状态：ROOT 成功，正在打开管理器…", "#A8D5BA");
                                     showRootSuccessHero();
-                                    openManager(chosen.pkg);
-                                    if (wasAlready) {
-                                        showDialog("已处于 root 状态",
-                                                "KernelSU 内核模块已经加载，su 可用，无需再次提权。\n\n"
-                                                + "注意：本次 root 仅对当前开机有效，重启后会失效。");
-                                    } else {
-                                        showDialog("提权成功",
-                                                "KernelSU 已加载，root 权限已获得。\n\n"
-                                                + "请在 KernelSU 管理器中确认状态显示「工作中」，"
-                                                + "并在「超级用户」里给需要的应用授权。\n\n"
-                                                + "注意：本次 root 仅对当前开机有效，重启后需要重新执行本流程。");
-                                    }
+                                    showRootResultCard(wasAlready, chosen.pkg, chosen.name);
+                                    ui.postDelayed(new Runnable() {
+                                        public void run() {
+                                            openManager(chosen.pkg);
+                                        }
+                                    }, 2000L);
                                 }
                             } else if (!wasHandled) {
                                 setStatus("状态：提权失败", "#D88F8F");
