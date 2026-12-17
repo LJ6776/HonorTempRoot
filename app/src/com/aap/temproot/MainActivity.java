@@ -214,7 +214,11 @@ public class MainActivity extends Activity {
             {"init_boot_b.img", "B", "8.0 MB", "init_boot",
                     "486991f8f2049c0b65de9e1807aa4ab36f93718a8e63cd3e47720d98e04e60ea"},
             {"vendor_boot_b.img", "B", "96 MB", "vendor_boot",
-                    "ee3e37c53d8fe1e806e5e26ebd499fd31666903ff738eedbe66ed1d53393f622"}
+                    "ee3e37c53d8fe1e806e5e26ebd499fd31666903ff738eedbe66ed1d53393f622"},
+            {"vmlinux.btf", "通用", "6.6 MB", "内核 BTF",
+                    "d639b71f3178875acc4ab492d037c6bbc2b40636de0d326ab8da72cc3e1c5e08"},
+            {"kernel-config.gz", "通用", "47 KB", "内核配置",
+                    "5c57e38b1d6764fd245ba38cf74691f8df770c82c84c846237fd5c0ee88b840c"}
     };
     private static final String SHIZUKU_URL =
             "https://github.com/RikkaApps/Shizuku/releases/latest";
@@ -1816,9 +1820,9 @@ public class MainActivity extends Activity {
             addSelectorRow(content, false,
                     tr("本机镜像文件", "Device image files"),
                     tr("荣耀 WIN (AAP-AN00) · 当前启动：" + fileSlot
-                                    + " 槽 · A/B 共 6 个文件",
+                                    + " 槽 · A/B 共 6 个镜像 + 2 个内核适配资料",
                             "Honor WIN (AAP-AN00) · Current slot: " + fileSlot
-                                    + " · 6 files across A/B"),
+                                    + " · 6 images across A/B + 2 kernel adaptation files"),
                     C_MUTED, null, C_MUTED, "",
                     new View.OnClickListener() {
                         public void onClick(View v) {
@@ -1932,11 +1936,14 @@ public class MainActivity extends Activity {
         addCallout(content, tr(
                 "当前机型启动的是 " + currentSlot + " 槽；" + otherSlot + " 槽为备用槽。\n"
                         + "共有 A/B 两槽 6 个镜像（共约 400 MB），当前两槽镜像内容一致。\n"
+                        + "另附两槽共用的 vmlinux.btf 和 kernel-config.gz 内核适配资料，不是可刷写镜像。\n"
                         + "点击文件名打开下载；刷写前请核对槽位和 SHA-256。",
                 "This device currently boots from slot " + currentSlot
                         + "; slot " + otherSlot + " is the backup slot.\n"
                         + "There are 6 images across slots A/B (about 400 MB); the two slots "
                         + "currently contain identical images.\n"
+                        + "Two shared kernel adaptation files (vmlinux.btf and kernel-config.gz) "
+                        + "are also provided; they are not flashable images.\n"
                         + "Tap a file to download it; verify the slot and SHA-256 before flashing."),
                 C_MUTED);
         Button help = makeButton(tr("查看使用说明", "View usage notes"),
@@ -1954,6 +1961,30 @@ public class MainActivity extends Activity {
                     "Slot " + slot + " · " + (isCurrent ? "current boot" : "backup")));
             for (final String[] file : DEVICE_IMAGE_FILES) {
                 if (!slot.equals(file[1])) continue;
+                final String name = file[0];
+                final String size = file[2];
+                final String kind = file[3];
+                final String hash = file[4];
+                addSelectorRow(content, false, name,
+                        size + " · " + kind
+                                + " · SHA-256 " + hash.substring(0, 12) + "…",
+                        C_MUTED, null, C_MUTED, "",
+                        new View.OnClickListener() {
+                            public void onClick(View v) {
+                                openDownloadUrl(DEVICE_FILES_BASE + name, name);
+                            }
+                });
+            }
+        }
+        boolean hasCommon = false;
+        for (String[] file : DEVICE_IMAGE_FILES) {
+            if ("通用".equals(file[1])) hasCommon = true;
+        }
+        if (hasCommon) {
+            addSection(content, tr("两槽共用 · 内核适配资料",
+                    "Shared by both slots · kernel adaptation files"));
+            for (final String[] file : DEVICE_IMAGE_FILES) {
+                if (!"通用".equals(file[1])) continue;
                 final String name = file[0];
                 final String size = file[2];
                 final String kind = file[3];
@@ -2000,12 +2031,27 @@ public class MainActivity extends Activity {
         addNote(content, tr(
                 "boot_x.img：boot 分区镜像，包含内核和启动数据。\n"
                         + "init_boot_x.img：init_boot 镜像，包含通用 ramdisk；部分设备的永久 root 方案会修改它。\n"
-                        + "vendor_boot_x.img：vendor_boot 镜像，包含厂商 ramdisk/DTB 等；通常不是 root 目标，主要用于恢复和分析。",
+                        + "vendor_boot_x.img：vendor_boot 镜像，包含厂商 ramdisk/DTB 等；通常不是 root 目标，主要用于恢复和分析。\n"
+                        + "vmlinux.btf：当前内核的 BTF 类型信息，不是可刷写镜像；用于生成临时 root 的 profile 等适配资料。\n"
+                        + "kernel-config.gz：当前内核配置，不是可刷写镜像；用于生成适配资料时判断内核配置项。",
                 "boot_x.img: boot image with the kernel and boot data.\n"
                         + "init_boot_x.img: init_boot image with the generic ramdisk; some "
                         + "permanent root methods patch this partition.\n"
                         + "vendor_boot_x.img: vendor_boot image with vendor ramdisk/DTB; "
-                        + "usually not a root target, mainly for restore and analysis."));
+                        + "usually not a root target, mainly for restore and analysis.\n"
+                        + "vmlinux.btf: BTF type information for the current kernel; not a "
+                        + "flashable image, used to generate temporary-root adaptation data.\n"
+                        + "kernel-config.gz: current kernel configuration; not a flashable "
+                        + "image, used when generating adaptation data."));
+        addSection(content, tr("临时 root 适配用途", "Temporary-root adaptation"));
+        addNote(content, tr(
+                "vmlinux.btf 和 kernel-config.gz 不需要刷入任何分区。它们与 boot_x.img"
+                        + " 一起，供“适配手机”和后续适配工具生成当前内核的 profile、ko-syms；"
+                        + "生成的适配资料用于匹配漏洞链和临时 root，不是永久 root 镜像。",
+                "vmlinux.btf and kernel-config.gz are not flashed to any partition. Together with "
+                        + "boot_x.img they let Self-adapt and an adaptation tool generate the "
+                        + "profile and ko-syms for this kernel. Those generated files are used "
+                        + "to match the exploit chain and temporary root, not as a permanent-root image."));
         addSection(content, tr("使用前确认", "Before flashing"));
         addNote(content, tr(
                 "必须是同一机型、同一系统指纹、同一内核。当前启动 " + currentSlot
