@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.70 (71)`
+当前版本：`v1.71 (72)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -37,6 +37,7 @@
 - “适配手机”现在一次提取当前槽位的 `boot_x.img`、`init_boot_x.img`、`vendor_boot_x.img`，并生成包含三个 SHA-256 的 `adapt-info.json` 与说明文件。
 - “适配手机”定位为未适配机型采集入口：先采集当前槽位镜像、`vmlinux.btf`、`kernel-config.gz` 与设备/内核资料，再按需下载 Android Python 运行时生成本机 `profile.json` 与 `ko-syms.txt`；仍需接入对应漏洞链才能提权。
 - 适配运行时单独托管在 [adapt-runtime-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/adapt-runtime-v1)（约 26 MB，Android arm64）；首次生成时自动下载、校验 SHA-256、解压到 `/data/local/tmp/adaptenv`，之后复用，不随 APK 分发。
+- 生成成功后自动记录当前内核的 profile / ko-syms；若该内核没有内置 99491 载荷，99491 链会自动使用生成文件，并从已选管理器安装包按当前内核 KMI 动态提取 ksud / LKM。界面会标记“本机生成”，不会冒充已验证。
 - 提权流程新增本机尝试/成功统计，按“系统指纹 + 内核版本 + 机型”分组显示成功次数和成功率；仅统计本机历史，不是云端全网统计。
 - 日志保存位置设置项下方显示当前实际路径，弹窗同时显示应用日志目录和 DSH-Go 日志目录路径。
 - 日志保存位置支持“选择其他位置…”，通过系统目录选择器选择任意可写文件夹并持久化授权；选择后立即保存当前日志。
@@ -70,7 +71,7 @@
 
 - 已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00），g142 内核。
 - 实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70。
-- 当前仅 g142 内置完整 99491 载荷，其他内核条目为公开映射/实验 profile，需要匹配载荷并实机验证。
+- 当前仅 g142 内置完整 99491 载荷；其他内核可在“适配手机”生成 `profile.json` / `ko-syms.txt` 后自动接入本机 99491 链，但这些本机生成适配尚未实机验证。
 
 ### CVE-2026-98260
 
