@@ -2,7 +2,6 @@ package com.aap.temproot;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.NotificationManager;
 import android.content.ClipData;
@@ -4214,41 +4213,40 @@ public class MainActivity extends Activity {
 
     private void selectChain(final String key) {
         if (CHAIN_53361.equals(key)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("启用 CVE-2026-53361 备用链")
-                    .setMessage("这是一条实验备用链，当前仅支持 g142 内核 + KernelSU 官方管理器。\n\n"
+            confirmChain(key, "启用 CVE-2026-53361 备用链",
+                    "这是一条实验备用链，当前仅支持 g142 内核 + KernelSU 官方管理器。\n\n"
                             + "该链此前在 AAP-AN00 上尚未验证成功，可能引起内核 panic 或重启；"
                             + "失败后必须完整重启手机。\n\n"
                             + "USB 调试模式也支持此链（备用链需要 KernelSU 官方管理器）。\n\n"
-                            + "确认启用？")
-                    .setPositiveButton("启用", new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface d, int w) {
-                            applyChain(key);
-                        }
-                    })
-                    .setNegativeButton("取消", null)
-                    .show();
+                            + "确认启用？");
             return;
         }
         if (CHAIN_98260.equals(key)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("启用 CVE-2026-98260 备用链")
-                    .setMessage("这是一条实验备用链，当前支持 g142 / g3a7ac / gfde 内核 + "
+            confirmChain(key, "启用 CVE-2026-98260 备用链",
+                    "这是一条实验备用链，当前支持 g142 / g3a7ac / gfde 内核 + "
                             + "KernelSU 官方管理器。\n\n"
                             + "公开验证只确认了 MagicPad 3 Pro 13.3（YLP-W00）；其他同内核机型"
                             + "尚未实机验证，可能失败、触发 panic 或重启。\n\n"
                             + "USB 调试模式也支持此链（备用链需要 KernelSU 官方管理器）。\n\n"
-                            + "确认启用？")
-                    .setPositiveButton("启用", new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface d, int w) {
-                            applyChain(key);
-                        }
-                    })
-                    .setNegativeButton("取消", null)
-                    .show();
+                            + "确认启用？");
             return;
         }
         applyChain(key);
+    }
+
+    private void confirmChain(final String key, String title, String message) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, message, C_WARN);
+        showCardDialog("CHAIN", title, "", content, "",
+                tr("启用", "Enable"), holder, new Runnable() {
+                    public void run() {
+                        applyChain(key);
+                    }
+                }, 0.58f);
     }
 
     private void applyChain(String key) {
@@ -6617,40 +6615,54 @@ public class MainActivity extends Activity {
     }
 
     private void showFailureDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle(tr("提权失败", "Root failed"))
-                .setMessage(tr(
-                        "本次提权没有成功，常见原因：\n\n"
-                                + "1. 本次开机已经执行过一次（一次开机只能尝试一次）\n"
-                                + "2. 当前开机留下过 PARKED 标记\n"
-                                + "3. 开机时间太短或内存喷溅未命中\n\n"
-                                + "注意：失败的 UAF 可能留下内核异常状态，之后可能出现"
-                                + "相机黑屏/闪退、输入异常等情况。不要继续尝试，"
-                                + "请立即重启手机；重启后等待至少 5 分钟，"
-                                + "再重新连接 Shizuku 或无线调试后重试。",
-                        "Root did not succeed. Common reasons:\n\n"
-                                + "1. This boot already used its single attempt\n"
-                                + "2. A PARKED marker exists from an earlier attempt\n"
-                                + "3. Uptime was too short or the memory spray missed\n\n"
-                                + "Warning: a failed UAF can leave unstable kernel state and "
-                                + "may cause camera black screens/crashes or input problems. "
-                                + "Do not retry in this boot. Reboot now, wait at least "
-                                + "5 minutes after boot, then reconnect Shizuku or wireless "
-                                + "debugging and try again."))
-                .setPositiveButton(tr("立即重启", "Reboot now"),
-                        new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) {
-                                executePowerAction("svc power reboot", tr("重启", "Reboot"));
-                            }
-                        })
-                .setNeutralButton(tr("保存日志", "Save logs"),
-                        new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) {
-                                saveLogFile(logLocation());
-                            }
-                        })
-                .setNegativeButton(tr("稍后", "Later"), null)
-                .show();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "本次提权没有成功。", "Root did not succeed."), C_WARN);
+        addNote(content, tr(
+                "常见原因：\n\n"
+                        + "1. 本次开机已经执行过一次（一次开机只能尝试一次）\n"
+                        + "2. 当前开机留下过 PARKED 标记\n"
+                        + "3. 开机时间太短或内存喷溅未命中",
+                "Common reasons:\n\n"
+                        + "1. This boot already used its single attempt\n"
+                        + "2. A PARKED marker exists from an earlier attempt\n"
+                        + "3. Uptime was too short or the memory spray missed"));
+        addCallout(content, tr(
+                "注意：失败的 UAF 可能留下内核异常状态，之后可能出现"
+                        + "相机黑屏/闪退、输入异常等情况。不要继续尝试，"
+                        + "请立即重启手机；重启后等待至少 5 分钟，"
+                        + "再重新连接 Shizuku 或无线调试后重试。",
+                "Warning: a failed UAF can leave unstable kernel state and "
+                        + "may cause camera black screens/crashes or input problems. "
+                        + "Do not retry in this boot. Reboot now, wait at least "
+                        + "5 minutes after boot, then reconnect Shizuku or wireless "
+                        + "debugging and try again."), C_WARN);
+        Button reboot = makeButton(tr("立即重启", "Reboot now"), C_BTN, C_TEXT);
+        reboot.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) {
+                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+                executePowerAction("svc power reboot", tr("重启", "Reboot"));
+            }
+        });
+        content.addView(reboot, dialogButtonParams());
+        Button save = makeButton(tr("保存日志", "Save logs"), C_BTN, C_TEXT);
+        save.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) {
+                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+                saveLogFile(logLocation());
+            }
+        });
+        content.addView(save, dialogButtonParams());
+        showCardDialog("ROOT", tr("提权失败", "Root failed"), "", content,
+                "", tr("稍后", "Later"), holder, null, 0.68f);
     }
 
     private static String firstLine(String s) {
@@ -6794,36 +6806,57 @@ public class MainActivity extends Activity {
                     final boolean[] done = {false};
                     final long end = SystemClock.elapsedRealtime()
                             + remainingSec * 1000L;
-                    final AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("开机时间不足 5 分钟")
-                            .setMessage(countdownMessage(uptimeSec, remainingSec))
-                            .setNegativeButton("取消", null)
-                            .setOnCancelListener(new DialogInterface.OnCancelListener() {
-                                public void onCancel(DialogInterface d) {
+                    final Dialog[] holder = new Dialog[1];
+                    LinearLayout content = new LinearLayout(MainActivity.this);
+                    content.setOrientation(LinearLayout.VERTICAL);
+                    int p = dp(16);
+                    content.setPadding(p, dp(4), p, dp(8));
+                    final TextView status = new TextView(MainActivity.this);
+                    status.setTextColor(C_TEXT);
+                    status.setTextSize(13);
+                    status.setLineSpacing(0f, 1.2f);
+                    status.setPadding(dp(14), dp(12), dp(14), dp(12));
+                    status.setBackground(rounded(C_ROW, C_STROKE, 14));
+                    status.setText(countdownMessage(uptimeSec, remainingSec));
+                    content.addView(status);
+                    addCallout(content, tr(
+                            "倒计时结束后会自动开始提权；也可以点「取消」停止。",
+                            "Rooting starts automatically when the countdown ends; "
+                                    + "tap Cancel to stop."), C_MUTED);
+                    showCardDialog("ROOT",
+                            tr("开机时间不足 5 分钟", "Uptime under 5 minutes"),
+                            "", content, "", tr("取消", "Cancel"), holder,
+                            new Runnable() {
+                                public void run() {
                                     proceed[0] = false;
                                     latch.countDown();
                                 }
-                            })
-                            .setOnDismissListener(new DialogInterface.OnDismissListener() {
-                                public void onDismiss(DialogInterface d) {
-                                    done[0] = true;
-                                    latch.countDown();
-                                }
-                            })
-                            .show();
+                            }, 0.58f);
+                    final Dialog dialog = holder[0];
+                    if (dialog == null) {
+                        proceed[0] = false;
+                        latch.countDown();
+                        return;
+                    }
+                    dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                        public void onDismiss(DialogInterface d) {
+                            done[0] = true;
+                            latch.countDown();
+                        }
+                    });
                     final Runnable tick = new Runnable() {
                         public void run() {
                             if (done[0]) return;
                             long msLeft = end - SystemClock.elapsedRealtime();
                             if (msLeft <= 0) {
                                 proceed[0] = true;
-                                dialog.dismiss();
+                                if (holder[0] != null) holder[0].dismiss();
                                 return;
                             }
                             long leftSec = (msLeft + 999) / 1000;
                             long elapsed = remainingSec - leftSec;
                             if (elapsed < 0) elapsed = 0;
-                            dialog.setMessage(countdownMessage(uptimeSec + elapsed, leftSec));
+                            status.setText(countdownMessage(uptimeSec + elapsed, leftSec));
                             ui.postDelayed(this, 500);
                         }
                     };
@@ -7264,22 +7297,32 @@ public class MainActivity extends Activity {
                     : "状态：Shizuku 未就绪，请先连接并授权", "#D88F8F");
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("清理临时文件")
-                .setMessage("将清理 /data/local/tmp 中由临时 root 产生的文件：\n\n"
-                        + "• 99491 / 53361 工作目录、脚本、载荷缓存\n"
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "将清理 /data/local/tmp 中由临时 root 产生的文件。",
+                "Temporary-root files under /data/local/tmp will be removed."),
+                C_WARN);
+        addNote(content, tr(
+                "• 99491 / 53361 工作目录、脚本、载荷缓存\n"
                         + "• MagicRoot / TimerRoot 等工具残留目录\n"
                         + "• 启动镜像转储文件（需要当前仍有 root 才能删除）\n\n"
                         + "不会删除 /data/adb、KernelSU 管理器数据和你的个人文件。\n"
-                        + "当前开机的安全标记会保留，避免同一开机内重复触发漏洞。\n\n"
-                        + "是否清理？")
-                .setPositiveButton("清理", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+                        + "当前开机的安全标记会保留，避免同一开机内重复触发漏洞。",
+                "• 99491 / 53361 work dirs, scripts and payload caches\n"
+                        + "• MagicRoot / TimerRoot and other tool leftovers\n"
+                        + "• Boot image dumps (deletion requires root)\n\n"
+                        + "This does not delete /data/adb, KernelSU manager data, or "
+                        + "personal files. The current-boot safety marker is kept."));
+        showCardDialog("CLEANUP", tr("清理临时文件", "Clean temporary files"), "",
+                content, "", tr("清理", "Clean"), holder, new Runnable() {
+                    public void run() {
                         doCleanup();
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                }, 0.62f);
     }
 
     private void doCleanup() {
@@ -7325,19 +7368,27 @@ public class MainActivity extends Activity {
         if ("com.sukisu.ultra".equals(m.pkg)) {
             extra = "\n\n备注：SukiSU Ultra 已更名为 SukiSU Nova，官方页面当前可能提供的是 Nova。";
         }
-        new AlertDialog.Builder(this)
-                .setTitle("未安装 " + m.name)
-                .setMessage("检测到 " + m.name + " 尚未安装。\n\n"
-                        + "点击「下载」会打开官方发布页，请下载并安装对应管理器 APK。"
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "检测到 " + m.name + " 尚未安装。",
+                m.name + " is not installed."), C_MUTED);
+        addNote(content, tr(
+                "点击「下载」会打开官方发布页，请下载并安装对应管理器 APK。"
                         + "安装完成后重新打开本 APP 即可选择。\n\n"
-                        + "包名：" + m.pkg + "\n下载页：" + m.url + extra)
-                .setPositiveButton("下载", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
+                        + "包名：" + m.pkg + "\n下载页：" + m.url + extra,
+                "Tap Download to open the official release page and install the manager "
+                        + "APK. Reopen this app after installation.\n\n"
+                        + "Package: " + m.pkg + "\nDownload page: " + m.url + extra));
+        showCardDialog("MANAGER", tr("未安装 " + m.name, "Not installed: " + m.name),
+                "", content, "", tr("下载", "Download"), holder, new Runnable() {
+                    public void run() {
                         openManagerDownload(m);
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                }, 0.58f);
     }
 
     private void openManagerDownload(ManagerInfo m) {
@@ -7353,11 +7404,14 @@ public class MainActivity extends Activity {
 
     private void showDialog(String title, String msg) {
         try {
-            new AlertDialog.Builder(this)
-                    .setTitle(title)
-                    .setMessage(msg)
-                    .setPositiveButton("知道了", null)
-                    .show();
+            final Dialog[] holder = new Dialog[1];
+            LinearLayout content = new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            int p = dp(16);
+            content.setPadding(p, dp(4), p, dp(8));
+            addNote(content, msg);
+            showCardDialog("NOTICE", title, "", content, "",
+                    tr("知道了", "OK"), holder, null, 0.64f);
         } catch (Throwable ignored) {}
     }
 }
