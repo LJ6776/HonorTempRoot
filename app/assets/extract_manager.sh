@@ -4,7 +4,14 @@
 # usage: extract_manager.sh <manager_package> <workdir>
 MGR=${1:?usage: extract_manager.sh <package> <workdir>}
 D=${2:-/data/local/tmp/cve99491}
-KMI=android16-6.12
+REL=$(uname -r)
+ANDROID=$(printf '%s' "$REL" | sed -n 's/.*-android\([0-9][0-9]*\).*/\1/p')
+MAJMIN=$(printf '%s' "$REL" | cut -d. -f1-2)
+if [ -z "$ANDROID" ] || [ -z "$MAJMIN" ]; then
+    echo "ERR=kmi-derive:$REL"
+    exit 7
+fi
+KMI="android${ANDROID}-${MAJMIN}"
 
 APK=$(pm path "$MGR" 2>/dev/null | sed -n 's/^package://p' | head -1)
 [ -n "$APK" ] && [ -f "$APK" ] || { echo "ERR=manager-apk:$MGR"; exit 2; }
