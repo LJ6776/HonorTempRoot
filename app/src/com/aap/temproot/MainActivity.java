@@ -49,16 +49,19 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.util.Base64;
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -202,6 +205,13 @@ public class MainActivity extends Activity {
             "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-v1/";
     private static final String DEVICE_FILES_FINGERPRINT =
             "HONOR/AAP-AN00/HNAAP:17/HONORAAP-AN00/11DLDLD117SP4C00E117:user/release-keys";
+    private static final String ADAPT_RUNTIME_VERSION = "1";
+    private static final String ADAPT_RUNTIME_URL =
+            "https://github.com/LJ6776/HonorTempRoot/releases/download/"
+                    + "adapt-runtime-v1/adapt-runtime-arm64-v1.tar.gz";
+    private static final String ADAPT_RUNTIME_SHA =
+            "5d5831d47e3548d2fec8cef636a61080f5061a1d02963f37517361e9b944f9c8";
+    private static final String ADAPT_RUNTIME_DIR = "/data/local/tmp/adaptenv";
     private static final String[][] DEVICE_IMAGE_FILES = {
             {"boot_a.img", "A", "96 MB", "boot",
                     "697a6356f2157665fff4926f5f4efbac08c3efcd0d20a8b08c8609ac084c5051"},
@@ -2393,18 +2403,24 @@ public class MainActivity extends Activity {
                 tr("读取三个分区，并收集 BTF 与内核配置",
                         "Read the three partitions and collect BTF and kernel config"));
         addStepRow(content, "2", tr("生成适配信息", "Create adapt info"),
-                tr("adapt-info.json 与 SHA-256 校验", "adapt-info.json and SHA-256"));
+                tr("adapt-info.json、profile.json 与 ko-syms.txt",
+                        "adapt-info.json, profile.json, and ko-syms.txt"));
         addStepRow(content, "3", tr("保存适配资料", "Save adaptation data"),
-                tr("供未适配机型后续使用；不自动生成漏洞利用",
-                        "For later adaptation of unsupported models; no exploit is generated"));
+                tr("下载适配环境后生成临时 root 适配资料",
+                        "Download the adaptation runtime and generate temporary-root data"));
         addCallout(content, tr(
                 "Shizuku 只有 shell 权限；未完成临时 root 时，读取 boot、init_boot、vendor_boot 分区可能失败。",
                 "Shizuku has shell-only privileges; reading boot, init_boot, or vendor_boot "
                         + "may fail without temporary root."),
                 C_WARN);
+        addCallout(content, tr(
+                "首次生成 profile/syms 会下载约 26 MB 的 Android Python 适配环境（只下载一次）；之后直接复用。",
+                "The first profile/syms generation downloads the Android Python adaptation "
+                        + "runtime (about 26 MB) once and reuses it afterward."),
+                C_MUTED);
         showCardDialog("SELF-ADAPT", tr("适配手机", "Self-adapt"),
-                tr("提取当前槽位三个镜像并生成校验资料",
-                        "Read the current slot's three images and create verification files"),
+                tr("提取当前槽位镜像并生成 profile / ko-syms",
+                        "Read the current slot images and generate profile / ko-syms"),
                 content, tr("需要临时 root 才能读取三个分区",
                         "Reading the three partitions may require temporary root"),
                 tr("开始提取", "Start"), holder,
@@ -2413,6 +2429,213 @@ public class MainActivity extends Activity {
                         startSelfAdapt();
                     }
                 }, 0.62f);
+    }
+
+    private void updateAdaptProgress(final TextView view, final String text) {
+        if (view == null) return;
+        ui.post(new Runnable() {
+            public void run() {
+                view.setText(text);
+            }
+        });
+    }
+
+    private boolean adaptRuntimeInstalled() {
+        if (!Shell.ready()) return false;
+        String out = Shell.exec("test -x " + ADAPT_RUNTIME_DIR
+                + "/usr/bin/python3.14 && test \"$(cat " + ADAPT_RUNTIME_DIR
+                + "/.runtime-version 2>/dev/null)\" = \"" + ADAPT_RUNTIME_VERSION
+                + "\" && echo __ADAPT_RUNTIME_READY__");
+        return out.contains("__ADAPT_RUNTIME_READY__");
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : bytes) sb.append(String.format("%02x", b & 0xff));
+        return sb.toString();
+    }
+
+    private String sha256OfFile(File file) {
+        InputStream in = null;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            in = new BufferedInputStream(new FileInputStream(file));
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            return bytesToHex(md.digest());
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private String downloadAdaptRuntimeTar(final File tar, final TextView status) {
+        if (tar.isFile() && tar.length() > 0
+                && ADAPT_RUNTIME_SHA.equalsIgnoreCase(sha256OfFile(tar))) {
+            return null;
+        }
+        updateAdaptProgress(status, tr("正在下载适配环境（约 26 MB）…",
+                "Downloading adaptation runtime (about 26 MB)…"));
+        File part = new File(tar.getParentFile(), tar.getName() + ".part");
+        HttpURLConnection conn = null;
+        BufferedInputStream in = null;
+        FileOutputStream out = null;
+        try {
+            URL url = new URL(ADAPT_RUNTIME_URL);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(120000);
+            conn.setRequestProperty("User-Agent", "HonorTempRoot/" + appVersionShort());
+            int code = conn.getResponseCode();
+            if (code != 200) return "下载环境失败：HTTP " + code;
+            long total = conn.getContentLength();
+            in = new BufferedInputStream(conn.getInputStream());
+            out = new FileOutputStream(part);
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            long read = 0;
+            long lastReport = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                md.update(buf, 0, n);
+                read += n;
+                if (read - lastReport >= 1024 * 1024) {
+                    lastReport = read;
+                    String progress = total > 0
+                            ? "正在下载适配环境… " + (read * 100 / total) + "%"
+                            : "正在下载适配环境… " + (read / (1024 * 1024)) + " MB";
+                    updateAdaptProgress(status, tr(progress, progress));
+                }
+            }
+            out.flush();
+            out.close();
+            out = null;
+            in.close();
+            in = null;
+            String sha = bytesToHex(md.digest());
+            if (!ADAPT_RUNTIME_SHA.equalsIgnoreCase(sha)) {
+                part.delete();
+                return "适配环境 SHA-256 校验失败";
+            }
+            if (tar.exists()) tar.delete();
+            if (!part.renameTo(tar)) {
+                part.delete();
+                return "适配环境保存失败";
+            }
+            return null;
+        } catch (Throwable t) {
+            part.delete();
+            return "下载环境失败：" + t;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) {}
+            try { if (out != null) out.close(); } catch (Throwable ignored) {}
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private String ensureAdaptRuntime(final TextView status) {
+        if (adaptRuntimeInstalled()) return null;
+        if (!Shell.ready()) return "运行通道未连接";
+        File dir = getExternalFilesDir(null);
+        if (dir == null) return "无法获取外部文件目录";
+        dir = new File(dir, "adapt-runtime");
+        if (!dir.exists() && !dir.mkdirs()) return "无法创建环境缓存目录";
+        File tar = new File(dir, "adapt-runtime-arm64-v1.tar.gz");
+        String err = downloadAdaptRuntimeTar(tar, status);
+        if (err != null) return err;
+        updateAdaptProgress(status, tr("正在解压适配环境…", "Extracting adaptation runtime…"));
+        String extract = "rm -rf " + ADAPT_RUNTIME_DIR + " && mkdir -p "
+                + ADAPT_RUNTIME_DIR + " && tar -xzf '" + tar.getAbsolutePath()
+                + "' -C " + ADAPT_RUNTIME_DIR + " && test -x " + ADAPT_RUNTIME_DIR
+                + "/usr/bin/python3.14 && echo __ADAPT_RUNTIME_OK__ 2>&1";
+        String out = Shell.exec(extract);
+        if (!out.contains("__ADAPT_RUNTIME_OK__")) {
+            String su = Shell.exec("su -c '" + extract.replace("'", "'\\''") + "' 2>&1");
+            if (!su.contains("__ADAPT_RUNTIME_OK__")) {
+                return "解压适配环境失败：" + lastLine(out);
+            }
+        }
+        Shell.exec("echo " + ADAPT_RUNTIME_VERSION + " > " + ADAPT_RUNTIME_DIR
+                + "/.runtime-version 2>&1");
+        if (!adaptRuntimeInstalled()) return "适配环境安装校验失败";
+        return null;
+    }
+
+    private String[] generateAdaptFiles(String base, String bootFile, boolean hasBtf,
+                                        boolean hasCfg, final TextView status) {
+        String[] result = new String[]{"", "", ""};
+        if (!hasBtf || !hasCfg) {
+            result[2] = "未提取到 vmlinux.btf 或 kernel-config.gz";
+            return result;
+        }
+        if (!Shell.ready()) {
+            result[2] = "运行通道未连接";
+            return result;
+        }
+        String err = ensureAdaptRuntime(status);
+        if (err != null) {
+            result[2] = err;
+            return result;
+        }
+        updateAdaptProgress(status,
+                tr("正在重建 vmlinux 并生成 profile / ko-syms（约 1–2 分钟）…",
+                        "Rebuilding vmlinux and generating profile / ko-syms (1–2 min)…"));
+        String cfgPath = ADAPT_RUNTIME_DIR + "/kernel-config";
+        Shell.exec("gzip -dc '" + base + "/kernel-config.gz' > '" + cfgPath
+                + "' 2>&1");
+        if (!Shell.exec("test -s '" + cfgPath + "' && echo __CFG_OK__")
+                .contains("__CFG_OK__")) {
+            result[2] = "内核配置解压失败";
+            return result;
+        }
+        String py = ADAPT_RUNTIME_DIR + "/usr/bin/python3.14";
+        String sp = ADAPT_RUNTIME_DIR + "/usr/lib/python3.14/site-packages";
+        String cmd = "P=" + ADAPT_RUNTIME_DIR + "/usr;"
+                + " export LD_LIBRARY_PATH=$P/lib PYTHONHOME=$P"
+                + " PYTHONPATH=$P/lib/python3.14/site-packages;"
+                + " " + py + " " + sp + "/run_adapt.py"
+                + " --boot '" + base + "/" + bootFile + "'"
+                + " --btf '" + base + "/vmlinux.btf'"
+                + " --config '" + cfgPath + "'"
+                + " --release '" + currentKernel() + "'"
+                + " --out '" + base + "' 2>&1";
+        String log = Shell.exec(cmd);
+        append(tail(log, 3000));
+        if (!Shell.exec("test -s '" + base + "/profile.json' && echo __PROFILE_OK__")
+                .contains("__PROFILE_OK__")) {
+            result[2] = "profile.json 生成失败：" + lastLine(log);
+            return result;
+        }
+        if (!Shell.exec("test -s '" + base + "/ko-syms.txt' && echo __SYMS_OK__")
+                .contains("__SYMS_OK__")) {
+            result[2] = "ko-syms.txt 生成失败：" + lastLine(log);
+            return result;
+        }
+        result[0] = base + "/profile.json";
+        result[1] = base + "/ko-syms.txt";
+        updateAdaptProgress(status, tr("适配资料生成完成",
+                "Adaptation files generated"));
+        return result;
+    }
+
+    private static String tail(String text, int max) {
+        if (text == null) return "";
+        return text.length() <= max ? text : text.substring(text.length() - max);
+    }
+
+    private static String lastLine(String text) {
+        if (text == null) return "";
+        String[] lines = text.trim().split("\\r?\\n");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            if (line.isEmpty() || line.startsWith("__EXIT__")) continue;
+            return line;
+        }
+        return "";
     }
 
     private void startSelfAdapt() {
@@ -2428,6 +2651,13 @@ public class MainActivity extends Activity {
                 "Reading the current slot's boot, init_boot, and vendor_boot images, "
                         + "collecting BTF/kernel config, and creating adapt-info.json with "
                         + "SHA-256. Please wait."), C_MUTED);
+        final TextView progressStatus = new TextView(this);
+        progressStatus.setText(tr("准备提取…", "Preparing…"));
+        progressStatus.setTextColor(C_ACCENT);
+        progressStatus.setTextSize(11);
+        progressStatus.setLineSpacing(0f, 1.2f);
+        progressStatus.setPadding(0, dp(8), 0, 0);
+        progressContent.addView(progressStatus);
         showCardDialog("SELF-ADAPT", tr("正在提取", "Extracting"),
                 tr("当前槽位三个镜像", "Current slot images"),
                 progressContent, "", null, progress, null, 0.40f);
@@ -2447,6 +2677,9 @@ public class MainActivity extends Activity {
                         }
                         final String slot = detectedSlot;
                         Shell.exec("mkdir -p '" + base + "'");
+                        updateAdaptProgress(progressStatus,
+                                tr("正在读取 boot / init_boot / vendor_boot…",
+                                        "Reading boot / init_boot / vendor_boot…"));
                         final String[] kinds = {"boot", "init_boot", "vendor_boot"};
                         final String[] fileNames = new String[kinds.length];
                         final String[] hashes = new String[kinds.length];
@@ -2477,6 +2710,9 @@ public class MainActivity extends Activity {
                                 }
                             }
                         }
+                        updateAdaptProgress(progressStatus,
+                                tr("正在收集 vmlinux.btf 与内核配置…",
+                                        "Collecting vmlinux.btf and kernel config…"));
                         String btfPath = base + "/vmlinux.btf";
                         String cfgPath = base + "/kernel-config.gz";
                         Shell.exec("(su -c 'cat /sys/kernel/btf/vmlinux > \"" + btfPath
@@ -2503,6 +2739,12 @@ public class MainActivity extends Activity {
                         }
                         final boolean hasBtf = btfOk;
                         final boolean hasCfg = cfgOk;
+                        String[] genResult = {"", "", ""};
+                        if (failed.isEmpty()) {
+                            genResult = generateAdaptFiles(base, fileNames[0],
+                                    hasBtf, hasCfg, progressStatus);
+                        }
+                        final String[] gen = genResult;
                         if (failed.isEmpty()) {
                             String info = "{\n"
                                     + "  \"model\": \"" + Build.MODEL + "\",\n"
@@ -2521,7 +2763,9 @@ public class MainActivity extends Activity {
                                     + "  \"btf_image\": \"" + (hasBtf ? "vmlinux.btf" : "") + "\",\n"
                                     + "  \"btf_sha256\": \"" + (hasBtf ? btfHash : "") + "\",\n"
                                     + "  \"kernel_config_image\": \"" + (hasCfg ? "kernel-config.gz" : "") + "\",\n"
-                                    + "  \"kernel_config_sha256\": \"" + (hasCfg ? cfgHash : "") + "\"\n"
+                                    + "  \"kernel_config_sha256\": \"" + (hasCfg ? cfgHash : "") + "\",\n"
+                                    + "  \"generated_profile\": " + (!gen[0].isEmpty()) + ",\n"
+                                    + "  \"generated_syms\": " + (!gen[1].isEmpty()) + "\n"
                                     + "}\n";
                             writeShellFile(base + "/adapt-info.json", info);
                             String readme = tr(
@@ -2533,7 +2777,10 @@ public class MainActivity extends Activity {
                                             + (hasCfg ? "kernel-config.gz：当前内核配置，供后续生成 profile 使用。\n" : "")
                                             + "adapt-info.json：设备、内核、目标机型与三个镜像的 SHA-256。\n"
                                             + "README.txt：本说明。\n\n"
-                                            + "注意：资料供后续适配使用；这不会自动生成新的漏洞利用或 profile。\n",
+                                            + (gen[0].isEmpty()
+                                                    ? "未生成 profile/ko-syms：" + gen[2] + "\n"
+                                                    : "profile.json / ko-syms.txt：本次生成的临时 root 适配资料。\n")
+                                            + "注意：适配资料不会自动提权；仍需接入对应的漏洞链和载荷。\n",
                                     "Self-adapt files:\n\n"
                                             + fileNames[0] + ": current slot boot image.\n"
                                             + fileNames[1] + ": current slot init_boot image.\n"
@@ -2543,8 +2790,12 @@ public class MainActivity extends Activity {
                                             + "adapt-info.json: device, kernel, target model, "
                                             + "and SHA-256 for the three images.\n"
                                             + "README.txt: this note.\n\n"
-                                            + "Note: the files are for later adaptation; this does "
-                                            + "not generate a new exploit or profile.\n");
+                                            + (gen[0].isEmpty()
+                                                    ? "profile/ko-syms not generated: " + gen[2] + "\n"
+                                                    : "profile.json / ko-syms.txt: generated temporary-root "
+                                                    + "adaptation files.\n")
+                                            + "Note: adaptation files do not automatically root the device; "
+                                            + "the matching exploit chain and payload are still required.\n");
                             writeShellFile(base + "/README.txt", readme);
                             ui.post(new Runnable() {
                                 public void run() {
@@ -2574,15 +2825,38 @@ public class MainActivity extends Activity {
                                         addFileRow(content, "kernel-config.gz",
                                                 tr("当前内核配置", "current kernel config"));
                                     }
+                                    if (!gen[0].isEmpty()) {
+                                        addFileRow(content, "profile.json",
+                                                tr("生成的临时 root profile",
+                                                        "generated temporary-root profile"));
+                                        addFileRow(content, "ko-syms.txt",
+                                                tr("生成的 KernelSU 符号表",
+                                                        "generated KernelSU symbol table"));
+                                        addFileRow(content, "vmlinux.elf",
+                                                tr("重建的内核 ELF（中间产物）",
+                                                        "rebuilt kernel ELF (intermediate)"));
+                                    }
                                     addFileRow(content, "adapt-info.json",
                                             tr("设备、内核与 SHA-256", "device, kernel and SHA-256"));
                                     addFileRow(content, "README.txt",
                                             tr("文件说明", "file description"));
-                                    addCallout(content, tr(
-                                            "适配资料已保存；后续仍需对应内核的 profile / 载荷才能提权。",
-                                            "Adaptation data saved; a matching kernel profile / "
-                                                    + "payload is still required to root."),
-                                            C_MUTED);
+                                    if (!gen[0].isEmpty()) {
+                                        addCallout(content, tr(
+                                                "已生成 profile.json 与 ko-syms.txt；"
+                                                        + "后续仍需接入对应漏洞链才能自动临时 root。",
+                                                "profile.json and ko-syms.txt were generated; "
+                                                        + "the matching exploit chain still needs to "
+                                                        + "be connected for automatic temporary root."),
+                                                C_MUTED);
+                                    } else {
+                                        addCallout(content, tr(
+                                                "未生成 profile/ko-syms：" + gen[2]
+                                                        + "\n\n已下载的适配环境会保留，可稍后重试。",
+                                                "profile/ko-syms not generated: " + gen[2]
+                                                        + "\n\nThe downloaded adaptation runtime is kept "
+                                                        + "for a later retry."),
+                                                C_WARN);
+                                    }
                                     showCardDialog("SELF-ADAPT",
                                             tr("适配资料已生成", "Adapt files created"),
                                             "", content, "", tr("关闭", "Close"),
