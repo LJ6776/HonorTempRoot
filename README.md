@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.76 (77)`
+当前版本：`v1.77 (78)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -55,7 +55,8 @@
 - 顶部重复的“当前状态”卡片已移除，只保留运行通道卡片内的当前状态。
 - “需要先重启”弹窗改为与主页一致的自定义卡片；“立即重启”会在当前通道不可用时自动尝试 Shizuku / 无线调试，仍不可用时会明确提示手动长按电源键重启。
 - 电源操作会进一步尝试临时 root；若 Shizuku 正在运行但尚未授权，会先请求授权，授权成功后自动继续原先的电源操作。
-- 主界面设备信息新增“启动槽位”行，动态读取 `ro.boot.slot_suffix`，并在当前槽位下显示 `boot_x.img`、`init_boot_x.img`、`vendor_boot_x.img`，以及两槽共用的 `vmlinux.btf`、`kernel-config.gz`；数据库中的本机镜像文件也会按实际启动槽位标注。
+- 主界面设备信息新增“启动槽位”行，动态读取 `ro.boot.slot_suffix`，只显示当前槽位（如“B 槽”）；具体镜像和两槽共用的 `vmlinux.btf`、`kernel-config.gz` 仍可在数据库的“本机镜像文件”中查看。
+- 主界面设备信息在内核版本下新增安全补丁、基带、开机时长、Bootloader 状态、Root 状态；开机时长超过一天显示“天/小时/分”，不足一天显示“小时/分”，不足一小时显示“分”。
 - 主界面新增“使用流程”卡片，按“准备 → 1 选择机型和内核 → 2 确认漏洞链 → 3 完成运行通道 → 4 开始提权”排序；管理器卡片移到流程前，通道内部不再使用 1/2/3 嵌套编号。
 - 数据库概览在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”，可查看并下载 A/B 两槽的 `boot`、`init_boot`、`vendor_boot` 镜像，以及两槽共用的 `vmlinux.btf`、`kernel-config.gz`；文件托管在 [device-resources-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1)。
 - 本机镜像文件弹窗新增“查看使用说明”，说明三个分区以及 BTF/内核配置的用途、永久 root 打补丁方式、恢复注意事项和刷错风险；并明确 BTF/内核配置不是可刷写镜像。
