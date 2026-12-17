@@ -280,6 +280,8 @@ public class MainActivity extends Activity {
     private String targetModelCode = "AAP-AN00";
     private String targetKernelShort = "g142";
     private String targetKernelRelease = REL;
+    private static String generatedAdaptKernel = "";
+    private static String generatedAdaptDir = "";
     private static String bootSlotSuffixCache;
     private LinearLayout managerList, channelList, chainList;
     private final List<ManagerInfo> managers = new ArrayList<>();
@@ -402,6 +404,7 @@ public class MainActivity extends Activity {
             selectedChain = CHAIN_99491;
         }
         loadTargetSelection();
+        loadGeneratedAdaptCache();
         SharedPreferences bootPrefs = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         if (bootPrefs.getInt("adb_cleanup_v13", 0) < 1) {
             // Remove stale test pairing endpoints left by the development harness.
@@ -656,6 +659,58 @@ public class MainActivity extends Activity {
                 .putString("target_kernel_short", targetKernelShort)
                 .putString("target_kernel_release", targetKernelRelease)
                 .apply();
+    }
+
+    private void loadGeneratedAdaptCache() {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        String k = sp.getString("generated_adapt_kernel", "");
+        String d = sp.getString("generated_adapt_dir", "");
+        if (!k.isEmpty() && !d.isEmpty()) {
+            generatedAdaptKernel = k;
+            generatedAdaptDir = d;
+        }
+        // If the current kernel has generated files, make the target selection
+        // point at the running kernel so the normal 99491 flow can use them.
+         if (generatedAdaptKernel.equals(currentKernel())
+                && !generatedAdaptDir.isEmpty()
+                && (!targetKernelRelease.equals(currentKernel())
+                    || "当前设备".equals(targetModelName)
+                    || "Current device".equals(targetModelName))) {
+            setTargetToCurrentKernel();
+        }
+    }
+
+    private void setTargetToCurrentKernel() {
+        String actual = currentKernel();
+        for (String[] r : MODEL_VERSIONS) {
+            if (!r[1].equals(Build.MODEL)) continue;
+            String release = kernelReleaseForShort(r[2]);
+            if (actual.equals(release)) {
+                targetModelName = r[0];
+                targetModelCode = r[1];
+                targetKernelShort = r[2];
+                targetKernelRelease = actual;
+                saveTargetSelection();
+                return;
+            }
+        }
+        targetModelName = tr("当前设备", "Current device");
+        targetModelCode = Build.MODEL;
+        targetKernelShort = "—";
+        targetKernelRelease = actual;
+        saveTargetSelection();
+    }
+
+    private void rememberGeneratedAdapt(String kernel, String dir) {
+        generatedAdaptKernel = kernel;
+        generatedAdaptDir = dir;
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putString("generated_adapt_kernel", kernel)
+                .putString("generated_adapt_dir", dir)
+                .apply();
+        if (kernel.equals(currentKernel())) {
+            setTargetToCurrentKernel();
+        }
     }
 
     private GradientDrawable rounded(int color, int strokeColor) {
@@ -1753,6 +1808,9 @@ public class MainActivity extends Activity {
 
     private static String preferredChainForKernel(String release) {
         if (REL.equals(release)) return CHAIN_99491;
+        if (generatedAdaptKernel.equals(release) && !generatedAdaptDir.isEmpty()) {
+            return CHAIN_99491;
+        }
         if (supportsKernel(CHAIN_98260, release)) return CHAIN_98260;
         if (supportsKernel(CHAIN_53361, release)) return CHAIN_53361;
         if (supportsKernel(CHAIN_99491, release)) return CHAIN_99491;
@@ -2791,7 +2849,8 @@ public class MainActivity extends Activity {
                                             + (gen[0].isEmpty()
                                                     ? "未生成 profile/ko-syms：" + gen[2] + "\n"
                                                     : "profile.json / ko-syms.txt：本次生成的临时 root 适配资料。\n")
-                                            + "注意：适配资料不会自动提权；仍需接入对应的漏洞链和载荷。\n",
+                                            + "注意：生成后 99491 链会自动使用这些本机适配文件；"
+                                            + "提权仍需满足管理器与运行条件。\n",
                                     "Self-adapt files:\n\n"
                                             + fileNames[0] + ": current slot boot image.\n"
                                             + fileNames[1] + ": current slot init_boot image.\n"
@@ -2805,11 +2864,16 @@ public class MainActivity extends Activity {
                                                     ? "profile/ko-syms not generated: " + gen[2] + "\n"
                                                     : "profile.json / ko-syms.txt: generated temporary-root "
                                                     + "adaptation files.\n")
-                                            + "Note: adaptation files do not automatically root the device; "
-                                            + "the matching exploit chain and payload are still required.\n");
+                                            + "Note: the 99491 chain will automatically use these generated "
+                                            + "files; rooting still depends on the manager and runtime conditions.\n");
                             writeShellFile(base + "/README.txt", readme);
                             ui.post(new Runnable() {
                                 public void run() {
+                                    if (!gen[0].isEmpty() && !gen[1].isEmpty()) {
+                                        rememberGeneratedAdapt(currentKernel(), base);
+                                        updateQuickModel();
+                                        refreshChainRows();
+                                    }
                                     if (progress[0] != null) {
                                         try { progress[0].dismiss(); } catch (Throwable ignored) {}
                                     }
@@ -2853,11 +2917,12 @@ public class MainActivity extends Activity {
                                             tr("文件说明", "file description"));
                                     if (!gen[0].isEmpty()) {
                                         addCallout(content, tr(
-                                                "已生成 profile.json 与 ko-syms.txt；"
-                                                        + "后续仍需接入对应漏洞链才能自动临时 root。",
+                                                "已生成 profile.json 与 ko-syms.txt；99491 链会自动使用"
+                                                        + "这些本机适配文件，仍需确认管理器和漏洞链可用。",
                                                 "profile.json and ko-syms.txt were generated; "
-                                                        + "the matching exploit chain still needs to "
-                                                        + "be connected for automatic temporary root."),
+                                                        + "the 99491 chain will use these locally generated "
+                                                        + "files, but the manager and exploit path still "
+                                                        + "need to be available."),
                                                 C_MUTED);
                                     } else {
                                         addCallout(content, tr(
@@ -3087,11 +3152,23 @@ public class MainActivity extends Activity {
         boolean vuln98260 = supportsKernel(CHAIN_98260, actualKernel);
         boolean vuln53361 = supportsKernel(CHAIN_53361, actualKernel);
         boolean anyVuln = mainVuln || vuln98260 || vuln53361;
+        boolean generatedMain = mainVuln && !REL.equals(actualKernel)
+                && generatedAdaptKernel.equals(actualKernel)
+                && !generatedAdaptDir.isEmpty();
         if (mainVuln) {
-            addVulnHeading(payloadBox, tr("主链 · 已验证", "Main · verified"));
+            addVulnHeading(payloadBox, generatedMain
+                    ? tr("主链 · 本机生成", "Main · generated locally")
+                    : tr("主链 · 已验证", "Main · verified"));
             addVulnLine(payloadBox, tr(
                     "CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
-                    "CVE-2026-99491 (KASLR assist CVE-2026-98499)"), C_ACCENT);
+                    "CVE-2026-99491 (KASLR assist CVE-2026-98499)"),
+                    generatedMain ? C_WARN : C_ACCENT);
+            if (generatedMain) {
+                addCallout(payloadBox, tr(
+                        "使用本机生成的 profile / ko-syms，尚未实机验证。",
+                        "Using the locally generated profile / ko-syms; not yet verified on hardware."),
+                        C_WARN);
+            }
         }
         if (vuln98260 || vuln53361) {
             addVulnHeading(payloadBox, tr("实验备用", "Experimental fallback"));
@@ -3539,8 +3616,13 @@ public class MainActivity extends Activity {
                         "timerqueue UAF → cred → LKM (experimental)"));
                 modeValue.setTextColor(C_WARN);
             } else {
-                modeValue.setText(tr("real_cred（已验证）", "real_cred (verified)"));
-                modeValue.setTextColor(C_TEXT);
+                boolean generatedMain = !REL.equals(currentKernel())
+                        && generatedAdaptKernel.equals(currentKernel())
+                        && !generatedAdaptDir.isEmpty();
+                modeValue.setText(generatedMain
+                        ? tr("real_cred（本机生成）", "real_cred (generated locally)")
+                        : tr("real_cred（已验证）", "real_cred (verified)"));
+                modeValue.setTextColor(generatedMain ? C_WARN : C_TEXT);
             }
         }
     }
@@ -3551,6 +3633,11 @@ public class MainActivity extends Activity {
                 if (k.equals(kernel)) return true;
             }
             return false;
+        }
+        if (CHAIN_99491.equals(chain)) {
+            if (REL.equals(kernel)) return true;
+            return generatedAdaptKernel.equals(kernel)
+                    && !generatedAdaptDir.isEmpty();
         }
         return REL.equals(kernel);
     }
@@ -6430,6 +6517,10 @@ public class MainActivity extends Activity {
                     // 4) Deploy the embedded exploit assets and run.
                     String src = Assets.extractAll(MainActivity.this);
                     append("[*] 资源已解出\n");
+                    final String genDir = generatedAdaptDir;
+                    final boolean useGeneratedAdapt = !REL.equals(currentKernel())
+                            && generatedAdaptKernel.equals(currentKernel())
+                            && genDir != null && !genDir.isEmpty();
 
                     // A previous run may have left root-owned ksud/patched LKM files in
                     // WORK. The ADB shell (uid 2000) cannot overwrite them via cp, so
@@ -6451,10 +6542,36 @@ public class MainActivity extends Activity {
                         setStatus("状态：部署失败，请重试", "#D88F8F");
                         return;
                     }
+                    if (useGeneratedAdapt) {
+                        append("[*] 使用本机生成的 profile / ko-syms\n");
+                        String copyGen = "test -s '" + genDir + "/profile.json'"
+                                + " && test -s '" + genDir + "/ko-syms.txt'"
+                                + " && cp '" + genDir + "/profile.json' " + WORK + "/profile.json"
+                                + " && cp '" + genDir + "/ko-syms.txt' " + WORK
+                                + "/ko-syms-" + REL + ".txt"
+                                + " && chmod 644 " + WORK + "/profile.json " + WORK
+                                + "/ko-syms-" + REL + ".txt"
+                                + " && echo __GEN_ADAPT_OK__";
+                        String copyGenOut = Shell.exec(copyGen);
+                        if (!copyGenOut.contains("__GEN_ADAPT_OK__")) {
+                            append("[-] 本机生成适配文件缺失或复制失败\n");
+                            setStatus("状态：本机生成适配文件不可用", "#D88F8F");
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    showDialog("本机生成的适配文件不可用",
+                                            "找不到 " + genDir + " 下的 profile.json / ko-syms.txt，"
+                                                    + "或复制失败。\n\n请重新运行“适配手机”，"
+                                                    + "生成成功后再提权。");
+                                }
+                            });
+                            handled = true;
+                            return;
+                        }
+                    }
 
                     // 5) Resolve the selected root manager's ksud/LKM.
                     String managerKsud, managerKo;
-                    if (KERNELSU_PKG.equals(chosen.pkg)) {
+                    if (!useGeneratedAdapt && KERNELSU_PKG.equals(chosen.pkg)) {
                         managerKsud = WORK + "/ksud";
                         managerKo = WORK + "/kernelsu.ko";
                         append("[*] 管理器: " + chosen.name + " " + chosen.version
