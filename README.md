@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.74 (75)`
+当前版本：`v1.75 (76)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -38,6 +38,7 @@
 - “适配手机”定位为未适配机型采集入口：先采集当前槽位镜像、`vmlinux.btf`、`kernel-config.gz` 与设备/内核资料，再按需下载 Android Python 运行时生成本机 `profile.json` 与 `ko-syms.txt`；仍需接入对应漏洞链才能提权。
 - 适配运行时单独托管在 [adapt-runtime-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/adapt-runtime-v1)（约 26 MB，Android arm64）；首次生成时自动下载、校验 SHA-256、解压到 `/data/local/tmp/adaptenv`，之后复用，不随 APK 分发。
 - 生成成功后自动记录当前内核的 profile / ko-syms；若该内核没有内置 99491 载荷，99491 链会自动使用生成文件，并从已选管理器安装包按当前内核 KMI 动态提取 ksud / LKM。界面会标记“本机生成”，不会冒充已验证。
+- 已有本机适配文件时，打开“适配手机”会检测当前是否已有临时 root：未 root 显示“开始提权”，已 root 自动打开 KernelSU 并显示已 root 弹窗；同时保留“重新适配 / 选择本地 boot.img”。
 - “适配手机”新增“选择本地 boot.img”入口：未 root 或分区读取失败时，可选择当前设备对应的本地 boot.img，配合当前 BTF/内核配置生成 profile / ko-syms；本地导入适配成功后的结果卡片会显示“开始提权”按钮，点击后关闭结果并直接调用 99491 提权流程。
 - 普通“开始提取”读取分区需要临时 root，成功时设备已经处于 root 状态，因此该结果卡片不再显示“开始提权”按钮，避免无效操作；生成的适配文件会保留，重启后仍可在主界面开始提权。
 - 提权成功和“已处于 root”都改用与主界面一致的自定义卡片；检测到已 root 时先显示该卡片，约 2 秒后自动跳转 KernelSU，卡片在返回 APP 时仍保留。
