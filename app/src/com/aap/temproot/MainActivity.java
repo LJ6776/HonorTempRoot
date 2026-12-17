@@ -2871,6 +2871,11 @@ public class MainActivity extends Activity {
                                 public void run() {
                                     if (!gen[0].isEmpty() && !gen[1].isEmpty()) {
                                         rememberGeneratedAdapt(currentKernel(), base);
+                                        selectedChain = CHAIN_99491;
+                                        getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                                                .edit()
+                                                .putString("chain", selectedChain)
+                                                .apply();
                                         updateQuickModel();
                                         refreshChainRows();
                                     }
@@ -2932,6 +2937,20 @@ public class MainActivity extends Activity {
                                                         + "\n\nThe downloaded adaptation runtime is kept "
                                                         + "for a later retry."),
                                                 C_WARN);
+                                    }
+                                    if (!gen[0].isEmpty() && !gen[1].isEmpty()) {
+                                        Button rootNow = makeButton(
+                                                tr("开始提权", "Root now"), C_BTN, C_TEXT);
+                                        rootNow.setOnClickListener(new View.OnClickListener() {
+                                            public void onClick(View v) {
+                                                if (holder[0] != null) {
+                                                    try { holder[0].dismiss(); }
+                                                    catch (Throwable ignored) {}
+                                                }
+                                                run();
+                                            }
+                                        });
+                                        content.addView(rootNow, dialogButtonParams());
                                     }
                                     showCardDialog("SELF-ADAPT",
                                             tr("适配资料已生成", "Adapt files created"),
