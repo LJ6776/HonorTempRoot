@@ -65,13 +65,9 @@ import java.text.SimpleDateFormat;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
@@ -203,11 +199,6 @@ public class MainActivity extends Activity {
     private static final String CVE_DATE_98260 = "2026-10-06";
     private static final String CVE_DATE_53361 = "2026-07-04";
     private static final String UPDATE_REPO = "LJ6776/HonorTempRoot";
-    private static final String STATS_PATH = "stats/summary.json";
-    private static final String STATS_API =
-            "https://api.github.com/repos/LJ6776/HonorTempRoot/contents/stats/summary.json";
-    private static final String STATS_RAW =
-            "https://raw.githubusercontent.com/LJ6776/HonorTempRoot/main/stats/summary.json";
     private static final String GITHUB_URL = "https://github.com/LJ6776/HonorTempRoot";
     private static final String DEVICE_FILES_PAGE =
             "https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1";
@@ -280,9 +271,6 @@ public class MainActivity extends Activity {
     private TextView log, channelStatus;
     private LinearLayout successHero;
     private TextView quickModelRate;
-    private final Map<String, int[]> cloudStats = new HashMap<>();
-    private boolean cloudStatsFetching;
-    private long cloudStatsFetchTime;
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport, selinuxValue;
     private TextView chainTime;
     private TextView kernelValue, uptimeValue, bootloaderValue, rootStatusValue;
@@ -432,13 +420,18 @@ public class MainActivity extends Activity {
                     .apply();
             PairNotifier.cancelAll(this);
         }
+        if (bootPrefs.contains("github_token") || bootPrefs.contains("cloud_device_id")) {
+            bootPrefs.edit()
+                    .remove("github_token")
+                    .remove("cloud_device_id")
+                    .apply();
+        }
         PairNotifier.ensureChannel(this);
         lastPairResultTime = bootPrefs.getLong("pair_result_time", 0);
         loadManagers();
         buildUi();
         refreshRootStatsCard();
         refreshDeviceStatuses();
-        fetchCloudStats(false);
         shizukuPermissionListener = new Shizuku.OnRequestPermissionResultListener() {
             public void onRequestPermissionResult(final int requestCode,
                                                   final int grantResult) {
@@ -486,7 +479,6 @@ public class MainActivity extends Activity {
         probeRootState();
         refreshSelinuxStatus();
         refreshDeviceStatuses();
-        fetchCloudStats(false);
     }
 
     @Override
@@ -1479,18 +1471,6 @@ public class MainActivity extends Activity {
         return Math.round(stats[1] * 100f / stats[0]) + "%";
     }
 
-    private String cloudStatsKey(String modelCode, String kernelRelease) {
-        return (modelCode == null ? "" : modelCode) + "|"
-                + (kernelRelease == null ? "" : kernelRelease);
-    }
-
-    private int[] cloudStatsFor(String modelCode, String kernelRelease) {
-        synchronized (cloudStats) {
-            int[] v = cloudStats.get(cloudStatsKey(modelCode, kernelRelease));
-            return v == null ? null : v.clone();
-        }
-    }
-
     private int[] localStatsForTarget() {
         if (targetKernelRelease != null && targetKernelRelease.equals(currentKernel())) {
             return loadRootStats();
@@ -1501,9 +1481,6 @@ public class MainActivity extends Activity {
     private void refreshQuickRate() {
         if (quickModelRate == null) return;
         int[] stats = localStatsForTarget();
-        if (stats == null || stats.length < 2 || stats[0] <= 0) {
-            stats = cloudStatsFor(targetModelCode, targetKernelRelease);
-        }
         int rate = 0;
         if (stats != null && stats.length >= 2 && stats[0] > 0) {
             rate = Math.round(stats[1] * 100f / stats[0]);
@@ -1514,301 +1491,6 @@ public class MainActivity extends Activity {
 
     private void refreshRootStatsCard() {
         refreshQuickRate();
-    }
-
-    private String currentModelCode() {
-        for (String[] row : MODEL_VERSIONS) {
-            if (row.length > 1 && Build.MODEL.equals(row[1])) return row[1];
-        }
-        return Build.MODEL;
-    }
-
-    private static final class HttpResult {
-        int code;
-        String body;
-        HttpResult(int code, String body) {
-            this.code = code;
-            this.body = body;
-        }
-    }
-
-    private static HttpResult httpCall(String method, String url, String token,
-                                       String body, String contentType) throws Exception {
-        HttpURLConnection conn = null;
-        BufferedReader br = null;
-        InputStream in = null;
-        try {
-            conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(12000);
-            conn.setReadTimeout(18000);
-            conn.setRequestMethod(method);
-            conn.setRequestProperty("Accept", "application/vnd.github+json");
-            conn.setRequestProperty("User-Agent", "HonorTempRoot");
-            if (token != null && !token.isEmpty()) {
-                conn.setRequestProperty("Authorization", "Bearer " + token);
-            }
-            if (body != null) {
-                if (contentType != null) {
-                    conn.setRequestProperty("Content-Type", contentType);
-                }
-                conn.setDoOutput(true);
-                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-                conn.setFixedLengthStreamingMode(bytes.length);
-                OutputStream os = conn.getOutputStream();
-                try {
-                    os.write(bytes);
-                    os.flush();
-                } finally {
-                    try { os.close(); } catch (Throwable ignored) {}
-                }
-            }
-            int code = conn.getResponseCode();
-            in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
-            StringBuilder sb = new StringBuilder();
-            if (in != null) {
-                br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
-                String line;
-                while ((line = br.readLine()) != null) {
-                    if (sb.length() > 0) sb.append('\n');
-                    sb.append(line);
-                }
-            }
-            return new HttpResult(code, sb.toString());
-        } finally {
-            try { if (br != null) br.close(); } catch (Throwable ignored) {}
-            try { if (in != null) in.close(); } catch (Throwable ignored) {}
-            if (conn != null) conn.disconnect();
-        }
-    }
-
-    private void parseCloudSummary(JSONObject summary) {
-        Map<String, int[]> parsed = new HashMap<>();
-        JSONObject devices = summary.optJSONObject("devices");
-        if (devices != null) {
-            Iterator<String> keys = devices.keys();
-            while (keys.hasNext()) {
-                JSONObject d = devices.optJSONObject(keys.next());
-                if (d == null) continue;
-                String code = d.optString("modelCode", "").trim();
-                String kernel = d.optString("kernel", "").trim();
-                int attempts = d.optInt("attempts", 0);
-                int successes = d.optInt("successes", 0);
-                if (code.isEmpty() || kernel.isEmpty() || attempts < 0 || successes < 0) {
-                    continue;
-                }
-                addCloudStats(parsed, cloudStatsKey(code, kernel), attempts, successes);
-                addCloudStats(parsed, cloudStatsKey(code, "*"), attempts, successes);
-            }
-        }
-        synchronized (cloudStats) {
-            cloudStats.clear();
-            cloudStats.putAll(parsed);
-        }
-        cloudStatsFetchTime = SystemClock.elapsedRealtime();
-    }
-
-    private static void addCloudStats(Map<String, int[]> map, String key,
-                                      int attempts, int successes) {
-        int[] cur = map.get(key);
-        if (cur == null) {
-            map.put(key, new int[]{attempts, successes});
-        } else {
-            cur[0] += attempts;
-            cur[1] += successes;
-        }
-    }
-
-    private void fetchCloudStats(final boolean force) {
-        if (cloudStatsFetching) return;
-        long now = SystemClock.elapsedRealtime();
-        if (!force && cloudStatsFetchTime > 0
-                && now - cloudStatsFetchTime < 60000L) return;
-        cloudStatsFetching = true;
-        new Thread(new Runnable() {
-            public void run() {
-                try {
-                    boolean parsed = false;
-                    HttpResult api = httpCall("GET", STATS_API + "?ref=main",
-                            null, null, null);
-                    if (api.code == 200) {
-                        JSONObject file = new JSONObject(api.body);
-                        String content = file.optString("content", "");
-                        if (!content.isEmpty()) {
-                            String json = new String(Base64.decode(content, Base64.DEFAULT),
-                                    StandardCharsets.UTF_8);
-                            parseCloudSummary(new JSONObject(json));
-                            parsed = true;
-                        }
-                    }
-                    if (!parsed) {
-                        HttpResult r = httpCall("GET", STATS_RAW + "?t="
-                                + System.currentTimeMillis(), null, null, null);
-                        if (r.code == 200) parseCloudSummary(new JSONObject(r.body));
-                    }
-                } catch (Throwable ignored) {
-                } finally {
-                    cloudStatsFetching = false;
-                }
-                ui.post(new Runnable() {
-                    public void run() {
-                        refreshRootStatsCard();
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private String cloudDeviceId() {
-        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        String id = sp.getString("cloud_device_id", "");
-        if (id == null || id.isEmpty()) {
-            id = UUID.randomUUID().toString().replace("-", "");
-            sp.edit().putString("cloud_device_id", id).apply();
-        }
-        return id;
-    }
-
-    private static String shortError(String body) {
-        if (body == null) return "";
-        String s = body.replace('\n', ' ').trim();
-        return s.length() > 220 ? s.substring(0, 220) : s;
-    }
-
-    private void uploadStatsToGitHub() {
-        final int[] stats = loadRootStats();
-        if (stats[0] <= 0) {
-            showMessageCard("STATS", tr("没有可上传的数据", "No stats to upload"),
-                    tr("本机还没有提权尝试记录。", "There are no local root attempts yet."));
-            return;
-        }
-        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        final String token = sp.getString("github_token", "");
-        if (token == null || token.trim().isEmpty()) {
-            showGitHubTokenDialog(true);
-            return;
-        }
-        final String cleanToken = token.trim();
-        final String deviceId = cloudDeviceId();
-        append("[*] 正在上传成功率到 GitHub 云…\n");
-        new Thread(new Runnable() {
-            public void run() {
-                try {
-                    JSONObject summary = null;
-                    String sha = "";
-                    HttpResult get = httpCall("GET", STATS_API + "?ref=main",
-                            cleanToken, null, null);
-                    if (get.code == 200) {
-                        JSONObject file = new JSONObject(get.body);
-                        sha = file.optString("sha", "");
-                        String content = file.optString("content", "");
-                        String json = new String(Base64.decode(content, Base64.DEFAULT),
-                                StandardCharsets.UTF_8);
-                        summary = new JSONObject(json);
-                    } else if (get.code == 404) {
-                        summary = new JSONObject();
-                    } else {
-                        throw new IllegalStateException("GitHub GET " + get.code + " "
-                                + shortError(get.body));
-                    }
-                    JSONObject devices = summary.optJSONObject("devices");
-                    if (devices == null) devices = new JSONObject();
-                    JSONObject entry = new JSONObject();
-                    entry.put("model", deviceName());
-                    entry.put("modelCode", currentModelCode());
-                    entry.put("kernel", currentKernel());
-                    entry.put("attempts", stats[0]);
-                    entry.put("successes", stats[1]);
-                    entry.put("appVersion", appVersionShort());
-                    entry.put("updated", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",
-                            Locale.US).format(new Date()));
-                    devices.put(deviceId + "|" + currentKernel(), entry);
-                    summary.put("devices", devices);
-                    summary.put("updated", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",
-                            Locale.US).format(new Date()));
-                    String encoded = Base64.encodeToString(
-                            summary.toString(2).getBytes(StandardCharsets.UTF_8),
-                            Base64.NO_WRAP);
-                    JSONObject payload = new JSONObject();
-                    payload.put("message", "Update root success stats");
-                    payload.put("content", encoded);
-                    payload.put("branch", "main");
-                    if (!sha.isEmpty()) payload.put("sha", sha);
-                    HttpResult put = httpCall("PUT", STATS_API, cleanToken,
-                            payload.toString(), "application/json");
-                    if (put.code != 200 && put.code != 201) {
-                        throw new IllegalStateException("GitHub PUT " + put.code + " "
-                                + shortError(put.body));
-                    }
-                    parseCloudSummary(summary);
-                    ui.post(new Runnable() {
-                        public void run() {
-                            refreshRootStatsCard();
-                            showMessageCard("STATS", tr("上传成功", "Upload complete"),
-                                    tr("本机成功率已上传到 GitHub 云，共 " + stats[0]
-                                                    + " 次尝试 / " + stats[1] + " 次成功。",
-                                            "Local root stats uploaded to GitHub: "
-                                                    + stats[0] + " attempts / "
-                                                    + stats[1] + " successes."), C_ACCENT);
-                            append("[+] 成功率已上传到 GitHub 云\n");
-                        }
-                    });
-                } catch (final Throwable t) {
-                    ui.post(new Runnable() {
-                        public void run() {
-                            append("[-] GitHub 云上传失败: " + t + "\n");
-                            showMessageCard("STATS", tr("上传失败", "Upload failed"),
-                                    tr("请检查网络，以及 GitHub 令牌是否有该仓库的 Contents 读写权限。\n\n"
-                                                    + t,
-                                            "Check the network and whether the GitHub token has "
-                                                    + "Contents read/write access to the repo.\n\n"
-                                                    + t));
-                        }
-                    });
-                }
-            }
-        }).start();
-    }
-
-    private void showGitHubTokenDialog(final boolean uploadAfter) {
-        final SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        final Dialog[] holder = new Dialog[1];
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(16);
-        content.setPadding(p, dp(4), p, dp(8));
-        addCallout(content, tr(
-                "上传成功率需要 GitHub 写权限。建议创建一个 fine-grained token，"
-                        + "只勾选仓库 LJ6776/HonorTempRoot 的 Contents 读取和写入。\n\n"
-                        + "令牌只保存在本机，不会写进 APK；留空保存可以清除。",
-                "Uploading requires GitHub write access. Create a fine-grained token limited "
-                        + "to Contents read/write on LJ6776/HonorTempRoot.\n\n"
-                        + "The token is stored only on this device and is not embedded in the "
-                        + "APK; save it empty to clear."), C_MUTED);
-        final EditText token = addDialogField(content, tr("GitHub Token", "GitHub token"),
-                sp.getString("github_token", ""), "github_pat_...",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        addFormButtons(content, holder, tr("保存", "Save"), new Runnable() {
-            public void run() {
-                String value = token.getText().toString().trim();
-                if (holder[0] != null) {
-                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
-                }
-                sp.edit().putString("github_token", value).apply();
-                if (value.isEmpty()) {
-                    showMessageCard("GITHUB", tr("令牌已清除", "Token cleared"),
-                            tr("本机不再保存 GitHub 上传令牌。", "The GitHub token was removed."));
-                } else if (uploadAfter) {
-                    uploadStatsToGitHub();
-                } else {
-                    showMessageCard("GITHUB", tr("令牌已保存", "Token saved"),
-                            tr("现在可以在成功率区域点“上传到 GitHub 云”。",
-                                    "Use Upload to GitHub cloud in the success-rate section now."),
-                            C_ACCENT);
-                }
-            }
-        });
-        showCardDialog("GITHUB", tr("GitHub 云统计令牌", "GitHub cloud stats token"),
-                "", content, "", "", holder, null, 0.62f);
     }
 
     private void probeRootState() {
@@ -1983,7 +1665,6 @@ public class MainActivity extends Activity {
                 int[] local = loadRootStats();
                 if (local[0] > 0) stats = local;
             }
-            if (stats == null) stats = cloudStatsFor(code, "*");
             modelSubtitle += "\n" + tr("成功率：", "Success rate: ")
                     + ((stats != null && stats.length >= 2 && stats[0] > 0)
                     ? rateShort(stats) : "—");
@@ -2009,12 +1690,10 @@ public class MainActivity extends Activity {
     private void showKernelChooser(final String modelName) {
         final List<String> shorts = new ArrayList<>();
         final List<String> releases = new ArrayList<>();
-        final List<String> codes = new ArrayList<>();
         for (String[] r : MODEL_VERSIONS) {
             if (!r[0].equals(modelName)) continue;
             shorts.add(r[2]);
             releases.add(kernelReleaseForShort(r[2]));
-            codes.add(r[1]);
         }
         final Dialog[] holder = new Dialog[1];
         LinearLayout rows = new LinearLayout(this);
@@ -2045,7 +1724,6 @@ public class MainActivity extends Activity {
                 int[] local = loadRootStats();
                 if (local[0] > 0) stats = local;
             }
-            if (stats == null) stats = cloudStatsFor(codes.get(i), release);
             subtitle += "\n" + tr("成功率：", "Success rate: ")
                     + ((stats != null && stats.length >= 2 && stats[0] > 0)
                     ? rateShort(stats) : "—");
@@ -4562,9 +4240,9 @@ public class MainActivity extends Activity {
                         && generatedAdaptKernel.equals(currentKernel())
                         && !generatedAdaptDir.isEmpty();
                 modeValue.setText(generatedMain
-                        ? tr("real_cred（本机生成）", "real_cred (generated locally)")
-                        : tr("real_cred（已验证）", "real_cred (verified)"));
-                modeValue.setTextColor(generatedMain ? C_WARN : C_TEXT);
+                        ? tr("tracefs（本机生成）", "tracefs (generated locally)")
+                        : tr("tracefs（相机安全）", "tracefs (camera-safe)"));
+                modeValue.setTextColor(C_WARN);
             }
         }
     }
@@ -5144,31 +4822,6 @@ public class MainActivity extends Activity {
                 null,
                 new View.OnClickListener() {
                     public void onClick(View v) { confirmClearCache(); }
-                });
-
-        addSettingsSection(content, tr("GitHub 云统计", "GitHub cloud stats"));
-        boolean hasGithubToken = !getSharedPreferences("temp_root",
-                Context.MODE_PRIVATE).getString("github_token", "").isEmpty();
-        addSettingsRow(content, tr("GitHub 上传令牌", "GitHub upload token"),
-                tr("仅保存在本机；用于上传成功率到 stats/summary.json",
-                        "Stored on this device; uploads success rates to stats/summary.json"),
-                hasGithubToken ? tr("已设置", "Set") : tr("未设置", "Not set"),
-                new View.OnClickListener() {
-                    public void onClick(View v) { showGitHubTokenDialog(false); }
-                });
-        addSettingsRow(content, tr("上传成功率到 GitHub 云", "Upload stats to GitHub cloud"),
-                tr("上传本机成功/失败次数，云端按机型和内核汇总",
-                        "Upload local success/failure counts; aggregated per model and kernel"),
-                null,
-                new View.OnClickListener() {
-                    public void onClick(View v) { uploadStatsToGitHub(); }
-                });
-        addSettingsRow(content, tr("刷新云端成功率", "Refresh cloud success rate"),
-                tr("重新读取仓库 stats/summary.json",
-                        "Re-read stats/summary.json from the repository"),
-                null,
-                new View.OnClickListener() {
-                    public void onClick(View v) { fetchCloudStats(true); }
                 });
 
         addSettingsSection(content, tr("关于", "ABOUT"));
@@ -7610,7 +7263,7 @@ public class MainActivity extends Activity {
                             + " CVE99491_KO=" + managerKo
                             + " CVE99491_KSU_MANAGER=" + chosen.pkg
                             + " CVE99491_FLAVOR=" + chosen.flavor
-                            + " ./exp --mode=real_cred --ksu --profile ./profile.json"
+                            + " ./exp --mode=tracefs --ksu --profile ./profile.json"
                             + " --workdir " + WORK + " --pm-backend=pm --syms ./ko-syms-"
                             + REL + ".txt 2>&1";
                     append("[*] 执行提权…（可能需要 1–3 分钟）\n");
