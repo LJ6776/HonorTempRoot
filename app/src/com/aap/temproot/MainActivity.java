@@ -1187,6 +1187,8 @@ public class MainActivity extends Activity {
     private void addQuickRow(LinearLayout root) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        row.setGravity(Gravity.TOP);
 
         LinearLayout model = makeQuickCardBase();
         TextView ml = quickText(tr("1. 选择机型", "1. SELECT MODEL"), C_MUTED, 9);
@@ -1222,6 +1224,9 @@ public class MainActivity extends Activity {
         TextView dc = quickText(tr("支持列表", "supported list"), C_MUTED, 9);
         dc.setPadding(0, dp(4), 0, 0);
         db.addView(dc);
+        TextView da = quickText(tr("点击查看", "Tap to view"), C_ACCENT, 9);
+        da.setPadding(0, dp(4), 0, 0);
+        db.addView(da);
         db.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 showDatabaseDialog();
@@ -1242,6 +1247,9 @@ public class MainActivity extends Activity {
         TextView ac = quickText(tr("自助适配", "local toolchain"), C_MUTED, 9);
         ac.setPadding(0, dp(4), 0, 0);
         adapt.addView(ac);
+        TextView aa = quickText(tr("点击提取", "Tap to extract"), C_ACCENT, 9);
+        aa.setPadding(0, dp(4), 0, 0);
+        adapt.addView(aa);
         adapt.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 showAdaptDialog();
@@ -1255,6 +1263,24 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = dp(14);
         root.addView(row, rlp);
+        final LinearLayout[] quickCards = {model, db, adapt};
+        row.post(new Runnable() {
+            public void run() {
+                int height = 0;
+                for (LinearLayout card : quickCards) {
+                    height = Math.max(height, card.getHeight());
+                }
+                if (height <= 0) return;
+                for (LinearLayout card : quickCards) {
+                    LinearLayout.LayoutParams lp =
+                            (LinearLayout.LayoutParams) card.getLayoutParams();
+                    if (lp.height != height) {
+                        lp.height = height;
+                        card.setLayoutParams(lp);
+                    }
+                }
+            }
+        });
         updateQuickModel();
     }
 
@@ -1958,9 +1984,9 @@ public class MainActivity extends Activity {
                 if (local[0] > 0) stats = local;
             }
             if (stats == null) stats = cloudStatsFor(code, "*");
-            if (stats != null && stats.length >= 2 && stats[0] > 0) {
-                modelSubtitle += "\n" + tr("成功率：", "Success rate: ") + rateShort(stats);
-            }
+            modelSubtitle += "\n" + tr("成功率：", "Success rate: ")
+                    + ((stats != null && stats.length >= 2 && stats[0] > 0)
+                    ? rateShort(stats) : "—");
             addSelectorRow(rows, selected, name,
                     modelSubtitle,
                     C_MUTED, null, C_MUTED,
@@ -2020,9 +2046,9 @@ public class MainActivity extends Activity {
                 if (local[0] > 0) stats = local;
             }
             if (stats == null) stats = cloudStatsFor(codes.get(i), release);
-            if (stats != null && stats.length >= 2 && stats[0] > 0) {
-                subtitle += "\n" + tr("成功率：", "Success rate: ") + rateShort(stats);
-            }
+            subtitle += "\n" + tr("成功率：", "Success rate: ")
+                    + ((stats != null && stats.length >= 2 && stats[0] > 0)
+                    ? rateShort(stats) : "—");
             String badge;
             if (selected && currentDevice) badge = tr("当前", "Current");
             else if (selected) badge = tr("当前目标", "Selected");
