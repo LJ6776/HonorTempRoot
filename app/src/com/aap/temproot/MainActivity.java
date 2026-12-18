@@ -35,6 +35,7 @@ import android.system.StructUtsname;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.AccelerateInterpolator;
@@ -128,7 +129,7 @@ public class MainActivity extends Activity {
             {"6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k",
                     "上游实验适配", "实验适配", "0"},
             {"6.12.81-android16-6-g52d15df5db87-abogki576042287-4k",
-                    "上游实验适配", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
             {"6.12.38-android16-5-g4b3671e1f5b7-abogki460618149-4k",
                     "上游实验适配", "实验适配", "0"},
             {"6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k",
@@ -150,7 +151,29 @@ public class MainActivity extends Activity {
             {"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k",
                     "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
             {"6.6.139-android15-8-g160d27909d27-abogki586174352-4k",
-                    "HOneClick 公开适配", "实验适配", "0"}
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"5.15.194-android13-8-00038-g853eb7b6b965-ab15936612",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.1.157-android14-11-g0587e0ec075e",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.1.157-android14-11-g17aaa32c57d4",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.1.157-android14-11-g2089e0a5e930",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.1.157-android14-11-gce4c681b9fb2",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.1.157-android14-11-ge27fb19dd3b8",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.1.157-android14-11-geea2a15bc40e",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.1.157-android14-11-gff6ee03ef986",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.18.21-android17-5-gd8d5fa48deb7-abogki586114169-4k",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.6.118-android15-8-gc901ea41aa32-ab15981388-4k",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+            {"6.6.139-android15-8-g51a21ba1eeac-abogki583315530-4k",
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"}
     };
 
     // device name, model code, verification note, kernel short build
@@ -193,7 +216,21 @@ public class MainActivity extends Activity {
             {"荣耀 WIN RT2", "BRT-AN00", "g3a7ac"},
             {"荣耀 WIN RT2", "BRT-AN00", "g890797"},
             {"荣耀 GT", "AMG-AN00", "g264"},
-            {"荣耀 X70", "MTN-AN00", "g19a"}
+            {"荣耀 X70", "MTN-AN00", "g19a"},
+            {"荣耀 200", "ELI-AN00 / N09 / N39 / N39I / TN00", "g853eb"},
+            {"荣耀 Magic V3", "FCP-AN10 / AN20 / N49", "g0587e0"},
+            {"荣耀 MagicPad 3 12.5 英寸", "CGL-W00 / W10 / W60", "g17aaa3"},
+            {"荣耀 MagicPad 3 13.3 英寸", "CGA-W00 / W09", "g2089e0"},
+            {"荣耀 MagicPad 2 12.3 / 平板 GT Pro 12.3",
+                    "ROD2-W09 / W69", "gce4c6"},
+            {"荣耀 400 Pro", "DNP-AN00 / N09 / N39", "ge27fb1"},
+            {"荣耀 Magic6", "BVL-AN00 / AN16 / AN20 / N19 / N49 / N59", "gea2a1"},
+            {"荣耀平板 10 Pro 11.5 / V9 11.5 / GT 11.5",
+                    "ROL-W00 / W10 / W60", "gff6ee0"},
+            {"荣耀 Magic9 超能版", "MLM-AN00", "g52d15"},
+            {"荣耀 WIN2", "BRM-AN00", "gd8d5f"},
+            {"荣耀 600 Super", "VKJ-AN00 / AN90", "gc901e"},
+            {"荣耀 WIN Turbo2", "BRS-AN00", "g51a21"}
     };
     private static final String AAP_MODEL = "AAP-AN00";
     private static final String CHAIN_99491 = "cve99491";
@@ -244,6 +281,24 @@ public class MainActivity extends Activity {
             "6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k",
             "6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k"
     };
+    // HOneClick 2.1 Beta 2 kernels that route through the 99491 exp125 chain.
+    // Each label maps to exp/<label>, lkm/<label>.ko and syms/<label>.txt.
+    private static final String[][] HONEY_KERNELS = {
+            {"5.15.194-android13-8-00038-g853eb7b6b965-ab15936612", "ELI-125"},
+            {"6.1.157-android14-11-g0587e0ec075e", "FCP-125"},
+            {"6.1.157-android14-11-g17aaa32c57d4", "CGL-125"},
+            {"6.1.157-android14-11-g2089e0a5e930", "CGA-125"},
+            {"6.1.157-android14-11-gce4c681b9fb2", "ROD2-125"},
+            {"6.1.157-android14-11-ge27fb19dd3b8", "DNP-125"},
+            {"6.1.157-android14-11-geea2a15bc40e", "BVL-125"},
+            {"6.1.157-android14-11-gff6ee03ef986", "ROL-125"},
+            {"6.12.81-android16-6-g52d15df5db87-abogki576042287-4k", "MLM-125"},
+            {"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k", "AAP-125"},
+            {"6.18.21-android17-5-gd8d5fa48deb7-abogki586114169-4k", "BRM-125"},
+            {"6.6.118-android15-8-gc901ea41aa32-ab15981388-4k", "VKJ-125"},
+            {"6.6.139-android15-8-g160d27909d27-abogki586174352-4k", "AAK-125"},
+            {"6.6.139-android15-8-g51a21ba1eeac-abogki583315530-4k", "BRS-125"}
+    };
 
     // name, package, engine flavor, official download page
     private static final String[][] MANAGER_CANDIDATES = {
@@ -280,6 +335,10 @@ public class MainActivity extends Activity {
     private TextView kernelValue, uptimeValue, bootloaderValue, rootStatusValue;
     private TextView quickModelValue;
     private TextView quickModelCaption;
+    private LinearLayout infoExtra;
+    private TextView infoToggle;
+    private boolean infoExpanded;
+    private LinearLayout chainKernelList;
     private TextView settingsLogPath;
     private String targetModelName = "荣耀 WIN";
     private String targetModelCode = "AAP-AN00";
@@ -313,6 +372,10 @@ public class MainActivity extends Activity {
     private View execCard;
     private ScrollView execScroll;
     private TextView execLog, execTitle, execStatus;
+    private final List<TextView> execStepViews = new ArrayList<>();
+    private int execStepIndex = 0;
+    private boolean execExpanded;
+    private Button execExpandBtn;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final StringBuilder buf = new StringBuilder();
     private static boolean englishUi;
@@ -409,8 +472,8 @@ public class MainActivity extends Activity {
             selectedChain = CHAIN_99491;
         }
         loadTargetSelection();
-        if (HONEY_REL.equals(currentKernel())
-                && !HONEY_REL.equals(targetKernelRelease)) {
+        if (honeyLabelForKernel(currentKernel()) != null
+                && !currentKernel().equals(targetKernelRelease)) {
             setTargetToCurrentKernel();
         }
         loadGeneratedAdaptCache();
@@ -563,7 +626,7 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        if (HONEY_REL.equals(currentKernel())) {
+        if (honeyLabelForKernel(currentKernel()) != null) {
             for (int i = 0; i < managers.size(); i++) {
                 if (managers.get(i).installed
                         && SUKISU_ULTRA_PKG.equals(managers.get(i).pkg)) {
@@ -1202,7 +1265,7 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.TOP);
 
         LinearLayout model = makeQuickCardBase();
-        TextView ml = quickText(tr("1. 选择机型", "1. SELECT MODEL"), C_MUTED, 9);
+        TextView ml = quickText(tr("1. 机型 / 内核", "1. MODEL / KERNEL"), C_MUTED, 9);
         ml.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         model.addView(ml);
         quickModelValue = quickText(targetModelName, C_TEXT, 14);
@@ -1224,29 +1287,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         l1.rightMargin = dp(7);
         row.addView(model, l1);
-
-        LinearLayout db = makeQuickCardBase();
-        TextView dl = quickText(tr("检查数据库", "DATABASE"), C_MUTED, 9);
-        dl.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        db.addView(dl);
-        TextView dv = quickText(tr("机型 / 内核", "Models / kernels"), C_TEXT, 14);
-        dv.setPadding(0, dp(6), 0, 0);
-        db.addView(dv);
-        TextView dc = quickText(tr("支持列表", "supported list"), C_MUTED, 9);
-        dc.setPadding(0, dp(4), 0, 0);
-        db.addView(dc);
-        TextView da = quickText(tr("点击查看", "Tap to view"), C_ACCENT, 9);
-        da.setPadding(0, dp(4), 0, 0);
-        db.addView(da);
-        db.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                showDatabaseDialog();
-            }
-        });
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        l2.rightMargin = dp(7);
-        row.addView(db, l2);
 
         LinearLayout adapt = makeQuickCardBase();
         TextView al = quickText(tr("适配手机", "SELF-ADAPT"), C_MUTED, 9);
@@ -1274,7 +1314,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = dp(14);
         root.addView(row, rlp);
-        final LinearLayout[] quickCards = {model, db, adapt};
+        final LinearLayout[] quickCards = {model, adapt};
         row.post(new Runnable() {
             public void run() {
                 int height = 0;
@@ -1445,7 +1485,7 @@ public class MainActivity extends Activity {
                         + "A soft reboot restarts Android userspace without unloading the kernel "
                         + "module, so temporary root is kept."),
                 C_MUTED);
-        if (HONEY_REL.equals(currentKernel())) {
+        if (honeyLabelForKernel(currentKernel()) != null) {
             addCallout(content, tr(
                     "HOneClick 125 提权后，请在 SukiSU Ultra 管理器中执行一次「软重启」，"
                             + "或使用左上角电源菜单 → 软重启（保留临时 root）。不要选择普通重启。",
@@ -1669,6 +1709,10 @@ public class MainActivity extends Activity {
     }
 
     private void showModelChooser() {
+        showModelChooser(false);
+    }
+
+    private void showModelChooser(final boolean kernelMode) {
         final List<String> names = new ArrayList<>();
         for (String[] r : MODEL_VERSIONS) {
             if (!names.contains(r[0])) names.add(r[0]);
@@ -1678,43 +1722,177 @@ public class MainActivity extends Activity {
         rows.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         rows.setPadding(p, dp(4), p, dp(8));
-        for (String name : names) {
-            final String modelName = name;
-            boolean selected = name.equals(targetModelName);
-            String code = "";
-            int count = 0;
-            for (String[] r : MODEL_VERSIONS) {
-                if (!r[0].equals(name)) continue;
-                if (code.isEmpty()) code = r[1];
-                count++;
+
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        Button modelTab = makeButton(tr("品牌型号", "Models"),
+                kernelMode ? C_BTN : C_ACCENT,
+                kernelMode ? C_TEXT : C_ACCENT_FG);
+        Button kernelTab = makeButton(tr("内核", "Kernels"),
+                kernelMode ? C_ACCENT : C_BTN,
+                kernelMode ? C_ACCENT_FG : C_TEXT);
+        modelTab.setTextSize(12);
+        kernelTab.setTextSize(12);
+        modelTab.setPadding(dp(10), dp(9), dp(10), dp(9));
+        kernelTab.setPadding(dp(10), dp(9), dp(10), dp(9));
+        modelTab.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                showModelChooser(false);
             }
-            String modelSubtitle = code + " · " + count + " "
-                    + tr("个内核版本", "kernel versions");
-            int[] stats = null;
-            if (name.equals(targetModelName)) {
-                int[] local = loadRootStats();
-                if (local[0] > 0) stats = local;
+        });
+        kernelTab.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                showModelChooser(true);
             }
-            modelSubtitle += "\n" + tr("成功率：", "Success rate: ")
-                    + ((stats != null && stats.length >= 2 && stats[0] > 0)
-                    ? rateShort(stats) : "—");
-            addSelectorRow(rows, selected, name,
-                    modelSubtitle,
-                    C_MUTED, null, C_MUTED,
-                    selected ? tr("当前目标", "Selected") : "",
+        });
+        LinearLayout.LayoutParams tabLp1 = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tabLp1.rightMargin = dp(4);
+        tabs.addView(modelTab, tabLp1);
+        LinearLayout.LayoutParams tabLp2 = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tabLp2.leftMargin = dp(4);
+        tabs.addView(kernelTab, tabLp2);
+        LinearLayout.LayoutParams tabRowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        tabRowLp.bottomMargin = dp(8);
+        rows.addView(tabs, tabRowLp);
+
+        addSelectorRow(rows, false, tr("数据库", "Database"),
+                tr("支持内核 · 机型 · 本机镜像文件",
+                        "Supported kernels · models · device image files"),
+                C_TEXT, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showDatabaseDialog();
+                    }
+                });
+        if (!kernelMode && hasAapAn00Files()) {
+            String fileSlot = currentBootSlotLabel();
+            if (fileSlot.isEmpty()) fileSlot = "—";
+            addSelectorRow(rows, false,
+                    tr("本机镜像文件", "Device image files"),
+                    tr("荣耀 WIN (AAP-AN00) · 当前启动：" + fileSlot + " 槽"
+                                    + (deviceFilesMatchBuild() ? "" : " · 旧版 g142 文件"),
+                            "Honor WIN (AAP-AN00) · current slot: " + fileSlot
+                                    + (deviceFilesMatchBuild() ? "" : " · legacy g142 files")),
+                    C_TEXT, null, C_MUTED, "",
                     new View.OnClickListener() {
                         public void onClick(View v) {
                             if (holder[0] != null) holder[0].dismiss();
-                            showKernelChooser(modelName);
+                            showDeviceFilesDialog();
                         }
                     });
         }
+
+        if (!kernelMode) {
+            for (String name : names) {
+                final String modelName = name;
+                boolean selected = name.equals(targetModelName);
+                String code = "";
+                int count = 0;
+                for (String[] r : MODEL_VERSIONS) {
+                    if (!r[0].equals(name)) continue;
+                    if (code.isEmpty()) code = r[1];
+                    count++;
+                }
+                String modelSubtitle = code + " · " + count + " "
+                        + tr("个内核版本", "kernel versions");
+                int[] stats = null;
+                if (name.equals(targetModelName)) {
+                    int[] local = loadRootStats();
+                    if (local[0] > 0) stats = local;
+                }
+                modelSubtitle += "\n" + tr("成功率：", "Success rate: ")
+                        + ((stats != null && stats.length >= 2 && stats[0] > 0)
+                        ? rateShort(stats) : "—");
+                addSelectorRow(rows, selected, name, modelSubtitle,
+                        C_TEXT, null, C_MUTED,
+                        selected ? tr("当前目标", "Selected") : "",
+                        new View.OnClickListener() {
+                            public void onClick(View v) {
+                                if (holder[0] != null) holder[0].dismiss();
+                                showKernelChooser(modelName);
+                            }
+                        });
+            }
+        } else {
+            String actual = currentKernel();
+            for (String[] k : KERNELS) {
+                final String release = k[0];
+                String version = kernelVersionForRelease(release);
+                String[] mapped = firstModelEntryForRelease(release);
+                String shortCode = mapped != null ? mapped[2] : shortCodeForRelease(release);
+                String status = kernelStatus(release);
+                String chains = chainListForKernel(release);
+                boolean hasChains = !chains.isEmpty();
+                boolean selected = release.equals(targetKernelRelease);
+                boolean currentDevice = release.equals(actual);
+                int[] stats = null;
+                if (currentDevice) {
+                    int[] local = loadRootStats();
+                    if (local[0] > 0) stats = local;
+                }
+                String subtitle = trStatus(status) + " · "
+                        + (hasChains ? tr("支持 ", "chains ") + chains
+                        : tr("未内置载荷", "no bundled payload"))
+                        + "\n" + tr("成功率：", "Success rate: ")
+                        + ((stats != null && stats.length >= 2 && stats[0] > 0)
+                        ? rateShort(stats) : "—");
+                String badge = selected && currentDevice ? tr("当前", "Current")
+                        : selected ? tr("当前目标", "Selected")
+                        : currentDevice ? tr("当前设备", "Device") : "";
+                final String modelName;
+                final String modelCode;
+                if (mapped != null) {
+                    modelName = mapped[0];
+                    modelCode = mapped[1];
+                } else {
+                    modelName = tr("当前设备", "Current device");
+                    modelCode = Build.MODEL;
+                }
+                addSelectorRow(rows, selected,
+                        version + (mapped == null ? "" : " · " + shortCode),
+                        subtitle,
+                        hasChains ? C_ACCENT : C_RED, release, C_MUTED, badge,
+                        new View.OnClickListener() {
+                            public void onClick(View v) {
+                                if (holder[0] != null) holder[0].dismiss();
+                                applyKernelTarget(modelName, modelCode, shortCode, release);
+                            }
+                        });
+            }
+        }
         showChoiceDialog(
-                tr("机型", "MODEL"),
-                tr("选择机型", "Choose model"),
+                tr("机型 / 内核", "MODEL / KERNEL"),
+                tr("选择机型 / 内核", "Choose model / kernel"),
                 tr("当前目标：", "Current target: ") + targetModelName + " / "
                         + kernelVersionForRelease(targetKernelRelease),
                 rows, tr("取消", "Cancel"), holder, null);
+    }
+
+    private static String shortCodeForRelease(String release) {
+        if (release == null) return "";
+        int idx = release.indexOf("-g");
+        if (idx < 0) return "";
+        int end = idx + 2;
+        while (end < release.length() && end < idx + 8) {
+            char c = release.charAt(end);
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) break;
+            end++;
+        }
+        return end > idx + 2 ? release.substring(idx + 1, end) : "";
+    }
+
+    private static String[] firstModelEntryForRelease(String release) {
+        for (String[] r : MODEL_VERSIONS) {
+            if (kernelReleaseForShort(r[2]).equals(release)) return r;
+        }
+        return null;
     }
 
     private void showKernelChooser(final String modelName) {
@@ -1792,6 +1970,12 @@ public class MainActivity extends Activity {
                 break;
             }
         }
+        applyKernelTarget(modelName, code, shortCode, release);
+    }
+
+    private void applyKernelTarget(final String modelName, final String code,
+                                   final String shortCode, final String release) {
+        if (release == null || release.isEmpty()) return;
         targetModelName = modelName;
         targetModelCode = code;
         targetKernelShort = shortCode;
@@ -2232,8 +2416,11 @@ public class MainActivity extends Activity {
     }
 
     private boolean hasAapAn00Files() {
-        return "AAP-AN00".equalsIgnoreCase(Build.MODEL)
-                && DEVICE_FILES_FINGERPRINT.equals(Build.FINGERPRINT)
+        return "AAP-AN00".equalsIgnoreCase(Build.MODEL);
+    }
+
+    private boolean deviceFilesMatchBuild() {
+        return DEVICE_FILES_FINGERPRINT.equals(Build.FINGERPRINT)
                 && REL.equals(currentKernel());
     }
 
@@ -2259,6 +2446,17 @@ public class MainActivity extends Activity {
                         + "are also provided; they are not flashable images.\n"
                         + "Tap a file to download it; verify the slot and SHA-256 before flashing."),
                 C_MUTED);
+        if (!deviceFilesMatchBuild()) {
+            addCallout(content, tr(
+                    "注意：这些镜像对应旧版 g142 指纹（" + DEVICE_FILES_FINGERPRINT
+                            + "），与当前系统指纹/内核不一致。只可用于旧版设备的备份或研究，"
+                            + "不要在当前系统直接刷入。",
+                    "Note: these images belong to the legacy g142 fingerprint ("
+                            + DEVICE_FILES_FINGERPRINT + ") and do not match the current "
+                            + "system/kernel. They are only for backups or research on the "
+                            + "legacy build; do not flash them on the current system."),
+                    C_WARN);
+        }
         Button help = makeButton(tr("查看使用说明", "View usage notes"),
                 C_BTN, C_TEXT);
         help.setOnClickListener(new View.OnClickListener() {
@@ -3758,18 +3956,16 @@ public class MainActivity extends Activity {
         heroLp.bottomMargin = dp(14);
         root.addView(successHero, heroLp);
 
-        // ---- 当前状态：设备 / 内核 / 系统 / 指纹 / SELinux ----
+        // ---- 当前设备状态：默认精简，点“展开”显示其余项 ----
         LinearLayout infoCard = addCard(root);
         infoCard.setPadding(0, 0, 0, 0);
         addInfoRow(infoCard, "ic_info_phone", tr("设备", "Device"),
                 deviceName(), C_TEXT, false);
         kernelValue = addInfoRow(infoCard, "ic_info_chip",
-                tr("内核版本", "Kernel version"),
+                tr("内核", "Kernel"),
                 currentKernel(), C_TEXT, true);
         addInfoRow(infoCard, "ic_info_shield", tr("安全补丁", "Security patch"),
                 securityPatchValue(), C_TEXT, true);
-        addInfoRow(infoCard, "ic_info_phone", tr("基带", "Baseband"),
-                basebandValue(), C_TEXT, true);
         uptimeValue = addInfoRow(infoCard, "ic_info_android",
                 tr("开机时长", "Uptime"),
                 formatUptimeHuman(SystemClock.elapsedRealtime() / 1000),
@@ -3785,11 +3981,39 @@ public class MainActivity extends Activity {
                 C_TEXT, true);
         addInfoRow(infoCard, "ic_info_slot", tr("启动槽位", "Boot slot"),
                 bootSlotValue(), C_TEXT, true);
-        addInfoRow(infoCard, "ic_info_fingerprint", tr("指纹", "Fingerprint"),
+
+        infoExtra = new LinearLayout(this);
+        infoExtra.setOrientation(LinearLayout.VERTICAL);
+        infoExtra.setVisibility(View.GONE);
+        infoCard.addView(infoExtra);
+        addInfoRow(infoExtra, "ic_info_phone", tr("基带", "Baseband"),
+                basebandValue(), C_TEXT, true);
+        addInfoRow(infoExtra, "ic_info_fingerprint", tr("指纹", "Fingerprint"),
                 Build.FINGERPRINT, C_TEXT, true);
-        selinuxValue = addInfoRow(infoCard, "ic_info_shield",
+        selinuxValue = addInfoRow(infoExtra, "ic_info_shield",
                 tr("SELinux 状态", "SELinux status"),
                 tr("检测中…", "Checking…"), C_MUTED, true);
+        addInfoDivider(infoCard);
+        infoToggle = new TextView(this);
+        infoToggle.setText(tr("展开 ▾", "Show all ▾"));
+        infoToggle.setTextColor(C_ACCENT);
+        infoToggle.setTextSize(11);
+        infoToggle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        infoToggle.setPadding(dp(16), dp(12), dp(16), dp(12));
+        infoToggle.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                infoExpanded = !infoExpanded;
+                if (infoExtra != null) {
+                    infoExtra.setVisibility(infoExpanded ? View.VISIBLE : View.GONE);
+                }
+                if (infoToggle != null) {
+                    infoToggle.setText(infoExpanded
+                            ? tr("收起 ▴", "Collapse ▴")
+                            : tr("展开 ▾", "Show all ▾"));
+                }
+            }
+        });
+        infoCard.addView(infoToggle);
 
         LinearLayout payloadBox = new LinearLayout(this);
         payloadBox.setOrientation(LinearLayout.VERTICAL);
@@ -3802,75 +4026,15 @@ public class MainActivity extends Activity {
         boolean vuln98260 = supportsKernel(CHAIN_98260, actualKernel);
         boolean vuln53361 = supportsKernel(CHAIN_53361, actualKernel);
         boolean anyVuln = mainVuln || vuln98260 || vuln53361;
-        boolean generatedMain = mainVuln && !REL.equals(actualKernel)
-                && generatedAdaptKernel.equals(actualKernel)
-                && !generatedAdaptDir.isEmpty();
-        boolean honeyMain = HONEY_REL.equals(actualKernel);
-        if (mainVuln) {
-            addVulnHeading(payloadBox, honeyMain
-                    ? tr("主链 · HOneClick 125 适配", "Main · HOneClick 125 port")
-                    : generatedMain
-                            ? tr("主链 · 本机生成", "Main · generated locally")
-                            : tr("主链 · 已验证", "Main · verified"));
-            addVulnLine(payloadBox, tr(
-                    "CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
-                    "CVE-2026-99491 (KASLR assist CVE-2026-98499)"),
-                    (honeyMain || generatedMain) ? C_WARN : C_ACCENT);
-            if (generatedMain) {
-                addCallout(payloadBox, tr(
-                        "使用本机生成的 profile / ko-syms，尚未实机验证。",
-                        "Using the locally generated profile / ko-syms; not yet verified on hardware."),
-                        C_WARN);
-            } else if (honeyMain) {
-                addCallout(payloadBox, tr(
-                        "使用 HOneClick 2.1 Beta 2 的 99491/125 载荷，绑定 SukiSU Ultra；"
-                                + "HOneClick 已在 AAP-AN00（6.12.81-g890797）上成功运行。",
-                        "Uses the HOneClick 2.1 Beta 2 99491/125 payload with SukiSU Ultra; "
-                                + "HOneClick has succeeded on AAP-AN00 (6.12.81-g890797)."),
-                        C_WARN);
-            }
-        }
-        if (vuln98260 || vuln53361) {
-            addVulnHeading(payloadBox, tr("实验备用", "Experimental fallback"));
-            if (vuln98260) addVulnLine(payloadBox, "CVE-2026-98260", C_WARN);
-            if (vuln53361) addVulnLine(payloadBox, "CVE-2026-53361", C_WARN);
-        }
+        if (mainVuln) addVulnLine(payloadBox, "CVE-2026-99491", C_ACCENT);
+        if (vuln98260) addVulnLine(payloadBox, "CVE-2026-98260", C_WARN);
+        if (vuln53361) addVulnLine(payloadBox, "CVE-2026-53361", C_WARN);
         if (!anyVuln) {
             addNote(payloadBox, tr("当前内核暂无已适配漏洞",
                     "No adapted vulnerability for the current kernel"));
         }
         addInfoDivider(infoCard);
         infoCard.addView(payloadBox);
-
-        // ---- 使用流程 ----
-        LinearLayout flowCard = addCard(root);
-        addSection(flowCard, tr("使用流程", "How to use"));
-        addNote(flowCard, tr(
-                "准备：安装并选择 KernelSU 系管理器；重启后至少等 5 分钟，建议在 15 分钟内完成；同一次开机只提权一次。",
-                "Prepare: install and select a KernelSU-family manager. Wait at least 5 minutes "
-                        + "after boot and preferably root within 15 minutes. Only one attempt per boot."));
-        addStepRow(flowCard, "1", tr("选择机型和内核", "Select model and kernel"),
-                tr("点「1. 选择机型」，确认当前设备与内核",
-                        "Tap “1. SELECT MODEL” and confirm this device and kernel"));
-        addStepRow(flowCard, "2", tr("确认漏洞链", "Confirm exploit chain"),
-                tr("在「2. 漏洞链」选择；默认按当前内核自动匹配",
-                        "Use “2. Exploit chains”; the matching chain is selected automatically"));
-        addStepRow(flowCard, "3", tr("完成运行通道", "Complete the execution channel"),
-                tr("Shizuku：检查 → 请求授权；无线调试：配对 → 连接；USB：打开说明并复制命令到电脑",
-                        "Shizuku: check → request permission; wireless: pair → connect; "
-                                + "USB: open help and copy the command to the PC"));
-        addStepRow(flowCard, "4", tr("开始提权", "Start root"),
-                tr("Shizuku / 无线调试点「4. 开始提权」；USB 调试模式在电脑终端运行复制好的命令",
-                        "For Shizuku / wireless tap “4. Start root”; for USB run the copied "
-                                + "command in a PC terminal"));
-        addNote(flowCard, tr(
-                "「检查数据库」用于查看已有模型与资源。\n"
-                        + "当前机型/内核未适配时，先用「适配手机」采集 boot/init_boot/vendor_boot，"
-                        + "再由后续适配流程使用这些资料；已适配机型可直接按上面 1-4 步操作。",
-                "“Database” shows supported models and resources.\n"
-                        + "If the current model/kernel is not adapted, use “Self-adapt” first to "
-                        + "collect boot/init_boot/vendor_boot for the later adaptation workflow; "
-                        + "already-adapted models can follow steps 1-4 directly."));
 
         // ---- 临时 root 管理工具 ----
         LinearLayout mcard = addCard(root);
@@ -3884,55 +4048,35 @@ public class MainActivity extends Activity {
         managerList.setOrientation(LinearLayout.VERTICAL);
         mcard.addView(managerList);
         addNote(mcard, tr(
-                "KernelSU 使用内置官方载荷；其他管理器会在提权时从已安装的 APK 中提取匹配的 ksud 和 LKM。未安装项可点击打开下载页，安装后重新打开 APP 即可选择。切换后从下一次提权开始生效。",
-                "KernelSU uses the bundled official payload. Other managers use ksud and the "
-                        + "LKM extracted from their installed APKs. Tap an uninstalled manager "
-                        + "to open its download page; reopen the app after installing. Switching "
-                        + "takes effect from the next root run."));
+                "未安装项点击名称打开官方下载页；切换管理器后从下一次提权开始生效。",
+                "Tap an uninstalled manager to open its official download page; changes apply "
+                        + "from the next root attempt."));
 
         addQuickRow(root);
 
-        // ---- 漏洞链 ----
+        // ---- 漏洞 ----
         LinearLayout chainCard = addCard(root);
-        addSection(chainCard, tr("2. 漏洞链", "2. Exploit chains"));
+        addSection(chainCard, tr("2. 漏洞", "2. Vulnerabilities"));
         chainList = new LinearLayout(this);
         chainList.setOrientation(LinearLayout.VERTICAL);
         chainCard.addView(chainList);
-        chainSupport = new TextView(this);
-        chainSupport.setTextColor(C_MUTED);
-        chainSupport.setTextSize(11);
-        chainSupport.setLineSpacing(0f, 1.25f);
-        chainSupport.setPadding(0, dp(4), 0, dp(2));
-        chainCard.addView(chainSupport);
-        chainTime = new TextView(this);
-        chainTime.setTextColor(C_MUTED);
-        chainTime.setTextSize(11);
-        chainTime.setLineSpacing(0f, 1.25f);
-        chainTime.setPadding(0, dp(4), 0, dp(2));
-        chainCard.addView(chainTime);
-        addNote(chainCard, tr(
-                "CVE-2026-53361 / 98260 为实验备用链，在 AAP-AN00 上尚未验证成功，"
-                        + "失败可能导致重启，请谨慎。\n"
-                        + "USB 调试模式也支持这三条链；备用链需要 KernelSU 官方管理器。",
-                "CVE-2026-53361 / 98260 are experimental fallback chains and are not yet "
-                        + "verified on AAP-AN00. A failure may reboot the phone.\n"
-                        + "USB command mode supports all three chains; fallback chains "
-                        + "require official KernelSU."));
+        TextView kernelListTitle = new TextView(this);
+        kernelListTitle.setText(tr("支持内核", "Supported kernels"));
+        kernelListTitle.setTextColor(C_MUTED);
+        kernelListTitle.setTextSize(10);
+        kernelListTitle.setLetterSpacing(0.1f);
+        kernelListTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        kernelListTitle.setPadding(0, dp(8), 0, dp(6));
+        chainCard.addView(kernelListTitle);
+        chainKernelList = new LinearLayout(this);
+        chainKernelList.setOrientation(LinearLayout.VERTICAL);
+        chainCard.addView(chainKernelList);
 
         LinearLayout chcard = addCard(root);
-        addSection(chcard, tr("3. 运行通道", "3. Execution channel"));
+        addSection(chcard, tr("3. 运行方式", "3. Execution mode"));
         channelList = new LinearLayout(this);
         channelList.setOrientation(LinearLayout.VERTICAL);
         chcard.addView(channelList);
-        addNote(chcard, tr(
-                "Shizuku：启动并授权 Shizuku 后使用。\n"
-                        + "无线调试：在开发者选项开启无线调试，首次输入配对码完成配对，然后输入连接端口即可免 Shizuku 运行。\n"
-                        + "USB 调试：复制命令到电脑终端运行，由电脑通过 USB ADB 直接完成提权，不需要 Shizuku。",
-                "Shizuku: start and authorize Shizuku first.\n"
-                        + "Wireless debugging: enable wireless debugging in Developer options, "
-                        + "pair with the code, then enter the connect port to run without Shizuku.\n"
-                        + "USB debugging: copy the command and run it on the PC over USB ADB; "
-                        + "Shizuku is not required."));
 
         TextView chStatusLabel = new TextView(this);
         chStatusLabel.setText(tr("当前状态", "Current status"));
@@ -3971,7 +4115,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rowlp.bottomMargin = dp(8);
-        root.addView(row, rowlp);
+        chcard.addView(row, rowlp);
 
         runBtn = makeButton(tr("4. 开始提权", "4. Start root"), C_ACCENT, C_ACCENT_FG);
         runBtn.setTextSize(20);
@@ -4003,6 +4147,12 @@ public class MainActivity extends Activity {
         // ---- 日志 ----
         LinearLayout lcard = addCard(root);
         addSection(lcard, tr("运行日志", "Run log"));
+        LinearLayout logToolbar = makeLogToolbar(false);
+        LinearLayout.LayoutParams logToolbarLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        logToolbarLp.bottomMargin = dp(8);
+        lcard.addView(logToolbar, logToolbarLp);
         log = new TextView(this);
         log.setTextColor(C_TEXT);
         log.setTextSize(10);
@@ -4019,7 +4169,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 if (Shell.isAdb()) showPairMethodDialog();
                 else if (Shell.isUsb()) showUsbHelpDialog();
-                else check();
+                else reqPerm();
             }
         });
         permBtn.setOnClickListener(new View.OnClickListener() {
@@ -4043,12 +4193,9 @@ public class MainActivity extends Activity {
         final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
         final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361"};
         final String[] subtitles = {
-                tr("主链 · 公开 2026-11-19 · g142 / g890797 HOneClick 125",
-                        "Main · published 2026-11-19 · g142 / g890797 HOneClick 125"),
-                tr("实验备用 · 公开 2026-10-06 · g142/g3a7ac/gfde",
-                        "Fallback · published 2026-10-06 · g142/g3a7ac/gfde"),
-                tr("实验备用 · 公开 2026-07-04 · 仅 g142",
-                        "Fallback · published 2026-07-04 · g142 only")
+                tr("主链 · 公开 2026-11-19", "Main · published 2026-11-19"),
+                tr("备用 · 公开 2026-10-06", "Fallback · published 2026-10-06"),
+                tr("备用 · 公开 2026-07-04", "Fallback · published 2026-07-04")
         };
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
@@ -4102,45 +4249,29 @@ public class MainActivity extends Activity {
     }
 
     private void refreshChainSupport() {
-        if (chainSupport == null) return;
-        if (CHAIN_53361.equals(selectedChain)) {
-            chainSupport.setText(tr("支持机型（CVE-2026-53361）：\n"
-                            + "仅 g142 固件：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）、"
-                            + "荣耀 Magic9（MLY-AN00，仅 g142 版本）\n"
-                            + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功",
-                    "Supported models (CVE-2026-53361):\n"
-                            + "g142 firmware only: Honor WIN (AAP-AN00), Honor MagicPad 3 Pro "
-                            + "13.3-inch (YLP-W00), Honor Magic9 (MLY-AN00, g142 only)\n"
-                            + "Requires official KernelSU; not yet verified on AAP-AN00"));
-        } else if (CHAIN_98260.equals(selectedChain)) {
-            chainSupport.setText(tr("支持机型（CVE-2026-98260）：\n"
-                            + "已验证：荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00，g142 / g3a7ac / gfde）\n"
-                            + "实验适配：荣耀 WIN（AAP-AN00，g142）、荣耀 Magic9（MLY-AN00，g142 / g3a7ac）、"
-                            + "荣耀 Magic8 Pro（BKQ-AN10，g3a7ac）、荣耀 WIN RT2（BRT-AN00，g3a7ac）\n"
-                            + "需 KernelSU 官方管理器；当前尚未在 AAP-AN00 上验证成功",
-                    "Supported models (CVE-2026-98260):\n"
-                            + "Verified: Honor MagicPad 3 Pro 13.3-inch (YLP-W00, "
-                            + "g142 / g3a7ac / gfde)\n"
-                            + "Experimental: Honor WIN (AAP-AN00, g142), Honor Magic9 "
-                            + "(MLY-AN00, g142 / g3a7ac), Honor Magic8 Pro (BKQ-AN10, g3a7ac), "
-                            + "Honor WIN RT2 (BRT-AN00, g3a7ac)\n"
-                            + "Requires official KernelSU; not yet verified on AAP-AN00"));
-        } else {
-            chainSupport.setText(tr("支持机型（CVE-2026-99491）：\n"
-                            + "已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）\n"
-                            + "HOneClick 125：荣耀 WIN（AAP-AN00，6.12.81-g890797）"
-                            + " · 需 SukiSU Ultra\n"
-                            + "实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、"
-                            + "荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70",
-                    "Supported models (CVE-2026-99491):\n"
-                            + "Verified: Honor WIN (AAP-AN00), Honor MagicPad 3 Pro 13.3-inch "
-                            + "(YLP-W00)\n"
-                            + "HOneClick 125: Honor WIN (AAP-AN00, 6.12.81-g890797), "
-                            + "requires SukiSU Ultra\n"
-                            + "Experimental: Honor Magic9, Honor Magic9 Pro Max, "
-                            + "Honor Magic8 Pro Air, Honor Magic8 Pro, Honor WIN RT, "
-                            + "Honor WIN RT2, Honor GT, Honor X70"));
+        if (chainKernelList == null) return;
+        chainKernelList.removeAllViews();
+        List<TextView> chips = new ArrayList<>();
+        for (String[] k : KERNELS) {
+            String release = k[0];
+            if (!supportsKernel(selectedChain, release)) continue;
+            String label = kernelVersionForRelease(release);
+            boolean selected = release.equals(targetKernelRelease)
+                    || release.equals(currentKernel());
+            boolean verified = "已验证".equals(kernelStatus(release));
+            boolean unknown = "未在数据库".equals(kernelStatus(release));
+            chips.add(makeKernelChip(label, selected, verified, unknown));
         }
+        if (chips.isEmpty()) {
+            TextView none = new TextView(this);
+            none.setText(tr("暂无已适配内核", "No adapted kernels"));
+            none.setTextColor(C_MUTED);
+            none.setTextSize(11);
+            chainKernelList.addView(none);
+            return;
+        }
+        int chipWidth = getResources().getDisplayMetrics().widthPixels - dp(96);
+        addChipFlow(chainKernelList, chips, chipWidth);
     }
 
     private static String cveIdForChain(String chain) {
@@ -4280,7 +4411,7 @@ public class MainActivity extends Activity {
                         "timerqueue UAF → cred → LKM (experimental)"));
                 modeValue.setTextColor(C_WARN);
             } else {
-                if (HONEY_REL.equals(currentKernel())) {
+                if (honeyLabelForKernel(currentKernel()) != null) {
                     modeValue.setText(tr("HOneClick 99491/125（SukiSU Ultra）",
                             "HOneClick 99491/125 (SukiSU Ultra)"));
                 } else {
@@ -4296,6 +4427,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String honeyLabelForKernel(String kernel) {
+        if (kernel == null) return null;
+        for (String[] h : HONEY_KERNELS) {
+            if (h[0].equals(kernel)) return h[1];
+        }
+        return null;
+    }
+
     private static boolean supportsKernel(String chain, String kernel) {
         if (CHAIN_98260.equals(chain)) {
             for (String k : KERNELS_98260) {
@@ -4304,7 +4443,7 @@ public class MainActivity extends Activity {
             return false;
         }
         if (CHAIN_99491.equals(chain)) {
-            if (REL.equals(kernel) || HONEY_REL.equals(kernel)) return true;
+            if (REL.equals(kernel) || honeyLabelForKernel(kernel) != null) return true;
             return generatedAdaptKernel.equals(kernel)
                     && !generatedAdaptDir.isEmpty();
         }
@@ -4479,80 +4618,107 @@ public class MainActivity extends Activity {
                 tr("USB 调试（电脑命令）", "USB debugging (PC command)")
         };
         final int[] modes = {Shell.MODE_SHIZUKU, Shell.MODE_ADB, Shell.MODE_USB};
+        String currentName = names[0];
         for (int i = 0; i < modes.length; i++) {
-            final int idx = i;
-            boolean on = Shell.getMode() == modes[i];
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackground(rounded(on ? C_ROW_CURRENT : C_ROW,
-                    on ? C_ACCENT_DIM : C_STROKE, 14));
-            int p = dp(14);
-            row.setPadding(p, p, p, p);
-
-            View dot = new View(this);
-            dot.setBackground(dotIndicator(on ? C_ACCENT : C_MUTED));
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
-            dlp.rightMargin = dp(10);
-            row.addView(dot, dlp);
-
-            TextView t = new TextView(this);
-            t.setText(names[i]);
-            t.setTextColor(on ? C_ACCENT : C_TEXT);
-            t.setTextSize(14);
-            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            row.addView(t);
-
-            row.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    if (!runBtn.isEnabled()) return;
-                    int mode = modes[idx];
-                    if (mode != Shell.MODE_ADB) {
-                        stopPairDiscovery();
-                        stopConnectDiscovery();
-                        PairNotifier.cancelPairing(MainActivity.this);
-                    }
-                    Shell.setMode(mode);
-                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                            .putInt("channel", mode).apply();
-                    refreshChannelRows();
-                    append("[*] 运行通道: " + names[idx] + "\n");
-                    if (mode == Shell.MODE_ADB) {
-                        if (LocalAdb.isConnected()) {
-                            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
-                        } else {
-                            setStatus("状态：无线调试未连接，请先配对/连接", "#D8B36C");
-                        }
-                    } else if (mode == Shell.MODE_USB) {
-                        setStatus("状态：USB 调试：复制电脑命令并在电脑终端运行", "#D8B36C");
-                    } else {
-                        setStatus("状态：已切换到 Shizuku 通道，请检查/授权", "#D8B36C");
-                    }
-                }
-            });
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = dp(6);
-            channelList.addView(row, lp);
+            if (modes[i] == Shell.getMode()) {
+                currentName = names[i];
+                break;
+            }
         }
+        addSelectorRow(channelList, false, currentName,
+                tr("运行模式 · 点击切换", "Execution mode · tap to change"),
+                C_ACCENT, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        showChannelModeDialog();
+                    }
+                });
         updateChannelButtons();
+    }
+
+    private void showChannelModeDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        final String[] names = {
+                "Shizuku",
+                tr("无线调试（免 Shizuku）", "Wireless debugging (no Shizuku)"),
+                tr("USB 调试（电脑命令）", "USB debugging (PC command)")
+        };
+        final String[] subtitles = {
+                tr("检查并授权 Shizuku", "Check and authorize Shizuku"),
+                tr("配对并连接无线调试，不依赖 Shizuku",
+                        "Pair and connect wireless debugging without Shizuku"),
+                tr("复制电脑端命令，由 USB ADB 执行",
+                        "Copy a PC command for USB ADB execution")
+        };
+        final int[] modes = {Shell.MODE_SHIZUKU, Shell.MODE_ADB, Shell.MODE_USB};
+        for (int i = 0; i < modes.length; i++) {
+            final int mode = modes[i];
+            addSelectorRow(content, Shell.getMode() == mode, names[i], subtitles[i],
+                    C_TEXT, null, C_MUTED, "",
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (holder[0] != null) holder[0].dismiss();
+                            applyChannelMode(mode);
+                        }
+                    });
+        }
+        showChoiceDialog("MODE", tr("运行模式", "Execution mode"),
+                tr("选择执行通道", "Choose an execution channel"),
+                content, tr("取消", "Cancel"), holder, null);
+    }
+
+    private void applyChannelMode(final int mode) {
+        if (runBtn != null && !runBtn.isEnabled()) return;
+        String name;
+        if (mode == Shell.MODE_ADB) {
+            name = tr("无线调试（免 Shizuku）", "Wireless debugging (no Shizuku)");
+        } else if (mode == Shell.MODE_USB) {
+            name = tr("USB 调试（电脑命令）", "USB debugging (PC command)");
+        } else {
+            name = "Shizuku";
+        }
+        if (mode != Shell.MODE_ADB) {
+            stopPairDiscovery();
+            stopConnectDiscovery();
+            PairNotifier.cancelPairing(MainActivity.this);
+        }
+        Shell.setMode(mode);
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putInt("channel", mode).apply();
+        refreshChannelRows();
+        append("[*] 运行模式: " + name + "\n");
+        if (mode == Shell.MODE_ADB) {
+            if (LocalAdb.isConnected()) {
+                setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            } else {
+                setStatus("状态：无线调试未连接，请先配对/连接", "#D8B36C");
+            }
+        } else if (mode == Shell.MODE_USB) {
+            setStatus("状态：USB 调试：复制电脑命令并在电脑终端运行", "#D8B36C");
+        } else {
+            setStatus("状态：已切换到 Shizuku 通道，点击检查并授权", "#D8B36C");
+        }
     }
 
     private void updateChannelButtons() {
         if (checkBtn == null || permBtn == null) return;
         if (Shell.isAdb()) {
+            permBtn.setVisibility(View.VISIBLE);
             checkBtn.setText(tr("配对无线调试", "Pair wireless debugging"));
             permBtn.setText(tr("连接无线调试", "Connect wireless debugging"));
             if (runBtn != null) runBtn.setText(tr("4. 开始提权", "4. Start root"));
         } else if (Shell.isUsb()) {
+            permBtn.setVisibility(View.VISIBLE);
             checkBtn.setText(tr("USB 调试说明", "USB debugging help"));
             permBtn.setText(tr("复制 Windows 命令", "Copy Windows command"));
             if (runBtn != null) runBtn.setText(tr("复制 Linux/macOS 命令", "Copy Linux/macOS command"));
         } else {
-            checkBtn.setText(tr("检查 Shizuku", "Check Shizuku"));
-            permBtn.setText(tr("请求授权", "Request permission"));
+            permBtn.setVisibility(View.GONE);
+            checkBtn.setText(tr("Shizuku 检查并授权", "Check and authorize Shizuku"));
             if (runBtn != null) runBtn.setText(tr("4. 开始提权", "4. Start root"));
         }
         if (runBtn != null) {
@@ -6567,9 +6733,162 @@ public class MainActivity extends Activity {
         });
     }
 
+    private String[] execStepLabels() {
+        return new String[]{
+                tr("检查设备", "Check device"),
+                tr("准备载荷", "Prepare payload"),
+                tr("执行漏洞", "Run exploit"),
+                tr("初始化管理器", "Initialize manager"),
+                tr("验证 root", "Verify root")
+        };
+    }
+
+    private void setExecStage(final int index) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            ui.post(new Runnable() {
+                public void run() { setExecStage(index); }
+            });
+            return;
+        }
+        execStepIndex = index;
+        if (execStepViews.isEmpty()) return;
+        for (int i = 0; i < execStepViews.size(); i++) {
+            TextView step = execStepViews.get(i);
+            String label = step.getTag() == null ? "" : String.valueOf(step.getTag());
+            if (i < index) {
+                step.setText("✓ " + label);
+                step.setTextColor(C_ACCENT);
+            } else if (i == index) {
+                step.setText("● " + label);
+                step.setTextColor(C_WARN);
+            } else {
+                step.setText("○ " + label);
+                step.setTextColor(C_MUTED);
+            }
+        }
+    }
+
+    private void completeExecSteps() {
+        setExecStage(execStepViews.size());
+    }
+
+    private void failExecStage() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            ui.post(new Runnable() {
+                public void run() { failExecStage(); }
+            });
+            return;
+        }
+        if (execStepViews.isEmpty()) return;
+        int failed = Math.max(0, Math.min(execStepIndex, execStepViews.size() - 1));
+        for (int i = 0; i < execStepViews.size(); i++) {
+            TextView step = execStepViews.get(i);
+            String label = step.getTag() == null ? "" : String.valueOf(step.getTag());
+            if (i < failed) {
+                step.setText("✓ " + label);
+                step.setTextColor(C_ACCENT);
+            } else if (i == failed) {
+                step.setText("✗ " + label);
+                step.setTextColor(C_RED);
+            } else {
+                step.setText("○ " + label);
+                step.setTextColor(C_MUTED);
+            }
+        }
+    }
+
+    private LinearLayout makeLogToolbar(final boolean inExec) {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        Button copy = makeButton(tr("复制", "Copy"), C_BTN, C_TEXT);
+        Button expand = makeButton(tr("展开", "Expand"), C_BTN, C_TEXT);
+        Button clear = makeButton(tr("清除", "Clear"), C_BTN, C_TEXT);
+        Button[] buttons = {copy, expand, clear};
+        for (int i = 0; i < buttons.length; i++) {
+            Button b = buttons[i];
+            b.setTextSize(11);
+            b.setMinHeight(0);
+            b.setMinimumHeight(0);
+            b.setPadding(dp(8), dp(7), dp(8), dp(7));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.leftMargin = dp(6);
+            bar.addView(b, lp);
+        }
+        if (inExec) execExpandBtn = expand;
+        copy.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { copyLogToClipboard(); }
+        });
+        clear.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { clearLogBuffer(); }
+        });
+        expand.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (inExec) toggleExecExpanded();
+                else showFullLogDialog();
+            }
+        });
+        return bar;
+    }
+
+    private void copyLogToClipboard() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) return;
+            cm.setPrimaryClip(ClipData.newPlainText("HonorTempRoot",
+                    buf == null ? "" : buf.toString()));
+            Toast.makeText(this, tr("日志已复制", "Log copied"), Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {}
+    }
+
+    private void clearLogBuffer() {
+        ui.post(new Runnable() {
+            public void run() {
+                buf.setLength(0);
+                if (log != null) log.setText("");
+                if (execLog != null) execLog.setText("");
+            }
+        });
+    }
+
+    private void showFullLogDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        TextView tv = new TextView(this);
+        tv.setText(buf.toString());
+        tv.setTextColor(C_TEXT);
+        tv.setTextSize(10);
+        tv.setTypeface(Typeface.MONOSPACE);
+        tv.setLineSpacing(0f, 1.15f);
+        content.addView(tv);
+        showCardDialog("LOG", tr("运行日志", "Run log"), "", content, "",
+                tr("关闭", "Close"), holder, null, 0.8f);
+    }
+
+    private void toggleExecExpanded() {
+        if (execCard == null) return;
+        execExpanded = !execExpanded;
+        ViewGroup.LayoutParams lp = execCard.getLayoutParams();
+        if (lp != null) {
+            lp.height = (int) (getResources().getDisplayMetrics().heightPixels
+                    * (execExpanded ? 0.93f : 0.80f));
+            execCard.setLayoutParams(lp);
+        }
+        if (execExpandBtn != null) {
+            execExpandBtn.setText(execExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));
+        }
+    }
+
     private void showExecDialog() {
         if (execDialog != null) return;
         try {
+            execExpanded = false;
+            execExpandBtn = null;
+            execStepViews.clear();
             Dialog dialog = new Dialog(this);
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             dialog.setCancelable(false);
@@ -6587,7 +6906,7 @@ public class MainActivity extends Activity {
             int screenH = getResources().getDisplayMetrics().heightPixels;
             FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
-                    (int) (screenH * 0.64f),
+                    (int) (screenH * 0.80f),
                     Gravity.CENTER);
             clp.leftMargin = dp(20);
             clp.rightMargin = dp(20);
@@ -6603,7 +6922,7 @@ public class MainActivity extends Activity {
             header.addView(dot, dlp);
 
             TextView title = new TextView(this);
-            title.setText("代码执行");
+            title.setText("提权执行");
             title.setTextColor(C_TEXT);
             title.setTextSize(15);
             title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -6626,6 +6945,38 @@ public class MainActivity extends Activity {
             divlp.topMargin = dp(12);
             divlp.bottomMargin = dp(10);
             card.addView(divider, divlp);
+
+            TextView stepsTitle = new TextView(this);
+            stepsTitle.setText(tr("系统状态", "System status"));
+            stepsTitle.setTextColor(C_MUTED);
+            stepsTitle.setTextSize(10);
+            stepsTitle.setLetterSpacing(0.1f);
+            stepsTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            stepsTitle.setPadding(0, 0, 0, dp(6));
+            card.addView(stepsTitle);
+
+            LinearLayout steps = new LinearLayout(this);
+            steps.setOrientation(LinearLayout.VERTICAL);
+            String[] labels = execStepLabels();
+            for (int i = 0; i < labels.length; i++) {
+                TextView step = new TextView(this);
+                step.setTag(labels[i]);
+                step.setText("○ " + labels[i]);
+                step.setTextColor(C_MUTED);
+                step.setTextSize(12);
+                step.setPadding(0, dp(3), 0, dp(3));
+                execStepViews.add(step);
+                steps.addView(step);
+            }
+            card.addView(steps);
+
+            LinearLayout execToolbar = makeLogToolbar(true);
+            LinearLayout.LayoutParams execToolbarLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            execToolbarLp.topMargin = dp(8);
+            execToolbarLp.bottomMargin = dp(6);
+            card.addView(execToolbar, execToolbarLp);
 
             ScrollView sc = new ScrollView(this);
             sc.setVerticalScrollBarEnabled(false);
@@ -6657,6 +7008,7 @@ public class MainActivity extends Activity {
             execTitle = title;
             execStatus = state;
             dialog.show();
+            setExecStage(2);
 
             Window w = dialog.getWindow();
             if (w != null) {
@@ -6677,6 +7029,7 @@ public class MainActivity extends Activity {
 
     private void finishExecSuccess() {
         showRootSuccessHero();
+        completeExecSteps();
         if (execStatus != null) {
             execStatus.setText("成功");
             execStatus.setTextColor(C_ACCENT);
@@ -6691,6 +7044,7 @@ public class MainActivity extends Activity {
     }
 
     private void finishExecFailure() {
+        failExecStage();
         if (execStatus != null) {
             execStatus.setText("失败");
             execStatus.setTextColor(C_RED);
@@ -6765,6 +7119,9 @@ public class MainActivity extends Activity {
         execLog = null;
         execTitle = null;
         execStatus = null;
+        execStepViews.clear();
+        execExpandBtn = null;
+        execExpanded = false;
     }
 
     private void showFailureDialog() {
@@ -7079,7 +7436,8 @@ public class MainActivity extends Activity {
     }
 
     private void doRun() {
-        if (HONEY_REL.equals(currentKernel()) && CHAIN_99491.equals(selectedChain)) {
+        if (honeyLabelForKernel(currentKernel()) != null
+                && CHAIN_99491.equals(selectedChain)) {
             int honeyManager = -1;
             for (int i = 0; i < managers.size(); i++) {
                 if (managers.get(i).installed
@@ -7257,6 +7615,7 @@ public class MainActivity extends Activity {
                         attempted = true;
                         String out98260 = Shell.exec("sh /data/local/tmp/cve98260/run.sh 2>&1");
                         append(out98260);
+                        setExecStage(4);
                         String su98260 = Shell.exec("su -c id 2>&1");
                         append("[*] su 检测: " + firstLine(su98260) + "\n");
                         ok = su98260.contains("uid=0");
@@ -7298,25 +7657,29 @@ public class MainActivity extends Activity {
                         attempted = true;
                         String out53361 = Shell.exec(cmd53361);
                         append(out53361);
+                        setExecStage(4);
                         String su53361 = Shell.exec("su -c id 2>&1");
                         append("[*] su 检测: " + firstLine(su53361) + "\n");
                         ok = su53361.contains("uid=0");
                         return;
                     }
 
-                    // HOneClick PNM-125 path for the current 6.12.81-g890797 kernel.
+                    // HOneClick exp125 path for the 14 supported HOneClick kernels.
                     // The verified asset bundle is tied to SukiSU Ultra; keep the
                     // HOneClick staging and environment unchanged.
-                    if (CHAIN_99491.equals(selectedChain) && HONEY_REL.equals(currentKernel())) {
+                    final String honeyLabel = honeyLabelForKernel(currentKernel());
+                    if (CHAIN_99491.equals(selectedChain) && honeyLabel != null) {
                         if (!SUKISU_ULTRA_PKG.equals(chosen.pkg)) {
-                            append("[-] 6.12.81-g890797 需要 SukiSU Ultra 管理器\n");
+                            append("[-] 当前 HOneClick 125 内核需要 SukiSU Ultra 管理器\n");
                             setStatus("状态：125 载荷需要 SukiSU Ultra 管理器", "#D88F8F");
                             handled = true;
                             return;
                         }
-                        append("[*] 使用 HOneClick 99491/125 载荷（SukiSU Ultra）\n");
+                        append("[*] 使用 HOneClick 99491/125 载荷（" + honeyLabel
+                                + " / SukiSU Ultra）\n");
                         setStatus("状态：正在准备 HOneClick 125 载荷…", "#D8B36C");
-                        String srcHoney = Assets.extractHoneClick125(MainActivity.this);
+                        String srcHoney = Assets.extractHoneClick125(
+                                MainActivity.this, honeyLabel);
                         append("[*] 125 资源已解出\n");
                         String prepHoney = "rm -rf " + HONEY_WORK
                                 + " && mkdir -p " + HONEY_WORK
@@ -7362,7 +7725,8 @@ public class MainActivity extends Activity {
                                 return;
                             }
                         }
-                        append("[*] 执行 CVE-2026-99491（PNM-125），可能需要约 6 分钟…\n");
+                        append("[*] 执行 CVE-2026-99491（" + honeyLabel
+                                + "），可能需要约 6 分钟…\n");
                         ui.post(new Runnable() {
                             public void run() { showExecDialog(); }
                         });
@@ -7377,9 +7741,11 @@ public class MainActivity extends Activity {
                         if (!outHoney.contains("LOADKSU DONE module_live=1")) {
                             append("[-] 125 提权或 KSU 模块加载未完成\n");
                         } else {
+                            setExecStage(3);
                             String grant = Shell.exec("cd " + HONEY_WORK
                                     + " && " + honeyEnv + " ./ksu_grant 2>&1");
                             append(grant);
+                            setExecStage(4);
                             if (!grant.contains("grant_root_rc=0")
                                     || !grant.contains("ROOT_STAGE_OK")) {
                                 append("[-] SukiSU Ultra 用户态初始化未通过\n");
@@ -7489,6 +7855,7 @@ public class MainActivity extends Activity {
                     attempted = true;
                     String out = Shell.exec(cmd);
                     append(out);
+                    setExecStage(4);
 
                     String su = Shell.exec("su -c id 2>&1");
                     append("[*] su 检测: " + firstLine(su) + "\n");

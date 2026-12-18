@@ -29,8 +29,7 @@ public final class Assets {
         "ko-syms-6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k.txt"
     };
     private static final String[] FILES_HONEY125 = {
-        "exp125", "ko_patch", "ko_syms-125.txt",
-        "ksu-template-125.ko", "ksu_grant", "ksu_grant.sh",
+        "ko_patch", "ksu_grant", "ksu_grant.sh",
         "ksud", "root_stage.sh"
     };
 
@@ -91,11 +90,16 @@ public final class Assets {
      * their original on-device names because exp125 looks them up in
      * /data/local/tmp.
      */
-    public static String extractHoneClick125(Context ctx) throws IOException {
+    public static String extractHoneClick125(Context ctx, String label) throws IOException {
         File d = binDir(ctx, "honeclick125");
         for (String n : FILES_HONEY125) {
             copy(ctx, "honeclick125/" + n, new File(d, n));
         }
+        copy(ctx, "honeclick125/exp/" + label, new File(d, "exp125"));
+        copy(ctx, "honeclick125/lkm/" + label + ".ko",
+                new File(d, "ksu-template-125.ko"));
+        copy(ctx, "honeclick125/syms/" + label + ".txt",
+                new File(d, "ko_syms-125.txt"));
         return d.getAbsolutePath();
     }
 
