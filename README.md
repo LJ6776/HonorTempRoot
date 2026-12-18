@@ -3,11 +3,17 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.89 (90)`
+当前版本：`v1.90 (91)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## v1.90 主要更新
+
+- 重新提取当前 MagicOS 11.0.0.125 / 6.12.81-g890797 的 A/B 两槽 `boot`、`init_boot`、`vendor_boot` 镜像，以及 `vmlinux.btf`、`kernel-config.gz` 和 `device-info.json`，上传到 [device-resources-6.12.81](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-6.12.81)。
+- APP 的“本机镜像文件”按钮改为指向新 Release，并更新系统指纹、内核版本和各文件 SHA-256。
+- 当前设备 A 槽为启动槽，A/B 两槽镜像内容一致。
 
 ## v1.88 主要更新
 
@@ -24,7 +30,7 @@
 ## v1.89 修订
 
 - 删除“机型 / 内核”选择器里的“数据库”入口及其中的本机镜像文件入口。
-- “本机镜像文件”改为“适配手机”弹窗里的独立按钮；仍仅在荣耀 WIN（AAP-AN00）显示，并在旧版 g142 文件与当前系统不匹配时给出警告。
+- “本机镜像文件”改为“适配手机”弹窗里的独立按钮；仍仅在荣耀 WIN（AAP-AN00）显示，并在镜像文件与当前系统指纹/内核不匹配时给出警告。
 
 ## 功能
 
@@ -75,14 +81,14 @@
 - 顶部重复的“当前状态”卡片已移除，只保留运行通道卡片内的当前状态。
 - “需要先重启”弹窗改为与主页一致的自定义卡片；“立即重启”会在当前通道不可用时自动尝试 Shizuku / 无线调试，仍不可用时会明确提示手动长按电源键重启。
 - 电源操作会进一步尝试临时 root；若 Shizuku 正在运行但尚未授权，会先请求授权，授权成功后自动继续原先的电源操作。
-- 主界面设备信息新增“启动槽位”行，动态读取 `ro.boot.slot_suffix`，只显示当前槽位（如“B 槽”）；具体镜像和两槽共用的 `vmlinux.btf`、`kernel-config.gz` 仍可在数据库的“本机镜像文件”中查看。
+- 主界面设备信息新增“启动槽位”行，动态读取 `ro.boot.slot_suffix`，只显示当前槽位；具体镜像和两槽共用的 `vmlinux.btf`、`kernel-config.gz` 在“适配手机”弹窗的“本机镜像文件”中查看。
 - Root 状态改为以 `su -c id` 实际可用为准；如果 KernelSU 模块已加载但 su 不可用，会显示“KSU 已加载，但 su 不可用（需重启）”，避免误报已获取 root。
 - 清理、开机倒计时、提权失败、实验链启用确认、管理器下载提示等系统默认灰色弹窗全部改为与主界面一致的卡片风格；其余提示类弹窗也统一使用自定义卡片。
 - 主界面设备信息在内核版本下新增安全补丁、基带、开机时长、Bootloader 状态、Root 状态；开机时长超过一天显示“天/小时/分”，不足一天显示“小时/分”，不足一小时显示“分”。
 - 主界面已移除“使用流程”卡片，保留机型/内核、管理器、漏洞、运行方式、开始提权和管理器卡片的简洁顺序。
-- 数据库概览在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”，可查看并下载 A/B 两槽的 `boot`、`init_boot`、`vendor_boot` 镜像，以及两槽共用的 `vmlinux.btf`、`kernel-config.gz`；文件托管在 [device-resources-v1](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1)。
+- “适配手机”弹窗在荣耀 WIN（AAP-AN00）上显示“本机镜像文件”按钮，可查看并下载当前 6.12.81 版本的 A/B 两槽 `boot`、`init_boot`、`vendor_boot` 镜像，以及两槽共用的 `vmlinux.btf`、`kernel-config.gz`；文件托管在 [device-resources-6.12.81](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-6.12.81)。
 - 本机镜像文件弹窗新增“查看使用说明”，说明三个分区以及 BTF/内核配置的用途、永久 root 打补丁方式、恢复注意事项和刷错风险；并明确 BTF/内核配置不是可刷写镜像。
-- 机型 AAP-AN00 在“适配手机”弹窗中显示独立的“本机镜像文件”按钮；如果当前系统指纹或内核与文件不匹配，会明确提示这些是旧版 g142 文件，不要在当前系统直接刷入。
+- 机型 AAP-AN00 在“适配手机”弹窗中显示独立的“本机镜像文件”按钮；如果当前系统指纹或内核与文件不匹配，会明确提示这些文件属于另一系统版本，不要在当前系统直接刷入。
 - “适配手机”提取过程中显示同风格的进行中卡片，成功/失败结果仍使用卡片弹窗。
 - 关于页面内包含检查更新和 GitHub 项目按钮。
 - 快捷卡片横排：机型 / 内核、适配手机；“本机镜像文件”在适配手机弹窗内。
@@ -116,13 +122,13 @@
 
 ## 设备镜像文件使用说明
 
-`device-resources-v1` Release 中的 6 个分区影像是荣耀 WIN（AAP-AN00）A/B 两槽的原始镜像；当前设备启动 **B 槽**，A 槽为备用槽，当前两槽内容一致。它们**不是已经打好永久 root 补丁的镜像**。另附两槽共用的 `vmlinux.btf` 和 `kernel-config.gz`，它们不是可刷写镜像，只用于在手机端生成临时 root 的 profile / ko-syms 适配资料。
+[`device-resources-6.12.81`](https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-6.12.81) Release 中的 6 个分区镜像是荣耀 WIN（AAP-AN00）在 **MagicOS 11.0.0.125 / 6.12.81-g890797** 下的 A/B 两槽原始镜像；当前设备启动 **A 槽**，B 槽为备用槽，两槽镜像内容一致。它们**不是已经打好永久 root 补丁的镜像**。另附两槽共用的 `vmlinux.btf` 和 `kernel-config.gz`，它们不是可刷写镜像，只用于生成临时 root 的 profile / ko-syms 适配资料。发布还附带 `device-info.json`，内含系统指纹、内核版本和各文件 SHA-256。
 
 ### 文件作用
 
-- `boot_b.img`：B 槽 boot 分区镜像，包含内核和启动数据；用于备份、恢复，或按永久 root 工具说明作为打补丁的基础镜像。
-- `init_boot_b.img`：B 槽 init_boot 镜像，包含通用 ramdisk；部分 Android 13+ 设备的永久 root 方案会修改该分区，具体以工具实际检测为准。
-- `vendor_boot_b.img`：B 槽 vendor_boot 镜像，包含厂商 ramdisk/DTB 等；通常不是 root 补丁目标，主要用于恢复、分析和救砖。
+- `boot_a.img` / `boot_b.img`：A/B 槽 boot 分区镜像，包含内核和启动数据；当前 A 槽，B 槽为备用槽；两槽内容一致。
+- `init_boot_a.img` / `init_boot_b.img`：A/B 槽 init_boot 镜像，包含通用 ramdisk；部分 Android 13+ 设备的永久 root 方案会修改该分区，具体以工具实际检测为准。
+- `vendor_boot_a.img` / `vendor_boot_b.img`：A/B 槽 vendor_boot 镜像，包含厂商 ramdisk/DTB 等；通常不是 root 补丁目标，主要用于恢复、分析和救砖。
 - `vmlinux.btf`：当前内核的 BTF 类型信息，不是可刷写镜像；用于配合 `boot.img` 生成临时 root 的 `profile` / `ko-syms` 适配资料。
 - `kernel-config.gz`：当前内核配置，不是可刷写镜像；用于生成适配资料时判断内核配置项。
 - A 槽文件与 B 槽文件对应；文件名中的 `_a` / `_b` 必须与实际槽位一致。
@@ -130,7 +136,7 @@
 ### 使用前必须确认
 
 1. 必须是**同一机型、同一系统指纹、同一内核**；系统或内核不匹配时不要刷入。
-2. 当前启动槽位为 **B 槽**，只刷 B 槽对应镜像；不要拿 A 槽镜像混刷 B 槽，反之亦然。
+2. 当前启动槽位为 **A 槽**，只刷 A 槽对应镜像；不要拿 B 槽镜像混刷 A 槽，反之亦然。当前这两个槽镜像内容相同，但刷写时仍必须按实际槽位选择。
 3. 确认 bootloader 已解锁；**未解锁时不要刷入修补过的 `boot` / `init_boot` 等未签名镜像**，会通不过 bootloader 校验，可能导致无法开机、需要救砖或送修，个别机型可能永久变砖。解锁可能清除数据并失去保修。
 4. 刷写前保留原文件并核对 SHA-256；建议先做完整备份。
 

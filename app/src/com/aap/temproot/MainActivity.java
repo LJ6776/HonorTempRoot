@@ -242,11 +242,11 @@ public class MainActivity extends Activity {
     private static final String UPDATE_REPO = "LJ6776/HonorTempRoot";
     private static final String GITHUB_URL = "https://github.com/LJ6776/HonorTempRoot";
     private static final String DEVICE_FILES_PAGE =
-            "https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-v1";
+            "https://github.com/LJ6776/HonorTempRoot/releases/tag/device-resources-6.12.81";
     private static final String DEVICE_FILES_BASE =
-            "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-v1/";
+            "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-6.12.81/";
     private static final String DEVICE_FILES_FINGERPRINT =
-            "HONOR/AAP-AN00/HNAAP:17/HONORAAP-AN00/11DLDLD117SP4C00E117:user/release-keys";
+            "HONOR/AAP-AN00/HNAAP:17/HONORAAP-AN00/11DLDLD125C00E125:user/release-keys";
     private static final String ADAPT_RUNTIME_VERSION = "1";
     private static final String ADAPT_RUNTIME_URL =
             "https://github.com/LJ6776/HonorTempRoot/releases/download/"
@@ -256,21 +256,21 @@ public class MainActivity extends Activity {
     private static final String ADAPT_RUNTIME_DIR = "/data/local/tmp/adaptenv";
     private static final String[][] DEVICE_IMAGE_FILES = {
             {"boot_a.img", "A", "96 MB", "boot",
-                    "697a6356f2157665fff4926f5f4efbac08c3efcd0d20a8b08c8609ac084c5051"},
+                    "6b445fff83128ca1fd75d850d5463b68deb68c6518905f672048bb7b01c1c99f"},
             {"init_boot_a.img", "A", "8.0 MB", "init_boot",
-                    "486991f8f2049c0b65de9e1807aa4ab36f93718a8e63cd3e47720d98e04e60ea"},
+                    "69c3657244c2f857a5707eb89bce020c65bb809019d5aafe1628a97886cd664b"},
             {"vendor_boot_a.img", "A", "96 MB", "vendor_boot",
-                    "ee3e37c53d8fe1e806e5e26ebd499fd31666903ff738eedbe66ed1d53393f622"},
+                    "d5360e82e4b11c3d9740d89f6b6b0b71e2e1daf82e383154195b15b0c17f8f62"},
             {"boot_b.img", "B", "96 MB", "boot",
-                    "697a6356f2157665fff4926f5f4efbac08c3efcd0d20a8b08c8609ac084c5051"},
+                    "6b445fff83128ca1fd75d850d5463b68deb68c6518905f672048bb7b01c1c99f"},
             {"init_boot_b.img", "B", "8.0 MB", "init_boot",
-                    "486991f8f2049c0b65de9e1807aa4ab36f93718a8e63cd3e47720d98e04e60ea"},
+                    "69c3657244c2f857a5707eb89bce020c65bb809019d5aafe1628a97886cd664b"},
             {"vendor_boot_b.img", "B", "96 MB", "vendor_boot",
-                    "ee3e37c53d8fe1e806e5e26ebd499fd31666903ff738eedbe66ed1d53393f622"},
-            {"vmlinux.btf", "通用", "6.6 MB", "内核 BTF",
-                    "d639b71f3178875acc4ab492d037c6bbc2b40636de0d326ab8da72cc3e1c5e08"},
-            {"kernel-config.gz", "通用", "47 KB", "内核配置",
-                    "5c57e38b1d6764fd245ba38cf74691f8df770c82c84c846237fd5c0ee88b840c"}
+                    "d5360e82e4b11c3d9740d89f6b6b0b71e2e1daf82e383154195b15b0c17f8f62"},
+            {"vmlinux.btf", "通用", "6.8 MB", "内核 BTF",
+                    "a041ccb6e901a45e12f6b928d8b452333312784b6b2e9563e188e2768e8c81e4"},
+            {"kernel-config.gz", "通用", "48 KB", "内核配置",
+                    "ae88c5277b1a64afa7724ff8da0a1dca77f055d1b39f6b480e24e83b6e54674b"}
     };
     private static final String SHIZUKU_URL =
             "https://github.com/RikkaApps/Shizuku/releases/latest";
@@ -2393,7 +2393,7 @@ public class MainActivity extends Activity {
 
     private boolean deviceFilesMatchBuild() {
         return DEVICE_FILES_FINGERPRINT.equals(Build.FINGERPRINT)
-                && REL.equals(currentKernel());
+                && HONEY_REL.equals(currentKernel());
     }
 
     private void showDeviceFilesDialog() {
@@ -2420,13 +2420,13 @@ public class MainActivity extends Activity {
                 C_MUTED);
         if (!deviceFilesMatchBuild()) {
             addCallout(content, tr(
-                    "注意：这些镜像对应旧版 g142 指纹（" + DEVICE_FILES_FINGERPRINT
-                            + "），与当前系统指纹/内核不一致。只可用于旧版设备的备份或研究，"
+                    "注意：这些镜像对应另一系统版本的指纹（" + DEVICE_FILES_FINGERPRINT
+                            + "），与当前系统指纹/内核不一致。只可用于对应版本设备的备份或研究，"
                             + "不要在当前系统直接刷入。",
-                    "Note: these images belong to the legacy g142 fingerprint ("
+                    "Note: these images belong to another system fingerprint ("
                             + DEVICE_FILES_FINGERPRINT + ") and do not match the current "
                             + "system/kernel. They are only for backups or research on the "
-                            + "legacy build; do not flash them on the current system."),
+                            + "matching build; do not flash them on the current system."),
                     C_WARN);
         }
         Button help = makeButton(tr("查看使用说明", "View usage notes"),
