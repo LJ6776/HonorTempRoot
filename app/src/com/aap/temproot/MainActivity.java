@@ -7979,6 +7979,15 @@ public class MainActivity extends Activity {
     }
 
     private void openManager(final String pkg) {
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+                append("[*] 管理器已打开: " + pkg + "\n");
+                return;
+            }
+        } catch (Throwable ignored) {}
         new Thread(new Runnable() {
             public void run() {
                 String cmd;

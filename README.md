@@ -3,11 +3,16 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v1.92 (93)`
+当前版本：`v1.93 (94)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## v1.93 修订
+
+- “打开 root 管理器”优先通过 Android Launch Intent 直接启动当前管理器，不再依赖 Shizuku/Shell 通道；只有取不到启动 Intent 时才回退到 shell 启动方式。
+- 修复适配手机页面里已 root 时按钮点击无反应的情况。
 
 ## v1.92 修订
 
