@@ -29,6 +29,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.provider.DocumentsContract;
 import android.system.Os;
 import android.system.StructUtsname;
@@ -335,6 +336,7 @@ public class MainActivity extends Activity {
     private TextView kernelValue, uptimeValue, bootloaderValue, rootStatusValue;
     private TextView quickModelValue;
     private TextView quickModelCaption;
+    private TextView managerPill, managerStatusView, managerActionView;
     private LinearLayout infoExtra;
     private TextView infoToggle;
     private boolean infoExpanded;
@@ -577,6 +579,8 @@ public class MainActivity extends Activity {
         }
         probeRootState();
         refreshSelinuxStatus();
+        loadManagers();
+        refreshManagerRows();
     }
 
     @Override
@@ -613,9 +617,20 @@ public class MainActivity extends Activity {
         String saved = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
                 .getString("manager", "");
         for (int i = 0; i < managers.size(); i++) {
-            if (managers.get(i).installed && managers.get(i).pkg.equals(saved)) {
+            if (managers.get(i).pkg.equals(saved)) {
                 selectedManager = i;
                 break;
+            }
+        }
+        if (selectedManager < 0) {
+            if (honeyLabelForKernel(currentKernel()) != null) {
+                for (int i = 0; i < managers.size(); i++) {
+                    if (managers.get(i).installed
+                            && SUKISU_ULTRA_PKG.equals(managers.get(i).pkg)) {
+                        selectedManager = i;
+                        break;
+                    }
+                }
             }
         }
         if (selectedManager < 0) {
@@ -626,16 +641,8 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        if (honeyLabelForKernel(currentKernel()) != null) {
-            for (int i = 0; i < managers.size(); i++) {
-                if (managers.get(i).installed
-                        && SUKISU_ULTRA_PKG.equals(managers.get(i).pkg)) {
-                    selectedManager = i;
-                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                            .putString("manager", SUKISU_ULTRA_PKG).apply();
-                    break;
-                }
-            }
+        if (selectedManager < 0 && !managers.isEmpty()) {
+            selectedManager = 0;
         }
     }
 
@@ -1265,7 +1272,7 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.TOP);
 
         LinearLayout model = makeQuickCardBase();
-        TextView ml = quickText(tr("1. 机型 / 内核", "1. MODEL / KERNEL"), C_MUTED, 9);
+        TextView ml = quickText(tr("01 机型 / 内核", "01 MODEL / KERNEL"), C_MUTED, 9);
         ml.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         model.addView(ml);
         quickModelValue = quickText(targetModelName, C_TEXT, 14);
@@ -1288,25 +1295,39 @@ public class MainActivity extends Activity {
         l1.rightMargin = dp(7);
         row.addView(model, l1);
 
-        LinearLayout adapt = makeQuickCardBase();
-        TextView al = quickText(tr("适配手机", "SELF-ADAPT"), C_MUTED, 9);
-        al.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        adapt.addView(al);
-        TextView av = quickText(tr("提取 boot", "Extract boot"), C_TEXT, 14);
-        av.setPadding(0, dp(6), 0, 0);
-        adapt.addView(av);
-        TextView ac = quickText(tr("自助适配", "local toolchain"), C_MUTED, 9);
-        ac.setPadding(0, dp(4), 0, 0);
-        adapt.addView(ac);
-        TextView aa = quickText(tr("点击提取", "Tap to extract"), C_ACCENT, 9);
-        aa.setPadding(0, dp(4), 0, 0);
-        adapt.addView(aa);
-        adapt.setOnClickListener(new View.OnClickListener() {
+        LinearLayout manager = makeQuickCardBase();
+        LinearLayout managerHead = new LinearLayout(this);
+        managerHead.setOrientation(LinearLayout.HORIZONTAL);
+        managerHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mlabel = quickText(tr("02 管理器", "02 MANAGER"), C_MUTED, 9);
+        mlabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        managerHead.addView(mlabel, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        managerPill = quickText("", C_ACCENT, 9);
+        managerPill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        managerPill.setBackground(rounded(C_ROW_CURRENT, C_STROKE, 18));
+        managerPill.setPadding(dp(9), dp(4), dp(9), dp(4));
+        managerPill.setClickable(true);
+        managerPill.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                showAdaptDialog();
+                showManagerChooser();
             }
         });
-        row.addView(adapt, new LinearLayout.LayoutParams(0,
+        managerHead.addView(managerPill);
+        manager.addView(managerHead);
+        managerStatusView = quickText("", C_TEXT, 14);
+        managerStatusView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        managerStatusView.setPadding(0, dp(6), 0, 0);
+        manager.addView(managerStatusView);
+        managerActionView = quickText("", C_MUTED, 9);
+        managerActionView.setPadding(0, dp(4), 0, 0);
+        manager.addView(managerActionView);
+        manager.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                activateSelectedManager();
+            }
+        });
+        row.addView(manager, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
@@ -1314,7 +1335,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = dp(14);
         root.addView(row, rlp);
-        final LinearLayout[] quickCards = {model, adapt};
+        final LinearLayout[] quickCards = {model, manager};
         row.post(new Runnable() {
             public void run() {
                 int height = 0;
@@ -1333,6 +1354,22 @@ public class MainActivity extends Activity {
             }
         });
         updateQuickModel();
+    }
+
+    private void addAdaptEntry(LinearLayout root) {
+        LinearLayout card = addCard(root);
+        addSection(card, tr("适配手机", "Self-adapt"));
+        addNote(card, tr(
+                "提取 boot / init_boot / vendor_boot，生成本机适配资料；本机镜像文件也在这里。",
+                "Extract boot / init_boot / vendor_boot and generate local adaptation data; "
+                        + "device image files are available here too."));
+        Button open = makeButton(tr("打开适配手机", "Open self-adapt"), C_BTN, C_TEXT);
+        open.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showAdaptDialog();
+            }
+        });
+        card.addView(open, dialogButtonParams());
     }
 
     private LinearLayout makeSuccessHero() {
@@ -4034,27 +4071,11 @@ public class MainActivity extends Activity {
         addInfoDivider(infoCard);
         infoCard.addView(payloadBox);
 
-        // ---- 临时 root 管理工具 ----
-        LinearLayout mcard = addCard(root);
-        addSection(mcard, tr("准备：管理器", "Prep: manager"));
-        managerSummary = new TextView(this);
-        managerSummary.setTextColor(C_TEXT);
-        managerSummary.setTextSize(12);
-        managerSummary.setPadding(0, dp(2), 0, dp(6));
-        mcard.addView(managerSummary);
-        managerList = new LinearLayout(this);
-        managerList.setOrientation(LinearLayout.VERTICAL);
-        mcard.addView(managerList);
-        addNote(mcard, tr(
-                "未安装项点击名称打开官方下载页；切换管理器后从下一次提权开始生效。",
-                "Tap an uninstalled manager to open its official download page; changes apply "
-                        + "from the next root attempt."));
-
         addQuickRow(root);
 
         // ---- 漏洞 ----
         LinearLayout chainCard = addCard(root);
-        addSection(chainCard, tr("2. 漏洞", "2. Vulnerabilities"));
+        addSection(chainCard, tr("漏洞", "Vulnerabilities"));
         chainList = new LinearLayout(this);
         chainList.setOrientation(LinearLayout.VERTICAL);
         chainCard.addView(chainList);
@@ -4071,7 +4092,7 @@ public class MainActivity extends Activity {
         chainCard.addView(chainKernelList);
 
         LinearLayout chcard = addCard(root);
-        addSection(chcard, tr("3. 运行方式", "3. Execution mode"));
+        addSection(chcard, tr("运行方式", "Execution mode"));
         channelList = new LinearLayout(this);
         channelList.setOrientation(LinearLayout.VERTICAL);
         chcard.addView(channelList);
@@ -4115,7 +4136,7 @@ public class MainActivity extends Activity {
         rowlp.bottomMargin = dp(8);
         chcard.addView(row, rowlp);
 
-        runBtn = makeButton(tr("4. 开始提权", "4. Start root"), C_ACCENT, C_ACCENT_FG);
+        runBtn = makeButton(tr("开始提权", "Start root"), C_ACCENT, C_ACCENT_FG);
         runBtn.setTextSize(20);
         runBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         runBtn.setMinHeight(dp(72));
@@ -4125,6 +4146,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         runlp.bottomMargin = dp(14);
         root.addView(runBtn, runlp);
+        addAdaptEntry(root);
 
         // ---- 清理 ----
         LinearLayout ccard = addCard(root);
@@ -4243,7 +4265,7 @@ public class MainActivity extends Activity {
         refreshChainInfo();
         refreshChainSupport();
         refreshChainTime();
-        if (managerList != null) refreshManagerRows();
+        refreshManagerRows();
     }
 
     private void refreshChainSupport() {
@@ -4506,104 +4528,82 @@ public class MainActivity extends Activity {
     }
 
     private void refreshManagerRows() {
-        if (managerList == null) return;
-        managerList.removeAllViews();
-
-        ManagerInfo sel = null;
-        if (selectedManager >= 0 && selectedManager < managers.size()
-                && managers.get(selectedManager).installed) {
-            sel = managers.get(selectedManager);
-        }
-        if (sel == null) {
+        if (managerPill == null || managerStatusView == null || managerActionView == null) return;
+        if (selectedManager < 0 || selectedManager >= managers.size()) {
+            selectedManager = -1;
             for (int i = 0; i < managers.size(); i++) {
                 if (managers.get(i).installed) {
                     selectedManager = i;
-                    sel = managers.get(i);
                     break;
                 }
             }
+            if (selectedManager < 0 && !managers.isEmpty()) selectedManager = 0;
         }
-        if (managerSummary != null) {
-            managerSummary.setText(sel == null
-                    ? tr("当前选择：无（请先安装兼容管理器）",
-                            "Selected: none (install a compatible manager)")
-                    : tr("当前选择：", "Selected: ") + sel.name + "  " + sel.version);
+        ManagerInfo sel = selectedManager >= 0 && selectedManager < managers.size()
+                ? managers.get(selectedManager) : null;
+        managerPill.setText(sel == null
+                ? tr("选择 ▾", "Choose ▾")
+                : sel.name + " ▾");
+        if (sel == null) {
+            managerStatusView.setText(tr("无可用管理器", "No manager"));
+            managerStatusView.setTextColor(C_RED);
+            managerActionView.setText(tr("点击选择", "Tap to choose"));
+            managerActionView.setTextColor(C_MUTED);
+        } else if (sel.installed) {
+            managerStatusView.setText(tr("已安装", "Installed"));
+            managerStatusView.setTextColor(C_ACCENT);
+            managerActionView.setText(tr("打开管理器 ›", "Open manager ›"));
+            managerActionView.setTextColor(C_MUTED);
+        } else {
+            managerStatusView.setText(tr("未安装", "Not installed"));
+            managerStatusView.setTextColor(C_WARN);
+            managerActionView.setText(tr("点击安装 ›", "Tap to install ›"));
+            managerActionView.setTextColor(C_ACCENT);
         }
+    }
 
+    private void showManagerChooser() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        rows.setPadding(p, dp(4), p, dp(8));
         for (int i = 0; i < managers.size(); i++) {
             final int idx = i;
-            final ManagerInfo m = managers.get(i);
-            boolean on = sel != null && i == selectedManager;
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setBackground(rounded(on ? C_ROW_CURRENT : C_ROW,
-                    on ? C_ACCENT_DIM : C_STROKE));
-            int p = dp(10);
-            row.setPadding(p, p, p, p);
-
-            TextView t = new TextView(this);
-            t.setText((on ? "● " : (m.installed ? "○ " : "↓ ")) + m.name + "  "
-                    + (m.installed ? m.version
-                    : tr("未安装 · 点击名称下载安装", "not installed · tap name to download/install"))
-                    + "\n   " + m.pkg);
-            t.setTextColor(on ? C_ACCENT : (m.installed ? C_TEXT : C_WARN));
-            t.setTextSize(12);
-            t.setTypeface(Typeface.MONOSPACE);
-            t.setLineSpacing(0f, 1.15f);
-            row.addView(t);
-
-            row.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    if (!m.installed) {
-                        // The list entry itself is the install/download shortcut: tapping the
-                        // manager name goes straight to its official download page. The user
-                        // can still return to the app after installing and refresh the tab.
-                        openManagerDownload(m);
-                        return;
-                    }
-                    if (!runBtn.isEnabled()) return;
-                    selectedManager = idx;
-                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                            .putString("manager", m.pkg).apply();
-                    refreshManagerRows();
-                    append("[*] 已选择管理器: " + m.name + " (" + m.pkg + ")\n");
-                }
-            });
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = dp(6);
-            managerList.addView(row, lp);
+            ManagerInfo m = managers.get(i);
+            String subtitle = m.pkg + " · "
+                    + (m.installed ? m.version : tr("未安装", "not installed"));
+            addSelectorRow(rows, i == selectedManager, m.name, subtitle,
+                    C_TEXT, null, C_MUTED, "",
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (holder[0] != null) holder[0].dismiss();
+                            selectManager(idx);
+                        }
+                    });
         }
+        showChoiceDialog("MANAGER", tr("选择 root 管理器", "Choose root manager"),
+                tr("当前管理器", "Current manager"), rows,
+                tr("取消", "Cancel"), holder, null);
+    }
 
-        if (payloadValue != null) {
-            if (sel == null) {
-                payloadValue.setText(tr("未检测到已安装的管理器",
-                        "No installed root manager detected"));
-                payloadValue.setTextColor(C_RED);
-            } else if (!CHAIN_99491.equals(selectedChain)) {
-                if (KERNELSU_PKG.equals(sel.pkg)) {
-                    payloadValue.setText(CHAIN_98260.equals(selectedChain)
-                            ? tr("CVE-2026-98260 内嵌 harness + KernelSU LKM",
-                            "CVE-2026-98260 embedded harness + KernelSU LKM")
-                            : tr("CVE-2026-53361 内嵌 harness（g142）+ KernelSU LKM",
-                            "CVE-2026-53361 embedded harness (g142) + KernelSU LKM"));
-                    payloadValue.setTextColor(C_WARN);
-                } else {
-                    payloadValue.setText(tr("备用链仅支持 KernelSU 官方管理器",
-                            "Fallback chains require official KernelSU"));
-                    payloadValue.setTextColor(C_RED);
-                }
-            } else if (KERNELSU_PKG.equals(sel.pkg)) {
-                payloadValue.setText(tr("KernelSU 3.3.2 LKM（32767，内置官方载荷）",
-                        "KernelSU 3.3.2 LKM (32767, bundled official payload)"));
-                payloadValue.setTextColor(C_TEXT);
-            } else {
-                payloadValue.setText(tr("运行时从 " + sel.name + " APK 提取 ksud + LKM",
-                        "Extract ksud + LKM from the " + sel.name + " APK at run time"));
-                payloadValue.setTextColor(C_TEXT);
-            }
+    private void selectManager(int idx) {
+        if (idx < 0 || idx >= managers.size()) return;
+        ManagerInfo m = managers.get(idx);
+        selectedManager = idx;
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putString("manager", m.pkg).apply();
+        refreshManagerRows();
+        append("[*] 已选择管理器: " + m.name + " (" + m.pkg + ")\n");
+    }
+
+    private void activateSelectedManager() {
+        if (selectedManager >= 0 && selectedManager < managers.size()) {
+            ManagerInfo m = managers.get(selectedManager);
+            if (m.installed) openManager(m.pkg);
+            else installManager(m);
+        } else {
+            showManagerChooser();
         }
     }
 
@@ -4708,7 +4708,7 @@ public class MainActivity extends Activity {
             permBtn.setVisibility(View.VISIBLE);
             checkBtn.setText(tr("配对无线调试", "Pair wireless debugging"));
             permBtn.setText(tr("连接无线调试", "Connect wireless debugging"));
-            if (runBtn != null) runBtn.setText(tr("4. 开始提权", "4. Start root"));
+            if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
         } else if (Shell.isUsb()) {
             permBtn.setVisibility(View.VISIBLE);
             checkBtn.setText(tr("USB 调试说明", "USB debugging help"));
@@ -4717,7 +4717,7 @@ public class MainActivity extends Activity {
         } else {
             permBtn.setVisibility(View.GONE);
             checkBtn.setText(tr("Shizuku 检查并授权", "Check and authorize Shizuku"));
-            if (runBtn != null) runBtn.setText(tr("4. 开始提权", "4. Start root"));
+            if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
         }
         if (runBtn != null) {
             if (preferredChainForKernel(targetKernelRelease) == null) {
@@ -8002,6 +8002,83 @@ public class MainActivity extends Activity {
                 append("[*] 管理器: " + firstLine(out) + "\n");
             }
         }).start();
+    }
+
+    private static String managerApkAsset(String pkg) {
+        if (KERNELSU_PKG.equals(pkg)) return "manager-apks/kernelsu.apk";
+        if ("com.rifsxd.ksunext".equals(pkg)) return "manager-apks/kernelsu-next.apk";
+        if (SUKISU_ULTRA_PKG.equals(pkg)) return "manager-apks/sukisu-ultra.apk";
+        if ("com.sukisu.nova".equals(pkg)) return "manager-apks/sukisu-nova.apk";
+        return null;
+    }
+
+    private void installManager(final ManagerInfo m) {
+        final String asset = managerApkAsset(m.pkg);
+        if (asset == null) {
+            openManagerDownload(m);
+            return;
+        }
+        append("[*] 正在准备安装 " + m.name + "…\n");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    File dir = new File(getCacheDir(), "manager-install");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        throw new IllegalStateException("无法创建安装缓存目录");
+                    }
+                    final File apk = new File(dir, m.pkg.replaceAll("[^A-Za-z0-9._-]", "_") + ".apk");
+                    InputStream in = getAssets().open(asset);
+                    FileOutputStream out = new FileOutputStream(apk);
+                    try {
+                        byte[] b = new byte[65536];
+                        int n;
+                        while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                        out.flush();
+                    } finally {
+                        try { out.close(); } catch (Throwable ignored) {}
+                        try { in.close(); } catch (Throwable ignored) {}
+                    }
+                    ui.post(new Runnable() {
+                        public void run() {
+                            promptInstallManager(apk, m);
+                        }
+                    });
+                } catch (final Throwable t) {
+                    append("[-] " + m.name + " 安装包准备失败: " + t + "\n");
+                    ui.post(new Runnable() {
+                        public void run() {
+                            openManagerDownload(m);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void promptInstallManager(final File apk, final ManagerInfo m) {
+        try {
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                Intent settings = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(settings);
+                append("[*] 请先允许本应用安装未知应用，然后返回再点一次安装\n");
+                return;
+            }
+            Uri uri = Uri.parse("content://" + ManagerInstallProvider.AUTHORITY + "/"
+                    + apk.getName());
+            Intent prompt = new Intent(Intent.ACTION_VIEW);
+            prompt.setDataAndType(uri, "application/vnd.android.package-archive");
+            prompt.setClipData(ClipData.newRawUri("", uri));
+            prompt.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(prompt);
+            append("[*] 已打开系统安装页，请确认安装 " + m.name + "\n");
+        } catch (Throwable t) {
+            append("[-] 无法打开安装页: " + t + "\n");
+            openManagerDownload(m);
+        }
     }
 
     private void showDownloadDialog(final ManagerInfo m) {

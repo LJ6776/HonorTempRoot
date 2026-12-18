@@ -5,3 +5,5 @@ out/
 .gradle/
 local.properties
 .DS_Store
+
+!app/assets/manager-apks/*.apk
