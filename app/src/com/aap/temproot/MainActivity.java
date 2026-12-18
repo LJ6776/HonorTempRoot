@@ -1761,34 +1761,6 @@ public class MainActivity extends Activity {
         tabRowLp.bottomMargin = dp(8);
         rows.addView(tabs, tabRowLp);
 
-        addSelectorRow(rows, false, tr("数据库", "Database"),
-                tr("支持内核 · 机型 · 本机镜像文件",
-                        "Supported kernels · models · device image files"),
-                C_TEXT, null, C_MUTED, "",
-                new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (holder[0] != null) holder[0].dismiss();
-                        showDatabaseDialog();
-                    }
-                });
-        if (!kernelMode && hasAapAn00Files()) {
-            String fileSlot = currentBootSlotLabel();
-            if (fileSlot.isEmpty()) fileSlot = "—";
-            addSelectorRow(rows, false,
-                    tr("本机镜像文件", "Device image files"),
-                    tr("荣耀 WIN (AAP-AN00) · 当前启动：" + fileSlot + " 槽"
-                                    + (deviceFilesMatchBuild() ? "" : " · 旧版 g142 文件"),
-                            "Honor WIN (AAP-AN00) · current slot: " + fileSlot
-                                    + (deviceFilesMatchBuild() ? "" : " · legacy g142 files")),
-                    C_TEXT, null, C_MUTED, "",
-                    new View.OnClickListener() {
-                        public void onClick(View v) {
-                            if (holder[0] != null) holder[0].dismiss();
-                            showDeviceFilesDialog();
-                        }
-                    });
-        }
-
         if (!kernelMode) {
             for (String name : names) {
                 final String modelName = name;
@@ -2977,6 +2949,7 @@ public class MainActivity extends Activity {
             }
         });
         content.addView(reAdapt, dialogButtonParams());
+        addDeviceFilesButton(content, holder);
         showCardDialog("SELF-ADAPT", tr("本机适配文件已存在", "Local adaptation files found"),
                 tr("当前启动：", "Current boot: ") + currentKernel(),
                 content, "", tr("关闭", "Close"), holder, null, 0.56f);
@@ -3003,6 +2976,7 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         int cp = dp(16);
         content.setPadding(cp, dp(4), cp, dp(8));
+        addDeviceFilesButton(content, holder);
         if (!Shell.ready()) {
             addCallout(content, tr(
                     "请先连接 Shizuku 或无线调试，再尝试提取当前 boot / init_boot / vendor_boot 镜像。",
@@ -3065,6 +3039,21 @@ public class MainActivity extends Activity {
                         startSelfAdapt();
                     }
                 }, 0.62f);
+    }
+
+    private void addDeviceFilesButton(LinearLayout content, final Dialog[] holder) {
+        if (!hasAapAn00Files()) return;
+        Button files = makeButton(tr("本机镜像文件", "Device image files"),
+                C_BTN, C_TEXT);
+        files.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) {
+                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+                showDeviceFilesDialog();
+            }
+        });
+        content.addView(files, dialogButtonParams());
     }
 
     private void updateAdaptProgress(final TextView view, final String text) {
