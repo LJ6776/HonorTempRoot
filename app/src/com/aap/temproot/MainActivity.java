@@ -2907,21 +2907,28 @@ public class MainActivity extends Activity {
         int cp = dp(16);
         content.setPadding(cp, dp(4), cp, dp(8));
         final boolean rooted = isTempRootActive();
-        addCallout(content, tr(
-                rooted ? "已检测到当前内核的本机适配文件，并且手机已经处于临时 root 状态。"
-                        : "已检测到当前内核的本机适配文件，当前未检测到临时 root。",
-                rooted ? "Local adaptation files for this kernel were found, and temporary "
-                        + "root is already active."
-                        : "Local adaptation files for this kernel were found; temporary root "
-                        + "is not active."),
-                rooted ? C_ACCENT : C_WARN);
+        String managerName = tr("未检测到", "Not detected");
+        if (selectedManager >= 0 && selectedManager < managers.size()
+                && managers.get(selectedManager).installed) {
+            managerName = managers.get(selectedManager).name;
+        }
+        LinearLayout status = new LinearLayout(this);
+        status.setOrientation(LinearLayout.VERTICAL);
+        status.setBackground(rounded(C_ROW, C_STROKE, 14));
+        status.setPadding(dp(12), dp(10), dp(12), dp(10));
+        addPair(status, tr("临时 root", "Temporary root"),
+                rooted ? tr("已生效（本次开机）", "Active (this boot)")
+                        : tr("未激活", "Not active"),
+                rooted ? C_ACCENT : C_MUTED);
+        addPair(status, tr("管理器", "Manager"), managerName, C_TEXT);
+        content.addView(status, dialogButtonParams());
         addPathBlock(content, tr("适配目录", "Adapt directory"), generatedAdaptDir);
         addFileRow(content, "profile.json", tr("本机 profile", "local profile"));
         addFileRow(content, "ko-syms.txt", tr("本机 KernelSU 符号表", "local KernelSU symbol table"));
         addCallout(content, tr(
-                "开始提权会检查当前开机状态：未 root 时启动 99491 提权；已 root 时打开 root 管理器并显示已 root 提示。",
+                "未 root 时启动 99491 提权；已 root 时直接打开 root 管理器。",
                 "Root now checks the current boot: if not rooted it starts the 99491 chain; "
-                        + "if already rooted it opens the root manager and shows the already-rooted card."),
+                        + "if already rooted it opens the root manager directly."),
                 C_MUTED);
         Button action = makeButton(rooted
                         ? tr("打开 root 管理器", "Open root manager")
@@ -2932,7 +2939,7 @@ public class MainActivity extends Activity {
                 if (holder[0] != null) {
                     try { holder[0].dismiss(); } catch (Throwable ignored) {}
                 }
-                if (rooted) openManagerAndShowAlreadyRoot(); else run();
+                if (rooted) openSelectedRootManager(); else run();
             }
         });
         content.addView(action, dialogButtonParams());
@@ -2951,12 +2958,16 @@ public class MainActivity extends Activity {
         showCardDialog("SELF-ADAPT", tr("本机适配文件已存在", "Local adaptation files found"),
                 tr("当前启动：", "Current boot: ") + currentKernel(),
                 content, "", tr("关闭", "Close"), holder, null, 0.56f);
-        if (rooted) {
-            ui.postDelayed(new Runnable() {
-                public void run() {
-                    openManagerAndShowAlreadyRoot();
-                }
-            }, 600L);
+    }
+
+    private void openSelectedRootManager() {
+        if (selectedManager >= 0 && selectedManager < managers.size()
+                && managers.get(selectedManager).installed) {
+            openManager(managers.get(selectedManager).pkg);
+        } else {
+            showMessageCard("MANAGER", tr("未检测到 root 管理器", "No root manager detected"),
+                    tr("请先安装并选择一个 root 管理器，然后重新打开本 APP。",
+                            "Install and select a root manager first, then reopen this app."));
         }
     }
 
