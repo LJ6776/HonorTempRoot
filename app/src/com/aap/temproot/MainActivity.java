@@ -1494,9 +1494,7 @@ public class MainActivity extends Activity {
                             + "Do not choose the normal Reboot option."), C_WARN);
         }
         if (pkg != null) {
-            Button open = makeButton(KERNELSU_PKG.equals(pkg)
-                            ? tr("打开 KernelSU 管理器", "Open KernelSU manager")
-                            : tr("打开管理器", "Open manager"),
+            Button open = makeButton(tr("打开 root 管理器", "Open root manager"),
                     C_BTN, C_TEXT);
             open.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { openManager(pkg); }
@@ -2921,12 +2919,12 @@ public class MainActivity extends Activity {
         addFileRow(content, "profile.json", tr("本机 profile", "local profile"));
         addFileRow(content, "ko-syms.txt", tr("本机 KernelSU 符号表", "local KernelSU symbol table"));
         addCallout(content, tr(
-                "开始提权会检查当前开机状态：未 root 时启动 99491 提权；已 root 时打开 KernelSU 并显示已 root 提示。",
+                "开始提权会检查当前开机状态：未 root 时启动 99491 提权；已 root 时打开 root 管理器并显示已 root 提示。",
                 "Root now checks the current boot: if not rooted it starts the 99491 chain; "
-                        + "if already rooted it opens KernelSU and shows the already-rooted card."),
+                        + "if already rooted it opens the root manager and shows the already-rooted card."),
                 C_MUTED);
         Button action = makeButton(rooted
-                        ? tr("打开 KernelSU", "Open KernelSU")
+                        ? tr("打开 root 管理器", "Open root manager")
                         : tr("开始提权", "Root now"),
                 C_BTN, C_TEXT);
         action.setOnClickListener(new View.OnClickListener() {
