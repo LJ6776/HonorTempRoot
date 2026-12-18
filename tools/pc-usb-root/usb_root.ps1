@@ -255,7 +255,7 @@ if ($Chain -eq "99491") {
         $ksud = "$WORK/cache/ksud"
         $ko = "$WORK/cache/kernelsu.ko"
     }
-    $cmd = "cd $WORK && CVE99491_KSUD=$ksud CVE99491_KO=$ko CVE99491_KSU_MANAGER=$PKG CVE99491_FLAVOR=$FLAVOR ./exp --mode=real_cred --ksu --profile ./profile.json --workdir $WORK --pm-backend=pm --syms ./$syms 2>&1"
+    $cmd = "cd $WORK && CVE99491_KSUD=$ksud CVE99491_KO=$ko CVE99491_KSU_MANAGER=$PKG CVE99491_FLAVOR=$FLAVOR ./exp --mode=tracefs --ksu --profile ./profile.json --workdir $WORK --pm-backend=pm --syms ./$syms 2>&1"
 } elseif ($Chain -eq "98260") {
     $target = "/data/local/tmp/cve98260"
     $removeOut = Get-ShellOutput "mkdir -p $target; rm -rf $target/cache; rm -f $target/*"

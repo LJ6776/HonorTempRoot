@@ -83,6 +83,10 @@ public class MainActivity extends Activity {
     private static final String WORK = "/data/local/tmp/cve99491";
     private static final String REL =
             "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k";
+    private static final String HONEY_REL =
+            "6.12.81-android16-6-g890797cbdad4-abogki586174351-4k";
+    private static final String HONEY_WORK = "/data/local/tmp/honor125";
+    private static final String SUKISU_ULTRA_PKG = "com.sukisu.ultra";
     private static final int MIN_UPTIME_SEC = 300;
     private static final long MAX_ROOT_UPTIME_SEC = 15 * 60;
 
@@ -144,7 +148,7 @@ public class MainActivity extends Activity {
             {"6.1.157-android14-11-g2646292297b1",
                     "上游实验适配", "实验适配", "0"},
             {"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k",
-                    "HOneClick 公开适配", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
             {"6.6.139-android15-8-g160d27909d27-abogki586174352-4k",
                     "HOneClick 公开适配", "实验适配", "0"}
     };
@@ -405,6 +409,10 @@ public class MainActivity extends Activity {
             selectedChain = CHAIN_99491;
         }
         loadTargetSelection();
+        if (HONEY_REL.equals(currentKernel())
+                && !HONEY_REL.equals(targetKernelRelease)) {
+            setTargetToCurrentKernel();
+        }
         loadGeneratedAdaptCache();
         SharedPreferences bootPrefs = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         if (bootPrefs.getInt("adb_cleanup_v13", 0) < 1) {
@@ -551,6 +559,17 @@ public class MainActivity extends Activity {
             for (int i = 0; i < managers.size(); i++) {
                 if (managers.get(i).installed) {
                     selectedManager = i;
+                    break;
+                }
+            }
+        }
+        if (HONEY_REL.equals(currentKernel())) {
+            for (int i = 0; i < managers.size(); i++) {
+                if (managers.get(i).installed
+                        && SUKISU_ULTRA_PKG.equals(managers.get(i).pkg)) {
+                    selectedManager = i;
+                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                            .putString("manager", SUKISU_ULTRA_PKG).apply();
                     break;
                 }
             }
@@ -1396,11 +1415,11 @@ public class MainActivity extends Activity {
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
         addCallout(content, tr(
-                already ? "KernelSU 内核模块已经加载，su 可用，无需再次提权。"
-                        : "KernelSU 已加载，root 权限已获得。",
-                already ? "The KernelSU kernel module is already loaded and su is available; "
+                already ? "KernelSU 系内核模块已经加载，su 可用，无需再次提权。"
+                        : "KernelSU 系内核模块已加载，root 权限已获得。",
+                already ? "The KernelSU-family kernel module is already loaded and su is available; "
                         + "no need to root again."
-                        : "KernelSU is loaded and root access is available."),
+                        : "The KernelSU-family kernel module is loaded and root access is available."),
                 C_ACCENT);
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
@@ -1412,17 +1431,28 @@ public class MainActivity extends Activity {
         addPair(info, tr("有效期", "Validity"), tr("本次开机", "This boot"), C_TEXT);
         content.addView(info);
         addNote(content, tr(
-                already ? "可直接打开 KernelSU 管理器确认「工作中」状态和超级用户授权。"
-                        : "请在 KernelSU 管理器中确认状态显示「工作中」，"
+                already ? "可直接打开 " + managerName + " 管理器确认「工作中」状态和超级用户授权。"
+                        : "请在 " + managerName + " 管理器中确认状态显示「工作中」，"
                         + "并在「超级用户」里给需要的应用授权。",
-                already ? "Open the KernelSU manager to confirm the Working state and "
+                already ? "Open the " + managerName + " manager to confirm the Working state and "
                         + "superuser grants."
-                        : "Open the KernelSU manager, confirm the Working state, and grant "
+                        : "Open the " + managerName + " manager, confirm the Working state, and grant "
                         + "superuser access to the apps you need."));
         addCallout(content, tr(
-                "本次 root 仅对当前开机有效，重启后会失效。",
-                "This root is valid only for the current boot and is lost after reboot."),
+                "本次 root 仅对当前开机有效，完整重启后会失效；"
+                        + "软重启只重启 Android 用户空间，不会卸载内核模块，临时 root 会保留。",
+                "This root is valid only for the current boot and is lost after a full reboot. "
+                        + "A soft reboot restarts Android userspace without unloading the kernel "
+                        + "module, so temporary root is kept."),
                 C_MUTED);
+        if (HONEY_REL.equals(currentKernel())) {
+            addCallout(content, tr(
+                    "HOneClick 125 提权后，请在 SukiSU Ultra 管理器中执行一次「软重启」，"
+                            + "或使用左上角电源菜单 → 软重启（保留临时 root）。不要选择普通重启。",
+                    "After HOneClick 125, perform a Soft reboot in the SukiSU Ultra manager, "
+                            + "or use the top-left Power menu → Soft reboot (keep temporary root). "
+                            + "Do not choose the normal Reboot option."), C_WARN);
+        }
         if (pkg != null) {
             Button open = makeButton(KERNELSU_PKG.equals(pkg)
                             ? tr("打开 KernelSU 管理器", "Open KernelSU manager")
@@ -3775,18 +3805,28 @@ public class MainActivity extends Activity {
         boolean generatedMain = mainVuln && !REL.equals(actualKernel)
                 && generatedAdaptKernel.equals(actualKernel)
                 && !generatedAdaptDir.isEmpty();
+        boolean honeyMain = HONEY_REL.equals(actualKernel);
         if (mainVuln) {
-            addVulnHeading(payloadBox, generatedMain
-                    ? tr("主链 · 本机生成", "Main · generated locally")
-                    : tr("主链 · 已验证", "Main · verified"));
+            addVulnHeading(payloadBox, honeyMain
+                    ? tr("主链 · HOneClick 125 适配", "Main · HOneClick 125 port")
+                    : generatedMain
+                            ? tr("主链 · 本机生成", "Main · generated locally")
+                            : tr("主链 · 已验证", "Main · verified"));
             addVulnLine(payloadBox, tr(
                     "CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
                     "CVE-2026-99491 (KASLR assist CVE-2026-98499)"),
-                    generatedMain ? C_WARN : C_ACCENT);
+                    (honeyMain || generatedMain) ? C_WARN : C_ACCENT);
             if (generatedMain) {
                 addCallout(payloadBox, tr(
                         "使用本机生成的 profile / ko-syms，尚未实机验证。",
                         "Using the locally generated profile / ko-syms; not yet verified on hardware."),
+                        C_WARN);
+            } else if (honeyMain) {
+                addCallout(payloadBox, tr(
+                        "使用 HOneClick 2.1 Beta 2 的 99491/125 载荷，绑定 SukiSU Ultra；"
+                                + "HOneClick 已在 AAP-AN00（6.12.81-g890797）上成功运行。",
+                        "Uses the HOneClick 2.1 Beta 2 99491/125 payload with SukiSU Ultra; "
+                                + "HOneClick has succeeded on AAP-AN00 (6.12.81-g890797)."),
                         C_WARN);
             }
         }
@@ -4003,8 +4043,8 @@ public class MainActivity extends Activity {
         final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
         final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361"};
         final String[] subtitles = {
-                tr("主链 · 公开 2026-11-19 · g142 已验证",
-                        "Main · published 2026-11-19 · g142 verified"),
+                tr("主链 · 公开 2026-11-19 · g142 / g890797 HOneClick 125",
+                        "Main · published 2026-11-19 · g142 / g890797 HOneClick 125"),
                 tr("实验备用 · 公开 2026-10-06 · g142/g3a7ac/gfde",
                         "Fallback · published 2026-10-06 · g142/g3a7ac/gfde"),
                 tr("实验备用 · 公开 2026-07-04 · 仅 g142",
@@ -4088,11 +4128,15 @@ public class MainActivity extends Activity {
         } else {
             chainSupport.setText(tr("支持机型（CVE-2026-99491）：\n"
                             + "已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00）\n"
+                            + "HOneClick 125：荣耀 WIN（AAP-AN00，6.12.81-g890797）"
+                            + " · 需 SukiSU Ultra\n"
                             + "实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、"
                             + "荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70",
                     "Supported models (CVE-2026-99491):\n"
                             + "Verified: Honor WIN (AAP-AN00), Honor MagicPad 3 Pro 13.3-inch "
                             + "(YLP-W00)\n"
+                            + "HOneClick 125: Honor WIN (AAP-AN00, 6.12.81-g890797), "
+                            + "requires SukiSU Ultra\n"
                             + "Experimental: Honor Magic9, Honor Magic9 Pro Max, "
                             + "Honor Magic8 Pro Air, Honor Magic8 Pro, Honor WIN RT, "
                             + "Honor WIN RT2, Honor GT, Honor X70"));
@@ -4236,12 +4280,17 @@ public class MainActivity extends Activity {
                         "timerqueue UAF → cred → LKM (experimental)"));
                 modeValue.setTextColor(C_WARN);
             } else {
-                boolean generatedMain = !REL.equals(currentKernel())
-                        && generatedAdaptKernel.equals(currentKernel())
-                        && !generatedAdaptDir.isEmpty();
-                modeValue.setText(generatedMain
-                        ? tr("tracefs（本机生成）", "tracefs (generated locally)")
-                        : tr("tracefs（相机安全）", "tracefs (camera-safe)"));
+                if (HONEY_REL.equals(currentKernel())) {
+                    modeValue.setText(tr("HOneClick 99491/125（SukiSU Ultra）",
+                            "HOneClick 99491/125 (SukiSU Ultra)"));
+                } else {
+                    boolean generatedMain = !REL.equals(currentKernel())
+                            && generatedAdaptKernel.equals(currentKernel())
+                            && !generatedAdaptDir.isEmpty();
+                    modeValue.setText(generatedMain
+                            ? tr("tracefs（本机生成）", "tracefs (generated locally)")
+                            : tr("tracefs（相机安全）", "tracefs (camera-safe)"));
+                }
                 modeValue.setTextColor(C_WARN);
             }
         }
@@ -4255,7 +4304,7 @@ public class MainActivity extends Activity {
             return false;
         }
         if (CHAIN_99491.equals(chain)) {
-            if (REL.equals(kernel)) return true;
+            if (REL.equals(kernel) || HONEY_REL.equals(kernel)) return true;
             return generatedAdaptKernel.equals(kernel)
                     && !generatedAdaptDir.isEmpty();
         }
@@ -4358,7 +4407,7 @@ public class MainActivity extends Activity {
             TextView t = new TextView(this);
             t.setText((on ? "● " : (m.installed ? "○ " : "↓ ")) + m.name + "  "
                     + (m.installed ? m.version
-                    : tr("未安装 · 点击下载", "not installed · tap to download"))
+                    : tr("未安装 · 点击名称下载安装", "not installed · tap name to download/install"))
                     + "\n   " + m.pkg);
             t.setTextColor(on ? C_ACCENT : (m.installed ? C_TEXT : C_WARN));
             t.setTextSize(12);
@@ -4369,7 +4418,10 @@ public class MainActivity extends Activity {
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (!m.installed) {
-                        showDownloadDialog(m);
+                        // The list entry itself is the install/download shortcut: tapping the
+                        // manager name goes straight to its official download page. The user
+                        // can still return to the app after installing and refresh the tab.
+                        openManagerDownload(m);
                         return;
                     }
                     if (!runBtn.isEnabled()) return;
@@ -5356,18 +5408,29 @@ public class MainActivity extends Activity {
         final String[] labels = new String[]{
                 tr("关机", "Power off"),
                 tr("重启", "Reboot"),
-                tr("软重启", "Soft reboot"),
+                tr("软重启（保留临时 root）", "Soft reboot (keep temporary root)"),
                 tr("关闭屏幕", "Turn screen off"),
                 tr("重启至恢复模式", "Reboot to recovery"),
-                tr("重启至 Fastboot", "Reboot to fastboot")
+                tr("重启至 FastbootD", "Reboot to FastbootD"),
+                tr("重启至 Bootloader / Fastboot", "Reboot to bootloader / Fastboot"),
+                tr("重启至 EDL 9008", "Reboot to EDL 9008"),
+                tr("重启至 Download 模式", "Reboot to Download mode")
         };
         final String[] subtitles = new String[]{
                 tr("关闭手机，临时 root 会失效", "Power off; temporary root is lost"),
                 tr("重新启动手机", "Restart the phone"),
-                tr("重启 Android 框架，部分设备需要 root", "Restart Android framework; root may be required"),
+                tr("只重启 Android 用户空间，内核与临时 root 保留",
+                        "Restart Android userspace only; kernel and temporary root are kept"),
                 tr("只关闭屏幕，进程继续运行", "Turn off the screen while processes keep running"),
                 tr("进入 Recovery，临时 root 会失效", "Enter recovery; temporary root is lost"),
-                tr("进入 Fastboot / Bootloader", "Enter fastboot / bootloader")
+                tr("用户空间 FastbootD，临时 root 会失效",
+                        "Userspace FastbootD; temporary root is lost"),
+                tr("引导加载器 Fastboot / Bootloader，临时 root 会失效",
+                        "Bootloader Fastboot; temporary root is lost"),
+                tr("高通 9008 刷写模式，设备屏幕会黑屏",
+                        "Qualcomm 9008 flashing mode; the screen goes black"),
+                tr("部分荣耀固件支持的 Download 模式",
+                        "Download mode on supported Honor firmware")
         };
         final Dialog[] holder = new Dialog[1];
         LinearLayout content = new LinearLayout(this);
@@ -5409,9 +5472,14 @@ public class MainActivity extends Activity {
                 break;
             case 2:
                 title = tr("软重启", "Soft reboot");
-                message = tr("将重启 Android 框架（软重启）；部分设备需要 root 权限才能执行。确认继续？",
-                        "Android framework will soft reboot. Some devices require root. Continue?");
-                cmd = "setprop ctl.restart zygote";
+                message = tr("软重启只重启 Android 用户空间，不卸载内核模块，临时 root 会保留。\n\n"
+                                + "HOneClick 125 提权成功后，如管理器提示需要软重启，请使用此功能，"
+                                + "不要选择普通“重启”。确认继续？",
+                        "A soft reboot restarts Android userspace without unloading the kernel module, "
+                                + "so temporary root is kept.\n\n"
+                                + "After HOneClick 125, use this when the manager asks for a soft "
+                                + "reboot; do not use the normal Reboot option. Continue?");
+                cmd = "(/data/adb/ksud soft-reboot 2>/dev/null) || setprop ctl.restart zygote";
                 break;
             case 3:
                 title = tr("关闭屏幕", "Turn screen off");
@@ -5425,11 +5493,42 @@ public class MainActivity extends Activity {
                         "The phone will reboot to recovery. Temporary root will be lost. Continue?");
                 cmd = "svc power reboot recovery";
                 break;
-            default:
-                title = tr("重启至 Fastboot", "Reboot to fastboot");
-                message = tr("将重启到 Fastboot / Bootloader；临时 root 会失效。确认继续？",
-                        "The phone will reboot to fastboot/bootloader. Temporary root will be lost. Continue?");
+            case 5:
+                title = tr("重启至 FastbootD", "Reboot to FastbootD");
+                message = tr("将重启到 FastbootD（用户空间 Fastboot）；临时 root 会失效。\n\n"
+                                + "需要设备固件支持；不支持时可能进入 Bootloader 或普通重启。确认继续？",
+                        "The phone will reboot to userspace FastbootD; temporary root will be lost.\n\n"
+                                + "Requires firmware support; otherwise it may enter Bootloader or "
+                                + "reboot normally. Continue?");
                 cmd = "svc power reboot fastboot";
+                break;
+            case 6:
+                title = tr("重启至 Bootloader / Fastboot", "Reboot to bootloader / Fastboot");
+                message = tr("将重启到引导加载器 Fastboot / Bootloader；临时 root 会失效。确认继续？",
+                        "The phone will reboot to the bootloader; temporary root will be lost. Continue?");
+                cmd = "svc power reboot bootloader";
+                break;
+            case 7:
+                title = tr("重启至 EDL 9008", "Reboot to EDL 9008");
+                message = tr("将尝试进入高通 EDL 9008 模式。成功后手机屏幕会黑屏，"
+                                + "连接电脑会显示 Qualcomm HS-USB QDLoader 9008；长按电源键可退出。\n\n"
+                                + "该命令通常需要 root 且依赖机型和固件支持；不支持时可能普通重启或无效。"
+                                + "临时 root 会失效。确认继续？",
+                        "This attempts to enter Qualcomm EDL 9008 mode. If it succeeds the screen "
+                                + "goes black and a computer sees Qualcomm HS-USB QDLoader 9008; hold "
+                                + "Power to exit.\n\nUsually requires root and device/firmware support; "
+                                + "otherwise it may reboot normally or do nothing. Temporary root is lost. "
+                                + "Continue?");
+                cmd = "svc power reboot edl";
+                break;
+            default:
+                title = tr("重启至 Download 模式", "Reboot to Download mode");
+                message = tr("将尝试重启到 Download 模式；临时 root 会失效。\n\n"
+                                + "仅部分荣耀固件支持该目标，可能无效或普通重启。确认继续？",
+                        "This attempts to reboot to Download mode; temporary root will be lost.\n\n"
+                                + "Only some Honor firmware supports this target; it may do nothing "
+                                + "or reboot normally. Continue?");
+                cmd = "svc power reboot download";
                 break;
         }
         final String actionTitle = title;
@@ -6565,6 +6664,9 @@ public class MainActivity extends Activity {
                 w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                         WindowManager.LayoutParams.MATCH_PARENT);
                 w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                // exp125 can run for several minutes; HOneClick keeps the screen on for
+                // the whole attempt and so do we.
+                w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
             scrollExecToBottom();
         } catch (Throwable t) {
@@ -6977,6 +7079,33 @@ public class MainActivity extends Activity {
     }
 
     private void doRun() {
+        if (HONEY_REL.equals(currentKernel()) && CHAIN_99491.equals(selectedChain)) {
+            int honeyManager = -1;
+            for (int i = 0; i < managers.size(); i++) {
+                if (managers.get(i).installed
+                        && SUKISU_ULTRA_PKG.equals(managers.get(i).pkg)) {
+                    honeyManager = i;
+                    break;
+                }
+            }
+            if (honeyManager < 0) {
+                setStatus("状态：125 内核需要 SukiSU Ultra 管理器", "#D88F8F");
+                showDialog("需要 SukiSU Ultra",
+                        "当前 6.12.81-g890797 内核使用 HOneClick 的 99491/125 载荷，"
+                                + "该载荷绑定 SukiSU Ultra 管理器。\n\n"
+                                + "请先安装 HOneClick 自带的 SukiSU Ultra，"
+                                + "或确认 com.sukisu.ultra 仍然安装后重新打开本 APP。");
+                return;
+            }
+            if (selectedManager != honeyManager) {
+                selectedManager = honeyManager;
+                getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                        .putString("manager", SUKISU_ULTRA_PKG).apply();
+                refreshManagerRows();
+                append("[*] 当前内核使用 HOneClick 125 的 SukiSU Ultra 载荷，"
+                        + "已自动切换管理器\n");
+            }
+        }
         if (managers.isEmpty() || selectedManager < 0 || selectedManager >= managers.size()
                 || !managers.get(selectedManager).installed) {
             setStatus("状态：未检测到已安装的 root 管理器", "#D88F8F");
@@ -7172,6 +7301,93 @@ public class MainActivity extends Activity {
                         String su53361 = Shell.exec("su -c id 2>&1");
                         append("[*] su 检测: " + firstLine(su53361) + "\n");
                         ok = su53361.contains("uid=0");
+                        return;
+                    }
+
+                    // HOneClick PNM-125 path for the current 6.12.81-g890797 kernel.
+                    // The verified asset bundle is tied to SukiSU Ultra; keep the
+                    // HOneClick staging and environment unchanged.
+                    if (CHAIN_99491.equals(selectedChain) && HONEY_REL.equals(currentKernel())) {
+                        if (!SUKISU_ULTRA_PKG.equals(chosen.pkg)) {
+                            append("[-] 6.12.81-g890797 需要 SukiSU Ultra 管理器\n");
+                            setStatus("状态：125 载荷需要 SukiSU Ultra 管理器", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        append("[*] 使用 HOneClick 99491/125 载荷（SukiSU Ultra）\n");
+                        setStatus("状态：正在准备 HOneClick 125 载荷…", "#D8B36C");
+                        String srcHoney = Assets.extractHoneClick125(MainActivity.this);
+                        append("[*] 125 资源已解出\n");
+                        String prepHoney = "rm -rf " + HONEY_WORK
+                                + " && mkdir -p " + HONEY_WORK
+                                + " && cp " + srcHoney + "/* " + HONEY_WORK + "/"
+                                + " && chmod 755 " + HONEY_WORK + "/exp125 "
+                                + HONEY_WORK + "/ko_patch " + HONEY_WORK + "/ksu_grant "
+                                + HONEY_WORK + "/ksu_grant.sh " + HONEY_WORK + "/ksud "
+                                + HONEY_WORK + "/root_stage.sh"
+                                + " && chmod 644 " + HONEY_WORK + "/ko_syms-125.txt "
+                                + HONEY_WORK + "/ksu-template-125.ko"
+                                + " && rm -f /data/local/tmp/ko_patch "
+                                + "/data/local/tmp/ko_syms-125.txt "
+                                + "/data/local/tmp/ksu-template-125.ko "
+                                + "/data/local/tmp/ksu-patched-125.ko "
+                                + "/data/local/tmp/ksud /data/local/tmp/root_stage.sh"
+                                + " && cp " + HONEY_WORK + "/ko_patch "
+                                + HONEY_WORK + "/ko_syms-125.txt "
+                                + HONEY_WORK + "/ksu-template-125.ko "
+                                + HONEY_WORK + "/ksud "
+                                + HONEY_WORK + "/root_stage.sh /data/local/tmp/"
+                                + " && chmod 755 /data/local/tmp/ko_patch "
+                                + "/data/local/tmp/ksud /data/local/tmp/root_stage.sh"
+                                + " && chmod 644 /data/local/tmp/ko_syms-125.txt "
+                                + "/data/local/tmp/ksu-template-125.ko";
+                        append("[*] 部署 125 载荷到工作目录\n");
+                        String prepOut = Shell.exec(prepHoney);
+                        if (prepOut.contains("__ERR__") || prepOut.contains("Permission denied")) {
+                            append(prepOut);
+                            setStatus("状态：125 载荷部署失败", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        String bootNow = firstLine(Shell.exec(
+                                "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
+                        if (!bootNow.isEmpty()) {
+                            String mark = Shell.exec("mkdir -p " + WORK
+                                    + " && printf '%s\\n' '" + bootNow + "' > "
+                                    + WORK + "/exp.bootid 2>&1");
+                            if (mark.contains("Permission denied") || mark.contains("__ERR__")) {
+                                append(mark);
+                                setStatus("状态：写入本次开机标记失败", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
+                        }
+                        append("[*] 执行 CVE-2026-99491（PNM-125），可能需要约 6 分钟…\n");
+                        ui.post(new Runnable() {
+                            public void run() { showExecDialog(); }
+                        });
+                        attempted = true;
+                        String honeyEnv = "HONOR_WORK=" + HONEY_WORK
+                                + " HOME=/data/local/tmp TMPDIR=/data/local/tmp"
+                                + " PATH=$PATH:/data/adb/ksu/bin";
+                        String outHoney = Shell.exec("cd " + HONEY_WORK
+                                + " && " + honeyEnv
+                                + " ./exp125 --stage pwn --no-avc --spray 512 2>&1");
+                        append(outHoney);
+                        if (!outHoney.contains("LOADKSU DONE module_live=1")) {
+                            append("[-] 125 提权或 KSU 模块加载未完成\n");
+                        } else {
+                            String grant = Shell.exec("cd " + HONEY_WORK
+                                    + " && " + honeyEnv + " ./ksu_grant 2>&1");
+                            append(grant);
+                            if (!grant.contains("grant_root_rc=0")
+                                    || !grant.contains("ROOT_STAGE_OK")) {
+                                append("[-] SukiSU Ultra 用户态初始化未通过\n");
+                            }
+                        }
+                        String suHoney = Shell.exec("su -c id 2>&1");
+                        append("[*] su 检测: " + firstLine(suHoney) + "\n");
+                        ok = suHoney.contains("uid=0");
                         return;
                     }
 

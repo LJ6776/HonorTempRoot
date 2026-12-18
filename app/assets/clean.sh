@@ -20,6 +20,11 @@ keep_current "$TMP/.magicroot-98260-parked" magic-parked
 
 for p in \
     "$TMP/cve99491" \
+    "$TMP/honor125" \
+    "$TMP/exp125" \
+    "$TMP/ko_syms-125.txt" \
+    "$TMP/ksu-template-125.ko" \
+    "$TMP/ksu-patched-125.ko" \
     "$TMP/cve53361" \
     "$TMP/cve53361-post.sh" \
     "$TMP/cve53361-test" \
@@ -47,6 +52,7 @@ for p in \
     "$TMP/maplog.txt" ; do
     rm -rf "$p" 2>/dev/null
 done
+rm -rf "$TMP"/honor-run-* 2>/dev/null
 rm -f "$TMP"/credchild_* "$TMP"/execprobe_* 2>/dev/null
 
 # Root-owned boot image dumps can only be removed while temporary root is active.

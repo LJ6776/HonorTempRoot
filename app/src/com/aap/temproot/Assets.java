@@ -28,6 +28,11 @@ public final class Assets {
         "ko-syms-6.12.58-android16-6-g142ddad31e60-abogki576095858-4k.txt",
         "ko-syms-6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k.txt"
     };
+    private static final String[] FILES_HONEY125 = {
+        "exp125", "ko_patch", "ko_syms-125.txt",
+        "ksu-template-125.ko", "ksu_grant", "ksu_grant.sh",
+        "ksud", "root_stage.sh"
+    };
 
     private static File binDir(Context ctx, String name) throws IOException {
         File d = new File(ctx.getExternalFilesDir(null), name);
@@ -76,6 +81,20 @@ public final class Assets {
         File d = binDir(ctx, "bin98260");
         for (String n : FILES_98260) {
             copy(ctx, "cve98260/" + n, new File(d, n));
+        }
+        return d.getAbsolutePath();
+    }
+
+    /**
+     * Extract the HOneClick PNM-125 assets that were verified on
+     * 6.12.81-android16-6-g890797cbdad4-abogki586174351-4k.  These keep
+     * their original on-device names because exp125 looks them up in
+     * /data/local/tmp.
+     */
+    public static String extractHoneClick125(Context ctx) throws IOException {
+        File d = binDir(ctx, "honeclick125");
+        for (String n : FILES_HONEY125) {
+            copy(ctx, "honeclick125/" + n, new File(d, n));
         }
         return d.getAbsolutePath();
     }

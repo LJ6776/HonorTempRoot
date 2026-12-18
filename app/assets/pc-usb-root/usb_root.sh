@@ -296,7 +296,7 @@ case "$CHAIN" in
       KSUD="$WORK/cache/ksud"
       KO="$WORK/cache/kernelsu.ko"
     fi
-    CMD="cd $WORK && CVE99491_KSUD=$KSUD CVE99491_KO=$KO CVE99491_KSU_MANAGER=$PKG CVE99491_FLAVOR=$FLAVOR ./exp --mode=real_cred --ksu --profile ./profile.json --workdir $WORK --pm-backend=pm --syms ./$SYMS 2>&1"
+    CMD="cd $WORK && CVE99491_KSUD=$KSUD CVE99491_KO=$KO CVE99491_KSU_MANAGER=$PKG CVE99491_FLAVOR=$FLAVOR ./exp --mode=tracefs --ksu --profile ./profile.json --workdir $WORK --pm-backend=pm --syms ./$SYMS 2>&1"
     ;;
   98260)
     TARGET="/data/local/tmp/cve98260"
