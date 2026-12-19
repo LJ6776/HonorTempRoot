@@ -6471,7 +6471,6 @@ public class MainActivity extends Activity {
                 "已找到无线调试配对服务，请回到 APP 输入 6 位配对码",
                 Toast.LENGTH_LONG).show();
         PairNotifier.postCodeRequest(this);
-        if (hasWindowFocus()) maybeShowPairPrompt();
     }
 
     private void showConnectMethodDialog() {
