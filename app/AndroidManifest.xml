@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.aap.temproot"
-    android:versionCode="95"
-    android:versionName="1.94">
+    android:versionCode="96"
+    android:versionName="1.95">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34" />
 
@@ -21,6 +21,7 @@
     </queries>
 
     <application
+        android:name=".App"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

@@ -530,9 +530,13 @@ public class MainActivity extends Activity {
                 });
             }
         };
-        try {
-            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
-        } catch (Throwable ignored) {}
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
+                } catch (Throwable ignored) {}
+            }
+        }).start();
         String kernel = currentKernel();
         if (Shell.isAdb()) {
             if (LocalAdb.isConnected()) {
@@ -1108,8 +1112,6 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 final String bootloader = detectBootloaderStatus();
-                final boolean rooted = isTempRootActive();
-                final boolean ksuLoaded = !rooted && isKsuModuleLoaded();
                 final String uptime = formatUptimeHuman(
                         SystemClock.elapsedRealtime() / 1000);
                 ui.post(new Runnable() {
@@ -1121,6 +1123,13 @@ public class MainActivity extends Activity {
                             bootloaderValue.setTextColor(unlocked ? C_ACCENT : C_TEXT);
                             bootloaderValue.setText(bootloader);
                         }
+                        if (uptimeValue != null) uptimeValue.setText(uptime);
+                    }
+                });
+                final boolean rooted = isTempRootActive();
+                final boolean ksuLoaded = !rooted && isKsuModuleLoaded();
+                ui.post(new Runnable() {
+                    public void run() {
                         if (rootStatusValue != null) {
                             rootStatusValue.setTextColor(rooted ? C_ACCENT
                                     : (ksuLoaded ? C_WARN : C_MUTED));
@@ -1132,7 +1141,6 @@ public class MainActivity extends Activity {
                                             : tr("未获取临时 root",
                                                     "Temporary root not active")));
                         }
-                        if (uptimeValue != null) uptimeValue.setText(uptime);
                     }
                 });
             }
