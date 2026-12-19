@@ -585,6 +585,25 @@ public class MainActivity extends Activity {
         refreshSelinuxStatus();
         loadManagers();
         refreshManagerRows();
+        maybeShowPairPrompt();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        ui.post(new Runnable() {
+            public void run() {
+                maybeShowPairPrompt();
+            }
+        });
+    }
+
+    private void maybeShowPairPrompt() {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (!sp.getBoolean("pair_prompt_pending", false)) return;
+        sp.edit().putBoolean("pair_prompt_pending", false).apply();
+        showPairDialog();
     }
 
     @Override
@@ -4831,7 +4850,7 @@ public class MainActivity extends Activity {
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         final EditText port = addDialogField(content,
                 tr("配对端口", "Pairing port"),
-                "", "配对弹窗显示的端口",
+                sp.getString("adb_pair_port", ""), "配对弹窗显示的端口",
                 InputType.TYPE_CLASS_NUMBER);
         final EditText code = addDialogField(content,
                 tr("6 位配对码", "6-digit pairing code"), "", "配对码",
@@ -4863,7 +4882,8 @@ public class MainActivity extends Activity {
         }
         if (holder[0] != null) holder[0].dismiss();
         sp.edit().putString("adb_host", h)
-                .putString("adb_pair_port", ps).apply();
+                .putString("adb_pair_port", ps)
+                .putBoolean("pair_prompt_pending", false).apply();
         setStatus("状态：正在配对无线调试…", "#D8B36C");
         append("[*] 正在配对无线调试 " + h + ":" + pt + "…\n");
         new Thread(new Runnable() {
@@ -6197,8 +6217,9 @@ public class MainActivity extends Activity {
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
         addSelectorRow(content, false,
-                tr("在通知栏输入配对码", "Enter the code from the notification"),
-                tr("自动发现无线调试配对服务", "Automatically discover the pairing service"),
+                tr("自动发现配对服务", "Auto-discover pairing service"),
+                tr("找到后在通知或 APP 中输入配对码",
+                        "Enter the code from the notification or in the app"),
                 C_MUTED, null, C_MUTED, "",
                 new View.OnClickListener() {
                     public void onClick(View v) {
@@ -6233,11 +6254,7 @@ public class MainActivity extends Activity {
         }
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null && !nm.areNotificationsEnabled()) {
-            append("[-] 通知未开启，无法在通知栏输入配对码\n");
-            showMessageCard("WIRELESS", tr("通知未开启", "Notifications disabled"),
-                    tr("请允许本 APP 发送通知，或使用手动输入 IP / 端口 / 配对码。",
-                            "Allow notifications for this app, or use manual IP/port/code entry."));
-            return;
+            append("[*] 通知未开启，将在找到配对服务后使用 APP 内配对码输入\n");
         }
         beginPairDiscovery();
     }
@@ -6252,11 +6269,8 @@ public class MainActivity extends Activity {
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             startNotificationPairing();
         } else {
-            append("[-] 没有通知权限\n");
-            showMessageCard("WIRELESS", tr("需要通知权限", "Notification permission required"),
-                    tr("要使用通知栏输入配对码，需要允许通知；也可以选择手动配对。",
-                            "Allow notifications to enter the pairing code from the notification "
-                                    + "bar, or use manual pairing."));
+            append("[*] 没有通知权限，将在找到配对服务后使用 APP 内配对码输入\n");
+            beginPairDiscovery();
         }
     }
 
@@ -6307,7 +6321,7 @@ public class MainActivity extends Activity {
                 .apply();
         PairNotifier.cancelAll(this);
         append("[*] 正在搜索无线调试配对服务…\n");
-        setStatus("状态：请打开系统配对页面，找到后通知栏会提示输入配对码", "#D8B36C");
+        setStatus("状态：请打开系统配对页面，找到后回 APP 输入配对码", "#D8B36C");
         Toast.makeText(this,
                 "请打开 设置→开发者选项→无线调试→使用配对码配对设备",
                 Toast.LENGTH_LONG).show();
@@ -6431,10 +6445,12 @@ public class MainActivity extends Activity {
         }
         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                 .putString("adb_host", host)
-                .putString("adb_pair_port", String.valueOf(port)).apply();
-        append("[*] 找到配对服务 " + host + ":" + port + "，等待通知栏输入配对码\n");
-        setStatus("状态：找到配对服务，请在通知栏输入配对码", "#D8B36C");
+                .putString("adb_pair_port", String.valueOf(port))
+                .putBoolean("pair_prompt_pending", true).apply();
+        append("[*] 找到配对服务 " + host + ":" + port + "，等待输入配对码\n");
+        setStatus("状态：找到配对服务，回到 APP 或点通知输入配对码", "#D8B36C");
         PairNotifier.postCodeRequest(this);
+        if (hasWindowFocus()) maybeShowPairPrompt();
     }
 
     private void showConnectMethodDialog() {

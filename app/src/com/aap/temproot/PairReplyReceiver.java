@@ -20,6 +20,7 @@ public class PairReplyReceiver extends BroadcastReceiver {
 
         final SharedPreferences sp =
                 context.getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        sp.edit().putBoolean("pair_prompt_pending", false).apply();
         final String host = sp.getString("adb_host", "127.0.0.1");
         int parsedPort = -1;
         try { parsedPort = Integer.parseInt(sp.getString("adb_pair_port", "")); }
