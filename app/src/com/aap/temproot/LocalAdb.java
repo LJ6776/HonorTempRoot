@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit;
  * (wireless debugging) and executes shell commands without Shizuku.
  */
 public final class LocalAdb {
-    private static AdbManager manager;
+    private static volatile AdbManager manager;
+    private static volatile boolean connected;
 
     private static final class AdbManager extends AbsAdbConnectionManager {
         private final PrivateKey key;
@@ -54,25 +55,33 @@ public final class LocalAdb {
         protected String getDeviceName() { return "HonorTempRoot"; }
     }
 
-    public static synchronized boolean init(Context ctx) {
-        if (manager == null) {
-            try {
-                manager = new AdbManager(ctx.getApplicationContext());
-            } catch (Throwable t) {
-                return false;
+    public static boolean init(Context ctx) {
+        if (manager != null) return true;
+        synchronized (LocalAdb.class) {
+            if (manager == null) {
+                try {
+                    manager = new AdbManager(ctx.getApplicationContext());
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         }
         return true;
     }
 
-    public static synchronized boolean isConnected() {
-        return manager != null && manager.isConnected();
+    /**
+     * Cached connection state. Never call AdbManager.isConnected() here: the
+     * upstream library holds its internal monitor for the whole 25-second
+     * connect()/pair() call, so querying it on the UI thread freezes the app.
+     */
+    public static boolean isConnected() {
+        return connected && manager != null;
     }
 
-    public static synchronized String status() {
+    public static String status() {
         if (manager == null) return "ADB 未初始化\n";
         StringBuilder sb = new StringBuilder();
-        sb.append("adb connected = ").append(manager.isConnected()).append("\n");
+        sb.append("adb connected = ").append(connected).append("\n");
         sb.append("adb host      = ").append(manager.getHostAddress()).append("\n");
         return sb.toString();
     }
@@ -84,19 +93,25 @@ public final class LocalAdb {
 
     public static synchronized boolean connect(String host, int port) throws Exception {
         if (manager == null) return false;
-        return manager.connect(host, port);
+        connected = false;
+        boolean ok = manager.connect(host, port);
+        connected = ok;
+        return ok;
     }
 
-    public static synchronized void disconnect() {
+    public static void disconnect() {
+        connected = false;
         if (manager == null) return;
-        try { manager.disconnect(); } catch (Throwable ignored) {}
+        synchronized (LocalAdb.class) {
+            try { manager.disconnect(); } catch (Throwable ignored) {}
+        }
     }
 
     public static String exec(String cmd) {
         StringBuilder sb = new StringBuilder();
         AdbStream stream = null;
         try {
-            if (manager == null || !manager.isConnected()) {
+            if (manager == null || !connected) {
                 return "__ERR__ADB 未连接\n";
             }
             stream = manager.openStream("shell:" + cmd);
@@ -110,6 +125,7 @@ public final class LocalAdb {
             if (!text.endsWith("\n")) sb.append("\n");
             sb.append("__EXIT__0\n");
         } catch (Throwable t) {
+            connected = false;
             sb.append("__ERR__").append(t).append("\n");
         } finally {
             if (stream != null) {
