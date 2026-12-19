@@ -6467,6 +6467,9 @@ public class MainActivity extends Activity {
                 .putBoolean("pair_prompt_pending", true).apply();
         append("[*] 找到配对服务 " + host + ":" + port + "，等待输入配对码\n");
         setStatus("状态：找到配对服务，回到 APP 或点通知输入配对码", "#D8B36C");
+        Toast.makeText(getApplicationContext(),
+                "已找到无线调试配对服务，请回到 APP 输入 6 位配对码",
+                Toast.LENGTH_LONG).show();
         PairNotifier.postCodeRequest(this);
         if (hasWindowFocus()) maybeShowPairPrompt();
     }
