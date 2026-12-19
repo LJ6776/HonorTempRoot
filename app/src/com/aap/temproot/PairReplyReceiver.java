@@ -38,10 +38,13 @@ public class PairReplyReceiver extends BroadcastReceiver {
                     } else {
                         LocalAdb.init(context);
                         ok = LocalAdb.pair(host, port, code.trim());
-                        if (!ok) err = "ADB 未接受配对";
+                        if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
                     }
                 } catch (Throwable t) {
-                    err = t.toString();
+                    err = t instanceof java.net.ConnectException
+                            ? "配对端口已失效或被关闭；请重新打开系统配对码页面，"
+                            + "保持该页面在前台并立即重试"
+                            : t.toString();
                 }
                 sp.edit()
                         .putBoolean("pair_result_ok", ok)

@@ -54,22 +54,20 @@ final class PairNotifier {
                 .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openPi = PendingIntent.getActivity(ctx, 1002, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Action openAction = new Notification.Action.Builder(
-                Icon.createWithResource(ctx, android.R.drawable.ic_menu_edit),
-                "打开 APP 输入", openPi)
-                .build();
         Notification notification = new Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("无线调试配对")
-                .setContentText("点此打开 APP 输入 6 位配对码")
+                .setContentText("展开通知点「输入配对码」；或点通知在 APP 输入")
                 .setStyle(new Notification.BigTextStyle().bigText(
-                        "配对服务已找到。点此通知或「打开 APP 输入」，在 APP 里输入系统无线调试页面显示的 6 位配对码；"
-                        + "配对码页面超时会失效，请尽快输入；配对完成后回到 APP 点「2. 连接无线调试」。"))
+                        "配对服务已找到。请保持系统的配对码页面在前台，展开本通知后点「输入配对码」，"
+                        + "直接输入系统显示的 6 位配对码；如果通知上没有输入按钮，点通知正文在 APP 内输入。"
+                        + "配对码页面关闭或端口变化后旧端口会失效，请尽快输入。"))
                 .setContentIntent(openPi)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
+                .setAutoCancel(false)
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(action)
-                .addAction(openAction)
                 .build();
         nm.notify(TAG, ID_PAIR, notification);
     }

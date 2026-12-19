@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
 import android.app.NotificationManager;
+import android.app.NotificationChannel;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
@@ -572,6 +573,9 @@ public class MainActivity extends Activity {
             if (ok) {
                 append("[*] 无线调试配对成功\n");
                 setStatus("状态：配对成功，请点「连接无线调试」", "#A8D5BA");
+                Toast.makeText(MainActivity.this,
+                        "配对成功，无需再次配对；请等待连接或使用无线调试连接端口",
+                        Toast.LENGTH_LONG).show();
             } else {
                 append("[-] 无线调试配对失败"
                         + (err == null || err.isEmpty() ? "" : ": " + err) + "\n");
@@ -4853,11 +4857,14 @@ public class MainActivity extends Activity {
         addCallout(content, tr(
                 "先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
                         + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
-                        + "配对完成后，连接端口在无线调试主页，再点「连接无线调试」。",
+                        + "配对完成后，连接端口在无线调试主页，再点「连接无线调试」。\n"
+                        + "注意：切回 APP 可能让系统配对服务关闭；可优先保持系统配对页面在前台，"
+                        + "展开通知点「输入配对码」直接输入。",
                 "Open Settings → Developer options → Wireless debugging → "
                         + "Pair device with pairing code, then enter its IP, pairing port, "
                         + "and 6-digit code. The connection port is on the wireless debugging "
-                        + "screen; use step 2 to connect after pairing."),
+                        + "screen; use step 2 to connect after pairing. Leaving the system "
+                        + "pairing page may close its service; prefer the notification reply."),
                 C_MUTED);
         final EditText host = addDialogField(content,
                 tr("IP 地址 / 主机", "IP address / host"),
@@ -4920,7 +4927,8 @@ public class MainActivity extends Activity {
                         });
                     } else {
                         sp.edit().putBoolean("pair_result_ok", false)
-                                .putString("pair_result_error", "ADB 未接受配对")
+                                .putString("pair_result_error",
+                                        "ADB 未接受配对（配对码或端口可能已失效）")
                                 .putLong("pair_result_time",
                                         System.currentTimeMillis()).apply();
                         append("[-] 无线调试配对失败\n");
@@ -4928,7 +4936,11 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable t) {
                     sp.edit().putBoolean("pair_result_ok", false)
-                            .putString("pair_result_error", t.toString())
+                            .putString("pair_result_error",
+                                    t instanceof java.net.ConnectException
+                                            ? "配对端口已失效或被关闭；请重新打开系统配对码页面，"
+                                            + "保持该页面在前台并立即重试"
+                                            : t.toString())
                             .putLong("pair_result_time",
                                     System.currentTimeMillis()).apply();
                     append("[-] 配对异常: " + t + "\n");
@@ -6269,8 +6281,15 @@ public class MainActivity extends Activity {
             return;
         }
         NotificationManager nm = getSystemService(NotificationManager.class);
-        if (nm != null && !nm.areNotificationsEnabled()) {
-            append("[*] 通知未开启，将在找到配对服务后使用 APP 内配对码输入\n");
+        if (nm != null) {
+            NotificationChannel ch = nm.getNotificationChannel(PairNotifier.channelId());
+            boolean blocked = !nm.areNotificationsEnabled()
+                    || (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE);
+            if (blocked) {
+                append("[!] 通知或通知渠道被关闭，通知栏不会显示配对码输入\n");
+                showNotificationSettingsDialog();
+                return;
+            }
         }
         beginPairDiscovery();
     }
@@ -6285,9 +6304,53 @@ public class MainActivity extends Activity {
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             startNotificationPairing();
         } else {
-            append("[*] 没有通知权限，将在找到配对服务后使用 APP 内配对码输入\n");
-            beginPairDiscovery();
+            append("[-] 没有通知权限，无法在通知栏显示配对码输入\n");
+            showNotificationSettingsDialog();
         }
+    }
+
+    private void showNotificationSettingsDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "通知栏输入配对码需要允许本 APP 发送通知，并保持“无线调试配对”通知渠道开启。",
+                "Entering the code from the notification needs notifications and the "
+                        + "\"无线调试配对\" channel enabled for this app."), C_WARN);
+        addSelectorRow(content, false,
+                tr("打开通知设置", "Open notification settings"),
+                tr("允许通知后重新选择自动发现", "Allow notifications, then retry"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        try {
+                            Intent settings = new Intent(
+                                    Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                            settings.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(settings);
+                        } catch (Throwable t) {
+                            append("[-] 无法打开通知设置: " + t + "\n");
+                        }
+                    }
+                });
+        addSelectorRow(content, false,
+                tr("改用 APP 内输入", "Use in-app input instead"),
+                tr("会离开系统配对页面，配对端口可能失效",
+                        "Leaving the system pairing page may close its port"),
+                C_WARN, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showPairDialog();
+                    }
+                });
+        showChoiceDialog("WIRELESS", tr("通知未开启", "Notifications unavailable"),
+                tr("通知栏输入配对码", "Pairing code from notification"),
+                content, tr("取消", "Cancel"), holder, null);
     }
 
     @Override
