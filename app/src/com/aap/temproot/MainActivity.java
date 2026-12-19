@@ -21,6 +21,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -353,7 +354,8 @@ public class MainActivity extends Activity {
     private final List<ManagerInfo> managers = new ArrayList<>();
     private int selectedManager = -1;
     private String selectedChain = CHAIN_99491;
-    private Button runBtn, checkBtn, permBtn, cleanBtn;
+    private Button runBtn, checkBtn, permBtn, pairCodeBtn, cleanBtn;
+    private WifiManager.MulticastLock multicastLock;
     private boolean pendingStartPair;
     private Shizuku.OnRequestPermissionResultListener shizukuPermissionListener;
     private String pendingPowerCmd, pendingPowerTitle;
@@ -4162,6 +4164,17 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rowlp.bottomMargin = dp(8);
         chcard.addView(row, rowlp);
+        pairCodeBtn = makeButton(tr("输入配对码", "Enter pairing code"), C_BTN, C_TEXT);
+        pairCodeBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                showPairDialog();
+            }
+        });
+        LinearLayout.LayoutParams pclp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        pclp.bottomMargin = dp(8);
+        chcard.addView(pairCodeBtn, pclp);
 
         runBtn = makeButton(tr("开始提权", "Start root"), C_ACCENT, C_ACCENT_FG);
         runBtn.setTextSize(20);
@@ -4731,6 +4744,9 @@ public class MainActivity extends Activity {
 
     private void updateChannelButtons() {
         if (checkBtn == null || permBtn == null) return;
+        if (pairCodeBtn != null) {
+            pairCodeBtn.setVisibility(Shell.isAdb() ? View.VISIBLE : View.GONE);
+        }
         if (Shell.isAdb()) {
             permBtn.setVisibility(View.VISIBLE);
             checkBtn.setText(tr("配对无线调试", "Pair wireless debugging"));
@@ -6315,6 +6331,7 @@ public class MainActivity extends Activity {
         }
         stopPairDiscovery();
         stopConnectDiscovery();
+        acquireMulticastLock();
         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                 .remove("adb_host")
                 .remove("adb_pair_port")
@@ -6425,6 +6442,7 @@ public class MainActivity extends Activity {
     }
 
     private void stopPairDiscovery() {
+        releaseMulticastLock();
         if (pairDiscoveryTimeout != null) {
             ui.removeCallbacks(pairDiscoveryTimeout);
             pairDiscoveryTimeout = null;
@@ -6506,6 +6524,27 @@ public class MainActivity extends Activity {
         beginConnectDiscovery();
     }
 
+    private void acquireMulticastLock() {
+        try {
+            if (multicastLock == null) {
+                WifiManager wm = (WifiManager) getApplicationContext()
+                        .getSystemService(Context.WIFI_SERVICE);
+                if (wm == null) return;
+                multicastLock = wm.createMulticastLock("temproot-mdns");
+                multicastLock.setReferenceCounted(false);
+            }
+            multicastLock.acquire();
+        } catch (Throwable ignored) {}
+    }
+
+    private void releaseMulticastLock() {
+        try {
+            if (multicastLock != null && multicastLock.isHeld()) {
+                multicastLock.release();
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void beginConnectDiscovery() {
         if (LocalAdb.isConnected()) {
             setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
@@ -6525,6 +6564,7 @@ public class MainActivity extends Activity {
             return;
         }
         stopConnectDiscovery();
+        acquireMulticastLock();
         append("[*] 正在搜索无线调试连接服务…\n");
         setStatus("状态：正在自动查找并连接无线调试…", "#D8B36C");
         connectDiscovery = new NsdManager.DiscoveryListener() {
@@ -6603,6 +6643,7 @@ public class MainActivity extends Activity {
     }
 
     private void stopConnectDiscovery() {
+        releaseMulticastLock();
         if (connectDiscoveryTimeout != null) {
             ui.removeCallbacks(connectDiscoveryTimeout);
             connectDiscoveryTimeout = null;
