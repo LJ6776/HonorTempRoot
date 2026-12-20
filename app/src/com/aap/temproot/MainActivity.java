@@ -376,6 +376,7 @@ public class MainActivity extends Activity {
     private Runnable pairDiscoveryTimeout;
     private boolean pairDiscoveryRunning;
     private NsdManager.DiscoveryListener connectDiscovery;
+    private int connectDiscoveryGeneration;
     private Runnable connectDiscoveryTimeout;
     private boolean connectDiscoveryRunning;
     private long lastAutoConnectPairTime;
@@ -6951,6 +6952,7 @@ public class MainActivity extends Activity {
         if (pairTime <= lastAutoConnectPairTime) return;
         lastAutoConnectPairTime = pairTime;
         append("[*] 配对成功，正在自动查找无线调试连接端口…\n");
+        stopPairDiscovery();
         beginConnectDiscovery();
     }
 
@@ -6995,10 +6997,12 @@ public class MainActivity extends Activity {
         }
         stopConnectDiscovery();
         acquireMulticastLock();
+        final int discoveryGeneration = ++connectDiscoveryGeneration;
         append("[*] 正在搜索无线调试连接服务…\n");
         setStatus("状态：正在自动查找并连接无线调试…", "#D8B36C");
         connectDiscovery = new NsdManager.DiscoveryListener() {
             public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+                if (discoveryGeneration != connectDiscoveryGeneration) return;
                 append("[-] 启动连接服务搜索失败: " + errorCode + "\n");
                 setStatus("状态：连接服务搜索失败，请手动连接", "#D88F8F");
                 connectDiscovery = null;
@@ -7010,15 +7014,18 @@ public class MainActivity extends Activity {
             }
 
             public void onDiscoveryStarted(String serviceType) {
+                if (discoveryGeneration != connectDiscoveryGeneration) return;
                 connectDiscoveryRunning = true;
             }
 
             public void onDiscoveryStopped(String serviceType) {
+                if (discoveryGeneration != connectDiscoveryGeneration) return;
                 connectDiscoveryRunning = false;
             }
 
             public void onServiceFound(NsdServiceInfo serviceInfo) {
-                if (!connectDiscoveryRunning) return;
+                if (discoveryGeneration != connectDiscoveryGeneration
+                        || !connectDiscoveryRunning) return;
                 try {
                     nsdManager.resolveService(serviceInfo, new NsdManager.ResolveListener() {
                         public void onResolveFailed(NsdServiceInfo info, int errorCode) {
@@ -7026,7 +7033,8 @@ public class MainActivity extends Activity {
                         }
 
                         public void onServiceResolved(NsdServiceInfo info) {
-                            if (!connectDiscoveryRunning) return;
+                            if (discoveryGeneration != connectDiscoveryGeneration
+                                    || !connectDiscoveryRunning) return;
                             String host = "";
                             try {
                                 if (info.getHost() != null) host = info.getHost().getHostAddress();
@@ -7062,7 +7070,8 @@ public class MainActivity extends Activity {
         }
         connectDiscoveryTimeout = new Runnable() {
             public void run() {
-                if (connectDiscoveryRunning) {
+                if (discoveryGeneration == connectDiscoveryGeneration
+                        && connectDiscoveryRunning) {
                     stopConnectDiscovery();
                     append("[-] 等待无线调试连接服务超时\n");
                     setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
