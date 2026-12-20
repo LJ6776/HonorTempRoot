@@ -92,6 +92,28 @@ final class PairingCodeParser {
         return new Info(host, port, code);
     }
 
+    /**
+     * Reads the connection address/port from the Wireless debugging main page.
+     * Returns null while the pairing-code dialog (with a six-digit code) is open.
+     */
+    static Info parseConnectionPort(String text) {
+        if (text == null || text.trim().isEmpty()) return null;
+        Info pairing = parse(text);
+        if (pairing != null && pairing.code != null) return null;
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (!(lower.contains("无线调试") || lower.contains("wireless debugging"))) {
+            return null;
+        }
+        Matcher hp = HOST_PORT.matcher(text);
+        if (!hp.find()) return null;
+        String host = hp.group(1);
+        try {
+            int port = Integer.parseInt(hp.group(2));
+            if (port > 0 && port <= 65535) return new Info(host, port, null);
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
     private static String digits(String value) {
         return value == null ? "" : value.replaceAll("[^0-9]", "");
     }

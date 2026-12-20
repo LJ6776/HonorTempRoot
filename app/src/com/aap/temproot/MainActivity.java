@@ -604,6 +604,25 @@ public class MainActivity extends Activity {
         refreshManagerRows();
         maybeShowPairPrompt();
         maybeResumeOneClickAfterAccessibility();
+        refreshIfWirelessAutoConnected();
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                refreshIfWirelessAutoConnected();
+            }
+        }, 1500L);
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                refreshIfWirelessAutoConnected();
+            }
+        }, 5000L);
+    }
+
+    private void refreshIfWirelessAutoConnected() {
+        if (Shell.isAdb() && LocalAdb.isConnected()) {
+            stopConnectDiscovery();
+            stopPairDiscovery();
+            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+        }
     }
 
     @Override
@@ -7073,8 +7092,12 @@ public class MainActivity extends Activity {
                 if (discoveryGeneration == connectDiscoveryGeneration
                         && connectDiscoveryRunning) {
                     stopConnectDiscovery();
-                    append("[-] 等待无线调试连接服务超时\n");
-                    setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
+                    if (LocalAdb.isConnected()) {
+                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else {
+                        append("[-] 等待无线调试连接服务超时\n");
+                        setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
+                    }
                 }
             }
         };

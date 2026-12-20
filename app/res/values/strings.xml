@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">荣耀临时 root 工具</string>
-    <string name="pairing_accessibility_description">仅用于一键配对：读取系统“使用配对码配对设备”页面中的 IP、配对端口和 6 位配对码，不读取其他页面内容。</string>
+    <string name="pairing_accessibility_description">仅用于一键配对：读取系统“使用配对码配对设备”页面中的 IP、配对端口和 6 位配对码，并在配对后读取“无线调试”主页的连接端口；不读取其他页面内容。</string>
     <string name="pairing_accessibility_label">无线调试一键配对</string>
 </resources>
