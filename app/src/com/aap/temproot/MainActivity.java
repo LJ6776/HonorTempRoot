@@ -1,6 +1,7 @@
 package com.aap.temproot;
 
 import android.Manifest;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Dialog;
 import android.app.NotificationManager;
@@ -41,6 +42,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.view.animation.AccelerateInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
@@ -355,7 +357,7 @@ public class MainActivity extends Activity {
     private final List<ManagerInfo> managers = new ArrayList<>();
     private int selectedManager = -1;
     private String selectedChain = CHAIN_99491;
-    private Button runBtn, checkBtn, permBtn, pairCodeBtn, cleanBtn;
+    private Button runBtn, checkBtn, permBtn, pairCodeBtn, oneClickBtn, cleanBtn;
     private WifiManager.MulticastLock multicastLock;
     private boolean pendingStartPair;
     private Shizuku.OnRequestPermissionResultListener shizukuPermissionListener;
@@ -503,7 +505,7 @@ public class MainActivity extends Activity {
                     .apply();
         }
         PairNotifier.ensureChannel(this);
-        lastPairResultTime = bootPrefs.getLong("pair_result_time", 0);
+        lastPairResultTime = bootPrefs.getLong("pair_result_seen_time", 0);
         loadManagers();
         buildUi();
         refreshRootStatsCard();
@@ -571,6 +573,7 @@ public class MainActivity extends Activity {
             boolean ok = sp.getBoolean("pair_result_ok", false);
             String err = sp.getString("pair_result_error", "");
             if (ok) {
+                stopPairDiscovery();
                 append("[*] 无线调试配对成功\n");
                 setStatus("状态：配对成功，请点「连接无线调试」", "#A8D5BA");
                 Toast.makeText(MainActivity.this,
@@ -581,6 +584,7 @@ public class MainActivity extends Activity {
                         + (err == null || err.isEmpty() ? "" : ": " + err) + "\n");
                 setStatus("状态：配对失败，请重试", "#D88F8F");
             }
+            sp.edit().putLong("pair_result_seen_time", t).apply();
         }
         maybeAutoConnectAfterPair();
         if (Shell.getMode() == Shell.MODE_SHIZUKU && channelStatus != null
@@ -592,6 +596,7 @@ public class MainActivity extends Activity {
         loadManagers();
         refreshManagerRows();
         maybeShowPairPrompt();
+        maybeResumeOneClickAfterAccessibility();
     }
 
     @Override
@@ -610,6 +615,46 @@ public class MainActivity extends Activity {
         if (!sp.getBoolean("pair_prompt_pending", false)) return;
         sp.edit().putBoolean("pair_prompt_pending", false).apply();
         showPairDialog();
+    }
+
+    private boolean isPairingAccessibilityEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            String full = getPackageName() + "/" + PairingAccessibilityService.class.getName();
+            String shortName = getPackageName() + "/."
+                    + PairingAccessibilityService.class.getSimpleName();
+            if (enabled != null && (enabled.contains(full) || enabled.contains(shortName))) {
+                return true;
+            }
+        } catch (Throwable ignored) {}
+        try {
+            AccessibilityManager am = (AccessibilityManager)
+                    getSystemService(Context.ACCESSIBILITY_SERVICE);
+            if (am != null) {
+                for (AccessibilityServiceInfo info : am.getEnabledAccessibilityServiceList(
+                        AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+                    if (info.getResolveInfo() != null
+                            && info.getResolveInfo().serviceInfo != null
+                            && getPackageName().equals(
+                                    info.getResolveInfo().serviceInfo.packageName)
+                            && PairingAccessibilityService.class.getName().equals(
+                                    info.getResolveInfo().serviceInfo.name)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private void maybeResumeOneClickAfterAccessibility() {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (!sp.getBoolean("pair_auto_enable_pending", false)) return;
+        if (!isPairingAccessibilityEnabled()) return;
+        sp.edit().putBoolean("pair_auto_enable_pending", false).apply();
+        startOneClickPairing();
     }
 
     @Override
@@ -4168,6 +4213,18 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rowlp.bottomMargin = dp(8);
         chcard.addView(row, rowlp);
+        oneClickBtn = makeButton(tr("一键配对（免输入配对码）",
+                        "One-tap pairing (no code typing)"), C_BTN, C_TEXT);
+        oneClickBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startOneClickPairing();
+            }
+        });
+        LinearLayout.LayoutParams oclp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        oclp.bottomMargin = dp(8);
+        chcard.addView(oneClickBtn, oclp);
         pairCodeBtn = makeButton(tr("输入配对码", "Enter pairing code"), C_BTN, C_TEXT);
         pairCodeBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -4750,6 +4807,9 @@ public class MainActivity extends Activity {
         if (checkBtn == null || permBtn == null) return;
         if (pairCodeBtn != null) {
             pairCodeBtn.setVisibility(Shell.isAdb() ? View.VISIBLE : View.GONE);
+        }
+        if (oneClickBtn != null) {
+            oneClickBtn.setVisibility(Shell.isAdb() ? View.VISIBLE : View.GONE);
         }
         if (Shell.isAdb()) {
             permBtn.setVisibility(View.VISIBLE);
@@ -6245,6 +6305,18 @@ public class MainActivity extends Activity {
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
         addSelectorRow(content, false,
+                tr("一键配对（无障碍，免输入配对码）",
+                        "One-tap pairing (accessibility, no code typing)"),
+                tr("自动读取系统配对页面并完成配对",
+                        "Read the system pairing page and pair automatically"),
+                C_ACCENT, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        startOneClickPairing();
+                    }
+                });
+        addSelectorRow(content, false,
                 tr("自动发现配对服务", "Auto-discover pairing service"),
                 tr("找到后在通知或 APP 中输入配对码",
                         "Enter the code from the notification or in the app"),
@@ -6270,6 +6342,58 @@ public class MainActivity extends Activity {
         showChoiceDialog("WIRELESS", tr("配对无线调试", "Pair wireless debugging"),
                 tr("选择配对方式", "Choose a pairing method"),
                 content, tr("取消", "Cancel"), holder, null);
+    }
+
+    private void startOneClickPairing() {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        if (!isPairingAccessibilityEnabled()) {
+            sp.edit()
+                    .putBoolean("pair_auto_enable_pending", true)
+                    .putBoolean("pair_auto_armed", true)
+                    .putLong("pair_auto_armed_time", now)
+                    .apply();
+            append("[!] 请先在无障碍设置中开启「无线调试一键配对」\n");
+            append("[!] 如果系统提示“受限设置”，请到 应用信息 → 右上角 ⋮ → 允许受限设置\n");
+            Toast.makeText(this,
+                    "请开启无障碍服务「无线调试一键配对」，返回后自动继续",
+                    Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Throwable t) {
+                append("[-] 无法打开无障碍设置: " + t + "\n");
+            }
+            return;
+        }
+        sp.edit()
+                .putBoolean("pair_auto_enable_pending", false)
+                .putBoolean("pair_auto_armed", true)
+                .putLong("pair_auto_armed_time", now)
+                .putBoolean("pair_prompt_pending", false)
+                .apply();
+        append("[*] 一键配对已准备：请打开 开发者选项 → 无线调试 → 使用配对码配对设备\n");
+        beginPairDiscovery();
+        openDeveloperOptions();
+        Toast.makeText(this,
+                "请进入 无线调试 → 使用配对码配对设备；打开页面后会自动完成配对",
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void openDeveloperOptions() {
+        try {
+            Intent direct = new Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS");
+            if (direct.resolveActivity(getPackageManager()) != null) {
+                startActivity(direct);
+                return;
+            }
+        } catch (Throwable ignored) {}
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (Throwable ignored) {}
+        }
     }
 
     private void startNotificationPairing() {
