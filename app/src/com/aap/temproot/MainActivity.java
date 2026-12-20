@@ -334,6 +334,8 @@ public class MainActivity extends Activity {
     }
 
     private TextView log, channelStatus;
+    private TextView statusCardSubtitle, statusCardPill;
+    private View statusProgressFill, statusProgressRest;
     private LinearLayout successHero;
     private TextView quickModelRate;
     private TextView managerSummary, payloadValue, vulnValue, modeValue, chainSupport, selinuxValue;
@@ -1534,11 +1536,9 @@ public class MainActivity extends Activity {
 
     private void showRootSuccessHero() {
         if (successHero != null) successHero.setVisibility(View.VISIBLE);
-        if (channelStatus != null) {
-            channelStatus.setText(tr("临时 root 已生效（仅本次开机）",
-                    "Temporary root active (this boot only)"));
-            channelStatus.setTextColor(C_ACCENT);
-        }
+        setStatusCard(tr("Root 已就绪", "Root ready"),
+                tr("复用本次启动已加载的模块", "Reuse the module loaded during this boot"),
+                tr("已提权", "Rooted"), C_ACCENT, 100);
         String boot = readBootId();
         if (!boot.isEmpty()) {
             getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
@@ -1798,11 +1798,9 @@ public class MainActivity extends Activity {
         String now = readBootId();
         if (!saved.isEmpty() && saved.equals(now)) {
             if (successHero != null) successHero.setVisibility(View.VISIBLE);
-            if (channelStatus != null) {
-                channelStatus.setText(tr("临时 root 已生效（仅本次开机）",
-                        "Temporary root active (this boot only)"));
-                channelStatus.setTextColor(C_ACCENT);
-            }
+            setStatusCard(tr("Root 已就绪", "Root ready"),
+                    tr("复用本次启动已加载的模块", "Reuse the module loaded during this boot"),
+                    tr("已提权", "Rooted"), C_ACCENT, 100);
         }
     }
 
@@ -4172,27 +4170,69 @@ public class MainActivity extends Activity {
         channelList.setOrientation(LinearLayout.VERTICAL);
         chcard.addView(channelList);
 
-        TextView chStatusLabel = new TextView(this);
-        chStatusLabel.setText(tr("当前状态", "Current status"));
-        chStatusLabel.setTextColor(C_MUTED);
-        chStatusLabel.setTextSize(10);
-        chStatusLabel.setLetterSpacing(0.1f);
-        chStatusLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        chStatusLabel.setPadding(0, dp(4), 0, dp(6));
-        chcard.addView(chStatusLabel);
+        LinearLayout statusCard = new LinearLayout(this);
+        statusCard.setOrientation(LinearLayout.VERTICAL);
+        statusCard.setBackground(rounded(C_ROW, C_STROKE, 22));
+        int sp = dp(16);
+        statusCard.setPadding(sp, sp, sp, sp);
+
+        LinearLayout statusHead = new LinearLayout(this);
+        statusHead.setOrientation(LinearLayout.HORIZONTAL);
+        statusHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView statusLabel = new TextView(this);
+        statusLabel.setText(tr("系统状态", "SYSTEM STATUS"));
+        statusLabel.setTextColor(C_MUTED);
+        statusLabel.setTextSize(10);
+        statusLabel.setLetterSpacing(0.1f);
+        statusLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        statusHead.addView(statusLabel, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        statusCardPill = new TextView(this);
+        statusCardPill.setText(tr("● 待连接", "● Waiting"));
+        statusCardPill.setTextColor(C_WARN);
+        statusCardPill.setTextSize(10);
+        statusCardPill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        statusCardPill.setBackground(rounded(C_BTN, C_WARN, 20));
+        statusCardPill.setPadding(dp(11), dp(5), dp(11), dp(5));
+        statusHead.addView(statusCardPill);
+        statusCard.addView(statusHead);
 
         channelStatus = new TextView(this);
         channelStatus.setText(tr("等待操作", "Waiting"));
-        channelStatus.setTextColor(C_MUTED);
-        channelStatus.setTextSize(13);
-        channelStatus.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        channelStatus.setPadding(dp(14), dp(12), dp(14), dp(12));
-        channelStatus.setBackground(rounded(C_ROW, C_STROKE, 16));
+        channelStatus.setTextColor(C_TEXT);
+        channelStatus.setTextSize(22);
+        channelStatus.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        channelStatus.setPadding(0, dp(10), 0, 0);
+        statusCard.addView(channelStatus);
+
+        statusCardSubtitle = new TextView(this);
+        statusCardSubtitle.setText(tr("选择运行模式并连接通道",
+                "Choose a mode and connect the channel"));
+        statusCardSubtitle.setTextColor(C_MUTED);
+        statusCardSubtitle.setTextSize(12);
+        statusCardSubtitle.setPadding(0, dp(4), 0, 0);
+        statusCard.addView(statusCardSubtitle);
+
+        LinearLayout statusTrack = new LinearLayout(this);
+        statusTrack.setOrientation(LinearLayout.HORIZONTAL);
+        statusTrack.setBackground(rounded(C_BTN, 0, 4));
+        statusProgressFill = new View(this);
+        statusProgressFill.setBackground(rounded(C_WARN, 0, 4));
+        statusProgressRest = new View(this);
+        statusTrack.addView(statusProgressFill, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 6f));
+        statusTrack.addView(statusProgressRest, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 94f));
+        LinearLayout.LayoutParams trackLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(7));
+        trackLp.topMargin = dp(14);
+        statusCard.addView(statusTrack, trackLp);
+
         LinearLayout.LayoutParams cslp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         cslp.bottomMargin = dp(10);
-        chcard.addView(channelStatus, cslp);
+        chcard.addView(statusCard, cslp);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -6930,12 +6970,109 @@ public class MainActivity extends Activity {
                 } else {
                     textColor = Color.parseColor(color);
                 }
-                if (channelStatus != null) {
-                    channelStatus.setText(text);
-                    channelStatus.setTextColor(textColor);
-                }
+                updateStatusFromText(text, textColor);
             }
         });
+    }
+
+    private void setStatusCard(String title, String subtitle, String pill,
+                               int color, int progress) {
+        if (channelStatus == null) return;
+        channelStatus.setText(title);
+        channelStatus.setTextColor(C_TEXT);
+        if (statusCardSubtitle != null) {
+            statusCardSubtitle.setText(subtitle);
+        }
+        if (statusCardPill != null) {
+            statusCardPill.setText("● " + pill);
+            statusCardPill.setTextColor(color);
+            statusCardPill.setBackground(rounded(C_BTN, color, 20));
+        }
+        setStatusProgress(progress, color);
+    }
+
+    private void setStatusProgress(int progress, int color) {
+        if (statusProgressFill == null || statusProgressRest == null) return;
+        int p = Math.max(6, Math.min(100, progress));
+        LinearLayout.LayoutParams fillLp =
+                (LinearLayout.LayoutParams) statusProgressFill.getLayoutParams();
+        fillLp.weight = p;
+        statusProgressFill.setLayoutParams(fillLp);
+        LinearLayout.LayoutParams restLp =
+                (LinearLayout.LayoutParams) statusProgressRest.getLayoutParams();
+        restLp.weight = 100 - p;
+        statusProgressRest.setLayoutParams(restLp);
+        statusProgressFill.setBackground(rounded(color, 0, 4));
+    }
+
+    private void updateStatusFromText(String text, int color) {
+        String t = text == null ? "" : text.trim();
+        String title = t;
+        String subtitle = tr("请按提示完成操作", "Follow the prompt");
+        String pill = tr("待连接", "Waiting");
+        int pillColor = color;
+        int progress = 8;
+
+        if (t.contains("Shizuku 未运行")) {
+            title = tr("Shizuku 未运行", "Shizuku is not running");
+            subtitle = tr("先通过无线调试启动原版 Shizuku 服务",
+                    "Start the official Shizuku service through wireless debugging");
+            pill = tr("待连接", "Waiting");
+            pillColor = C_WARN;
+            progress = 8;
+        } else if (t.contains("Root 已就绪") || t.contains("ROOT 成功")
+                || t.contains("临时 root 已生效")) {
+            title = tr("Root 已就绪", "Root ready");
+            subtitle = tr("复用本次启动已加载的模块",
+                    "Reuse the module loaded during this boot");
+            pill = tr("已提权", "Rooted");
+            pillColor = C_ACCENT;
+            progress = 100;
+        } else if (t.contains("正在提权")) {
+            title = tr("正在提权", "Rooting");
+            subtitle = tr("请勿退出，保持屏幕开启", "Do not leave; keep the screen on");
+            pill = tr("进行中", "Running");
+            pillColor = C_WARN;
+            progress = 55;
+        } else if (t.contains("等待操作")) {
+            subtitle = tr("选择运行模式并连接通道",
+                    "Choose a mode and connect the channel");
+            pill = tr("待连接", "Waiting");
+            pillColor = C_WARN;
+            progress = 6;
+        } else {
+            int cut = t.indexOf('，');
+            if (cut < 0) cut = t.indexOf(',');
+            if (cut < 0) cut = t.indexOf('：');
+            if (cut > 0 && cut < t.length() - 1) {
+                title = t.substring(0, cut).trim();
+                subtitle = t.substring(cut + 1).trim();
+            }
+            if (t.contains("未授权")) {
+                pill = tr("待授权", "Authorize");
+                pillColor = C_WARN;
+                progress = 35;
+            } else if (color == C_RED) {
+                pill = tr("失败", "Failed");
+                pillColor = C_RED;
+                progress = 100;
+            } else if (color == C_ACCENT) {
+                pill = t.toLowerCase().contains("root")
+                        ? tr("已提权", "Rooted") : tr("已就绪", "Ready");
+                pillColor = C_ACCENT;
+                progress = 100;
+            } else if (t.contains("未连接") || t.contains("未运行")
+                    || t.contains("等待") || t.contains("未发现")) {
+                pill = tr("待连接", "Waiting");
+                pillColor = C_WARN;
+                progress = 8;
+            } else {
+                pill = tr("进行中", "Running");
+                pillColor = C_WARN;
+                progress = 45;
+            }
+        }
+        setStatusCard(title, subtitle, pill, pillColor, progress);
     }
 
     private void append(final String s) {
@@ -6978,6 +7115,10 @@ public class MainActivity extends Activity {
             return;
         }
         execStepIndex = index;
+        if (channelStatus != null
+                && channelStatus.getText().toString().contains("正在提权")) {
+            setStatusProgress(55 + Math.min(index, 5) * 8, C_WARN);
+        }
         if (execStepViews.isEmpty()) return;
         for (int i = 0; i < execStepViews.size(); i++) {
             TextView step = execStepViews.get(i);
