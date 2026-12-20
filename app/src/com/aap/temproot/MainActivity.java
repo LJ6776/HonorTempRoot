@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
     private final List<ManagerInfo> managers = new ArrayList<>();
     private int selectedManager = -1;
     private String selectedChain = CHAIN_99491;
-    private Button runBtn, checkBtn, permBtn, pairCodeBtn, oneClickBtn, cleanBtn;
+    private Button runBtn, checkBtn, permBtn, cleanBtn;
     private WifiManager.MulticastLock multicastLock;
     private boolean pendingStartPair;
     private Shizuku.OnRequestPermissionResultListener shizukuPermissionListener;
@@ -4213,29 +4213,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rowlp.bottomMargin = dp(8);
         chcard.addView(row, rowlp);
-        oneClickBtn = makeButton(tr("一键配对（免输入配对码）",
-                        "One-tap pairing (no code typing)"), C_BTN, C_TEXT);
-        oneClickBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                startOneClickPairing();
-            }
-        });
-        LinearLayout.LayoutParams oclp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        oclp.bottomMargin = dp(8);
-        chcard.addView(oneClickBtn, oclp);
-        pairCodeBtn = makeButton(tr("输入配对码", "Enter pairing code"), C_BTN, C_TEXT);
-        pairCodeBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                showPairDialog();
-            }
-        });
-        LinearLayout.LayoutParams pclp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        pclp.bottomMargin = dp(8);
-        chcard.addView(pairCodeBtn, pclp);
 
         runBtn = makeButton(tr("开始提权", "Start root"), C_ACCENT, C_ACCENT_FG);
         runBtn.setTextSize(20);
@@ -4805,12 +4782,6 @@ public class MainActivity extends Activity {
 
     private void updateChannelButtons() {
         if (checkBtn == null || permBtn == null) return;
-        if (pairCodeBtn != null) {
-            pairCodeBtn.setVisibility(Shell.isAdb() ? View.VISIBLE : View.GONE);
-        }
-        if (oneClickBtn != null) {
-            oneClickBtn.setVisibility(Shell.isAdb() ? View.VISIBLE : View.GONE);
-        }
         if (Shell.isAdb()) {
             permBtn.setVisibility(View.VISIBLE);
             checkBtn.setText(tr("配对无线调试", "Pair wireless debugging"));
