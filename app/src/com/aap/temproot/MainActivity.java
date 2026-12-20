@@ -359,6 +359,7 @@ public class MainActivity extends Activity {
     private static String generatedAdaptDir = "";
     private static String bootSlotSuffixCache;
     private LinearLayout managerList, channelList, chainList;
+    private String vulnerabilityViewChain = CHAIN_99491;
     private final List<ManagerInfo> managers = new ArrayList<>();
     private int selectedManager = -1;
     private String selectedChain = CHAIN_99491;
@@ -1900,6 +1901,11 @@ public class MainActivity extends Activity {
     }
 
     private void showModelChooser(final boolean kernelMode) {
+        showModelChooser(kernelMode, false);
+    }
+
+    private void showModelChooser(final boolean kernelMode,
+                                  final boolean vulnerabilityView) {
         final List<String> names = new ArrayList<>();
         for (String[] r : MODEL_VERSIONS) {
             if (!names.contains(r[0])) names.add(r[0]);
@@ -1931,7 +1937,7 @@ public class MainActivity extends Activity {
         kernelTab.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (holder[0] != null) holder[0].dismiss();
-                showModelChooser(true);
+                showModelChooser(true, false);
             }
         });
         LinearLayout.LayoutParams tabLp1 = new LinearLayout.LayoutParams(0,
@@ -1959,6 +1965,47 @@ public class MainActivity extends Activity {
                         showAdaptDialog();
                     }
                 });
+
+        if (kernelMode) {
+            LinearLayout viewTabs = new LinearLayout(this);
+            viewTabs.setOrientation(LinearLayout.HORIZONTAL);
+            Button kernelSubTab = makeButton(tr("内核列表", "Kernels"),
+                    vulnerabilityView ? C_BTN : C_ACCENT,
+                    vulnerabilityView ? C_TEXT : C_ACCENT_FG);
+            Button vulnSubTab = makeButton(tr("按漏洞查看", "By vulnerability"),
+                    vulnerabilityView ? C_ACCENT : C_BTN,
+                    vulnerabilityView ? C_ACCENT_FG : C_TEXT);
+            kernelSubTab.setTextSize(11);
+            vulnSubTab.setTextSize(11);
+            kernelSubTab.setPadding(dp(8), dp(8), dp(8), dp(8));
+            vulnSubTab.setPadding(dp(8), dp(8), dp(8), dp(8));
+            kernelSubTab.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (holder[0] != null) holder[0].dismiss();
+                    showModelChooser(true, false);
+                }
+            });
+            vulnSubTab.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (holder[0] != null) holder[0].dismiss();
+                    if (!vulnerabilityView) vulnerabilityViewChain = selectedChain;
+                    showModelChooser(true, true);
+                }
+            });
+            LinearLayout.LayoutParams vtl1 = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            vtl1.rightMargin = dp(4);
+            viewTabs.addView(kernelSubTab, vtl1);
+            LinearLayout.LayoutParams vtl2 = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            vtl2.leftMargin = dp(4);
+            viewTabs.addView(vulnSubTab, vtl2);
+            LinearLayout.LayoutParams vtlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            vtlp.bottomMargin = dp(8);
+            rows.addView(viewTabs, vtlp);
+        }
 
         if (!kernelMode) {
             for (String name : names) {
@@ -1991,7 +2038,7 @@ public class MainActivity extends Activity {
                             }
                         });
             }
-        } else {
+        } else if (!vulnerabilityView) {
             String actual = currentKernel();
             for (String[] k : KERNELS) {
                 final String release = k[0];
@@ -2036,6 +2083,73 @@ public class MainActivity extends Activity {
                                 applyKernelTarget(modelName, modelCode, shortCode, release);
                             }
                         });
+            }
+        } else {
+            final String viewChain = vulnerabilityViewChain == null
+                    ? selectedChain : vulnerabilityViewChain;
+            LinearLayout cveTabs = new LinearLayout(this);
+            cveTabs.setOrientation(LinearLayout.HORIZONTAL);
+            String[] chains = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
+            for (int i = 0; i < chains.length; i++) {
+                final String chain = chains[i];
+                boolean active = chain.equals(viewChain);
+                Button b = makeButton(cveShortId(chain),
+                        active ? C_ACCENT : C_BTN,
+                        active ? C_ACCENT_FG : C_TEXT);
+                b.setTextSize(11);
+                b.setPadding(dp(8), dp(8), dp(8), dp(8));
+                b.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        vulnerabilityViewChain = chain;
+                        showModelChooser(true, true);
+                    }
+                });
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                if (i == 0) blp.rightMargin = dp(4);
+                else if (i == chains.length - 1) blp.leftMargin = dp(4);
+                else {
+                    blp.leftMargin = dp(4);
+                    blp.rightMargin = dp(4);
+                }
+                cveTabs.addView(b, blp);
+            }
+            LinearLayout.LayoutParams ctlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            ctlp.bottomMargin = dp(8);
+            rows.addView(cveTabs, ctlp);
+            addNote(rows, tr(
+                    "当前查看：" + cveIdForChain(viewChain)
+                            + " · 当前使用：" + cveIdForChain(selectedChain),
+                    "Viewing: " + cveIdForChain(viewChain)
+                            + " · Active: " + cveIdForChain(selectedChain)));
+            addSection(rows, cveIdForChain(viewChain) + " "
+                    + tr("支持内核", "Supported kernels"));
+            int supported = 0;
+            for (String[] k : KERNELS) {
+                String release = k[0];
+                if (!supportsKernel(viewChain, release)) continue;
+                addVulnerabilityKernelRow(rows, release);
+                supported++;
+            }
+            if (supported == 0) {
+                addNote(rows, tr("暂无支持内核", "No supported kernels"));
+            } else {
+                addNote(rows, tr("共支持 " + supported + " 个内核版本",
+                        supported + " kernel versions supported"));
+            }
+            if (!viewChain.equals(selectedChain)) {
+                Button use = makeButton(tr("设为当前漏洞链",
+                                "Use this vulnerability chain"), C_ACCENT, C_ACCENT_FG);
+                use.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        selectChain(viewChain);
+                    }
+                });
+                rows.addView(use, dialogButtonParams());
             }
         }
         showChoiceDialog(
@@ -4237,24 +4351,6 @@ public class MainActivity extends Activity {
 
         addQuickRow(root);
 
-        // ---- 漏洞 ----
-        LinearLayout chainCard = addCard(root);
-        addSection(chainCard, tr("漏洞", "Vulnerabilities"));
-        chainList = new LinearLayout(this);
-        chainList.setOrientation(LinearLayout.VERTICAL);
-        chainCard.addView(chainList);
-        TextView kernelListTitle = new TextView(this);
-        kernelListTitle.setText(tr("支持内核", "Supported kernels"));
-        kernelListTitle.setTextColor(C_MUTED);
-        kernelListTitle.setTextSize(10);
-        kernelListTitle.setLetterSpacing(0.1f);
-        kernelListTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        kernelListTitle.setPadding(0, dp(8), 0, dp(6));
-        chainCard.addView(kernelListTitle);
-        chainKernelList = new LinearLayout(this);
-        chainKernelList.setOrientation(LinearLayout.VERTICAL);
-        chainCard.addView(chainKernelList);
-
         LinearLayout chcard = addCard(root);
         addSection(chcard, tr("运行方式", "Execution mode"));
         channelList = new LinearLayout(this);
@@ -4497,6 +4593,39 @@ public class MainActivity extends Activity {
         }
         int chipWidth = getResources().getDisplayMetrics().widthPixels - dp(96);
         addChipFlow(chainKernelList, chips, chipWidth);
+    }
+
+    private static String cveShortId(String chain) {
+        return cveIdForChain(chain).replace("CVE-2026-", "CVE-");
+    }
+
+    private void addVulnerabilityKernelRow(LinearLayout parent, String release) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(rounded(C_ROW, C_STROKE, 12));
+        int p = dp(12);
+        row.setPadding(p, dp(10), p, dp(10));
+        TextView title = new TextView(this);
+        title.setText(kernelVersionForRelease(release) + " · " + shortCodeForRelease(release));
+        boolean current = release.equals(currentKernel());
+        boolean target = release.equals(targetKernelRelease);
+        title.setTextColor(current ? C_ACCENT : C_TEXT);
+        title.setTextSize(13);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        row.addView(title, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView badge = new TextView(this);
+        badge.setText(current ? tr("当前设备", "Device")
+                : target ? tr("当前目标", "Target") : trStatus(kernelStatus(release)));
+        badge.setTextColor(current || target ? C_ACCENT : C_MUTED);
+        badge.setTextSize(9);
+        row.addView(badge);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(6);
+        parent.addView(row, lp);
     }
 
     private static String cveIdForChain(String chain) {
