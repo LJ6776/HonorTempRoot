@@ -4509,7 +4509,13 @@ public class MainActivity extends Activity {
     }
 
     private void refreshChainRows() {
-        if (chainList == null) return;
+        if (chainList == null) {
+            refreshChainInfo();
+            refreshChainSupport();
+            refreshChainTime();
+            refreshManagerRows();
+            return;
+        }
         chainList.removeAllViews();
         final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
         final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361"};
