@@ -3,11 +3,18 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.12 (104)`
+当前版本：`v2.13 (105)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## v2.13 修复：HOneClick 125 管理器绑定
+
+- 修复选择 SukiSU Ultra 提权后实际打开/识别为 SukiSU Nova 的问题。
+- 根因：14 个 HOneClick 125 LKM 实际编译自 SukiSU-Nova，模块内绑定的管理器包名为 `com.sukisu.nova`，不包含 `com.sukisu.ultra`。
+- 现在 HOneClick 125 内核会自动选择 SukiSU Nova；管理器选择、提权前校验、提权结果和“打开 root 管理器”都使用 `com.sukisu.nova`。
+- 如果 SukiSU Nova 未安装，可直接用管理器卡片的安装入口安装；SukiSU Ultra 仍可用于其他内核/通用管理器列表。
 
 ## v2.12 更新：适配入口整合
 
@@ -97,7 +104,7 @@
 
 ## v1.88 主要更新
 
-- 接入 HOneClick 2.1 Beta 2 的 14 个 99491/125 载荷（AAP、AAK、ELI、FCP、CGL、CGA、ROD2、DNP、BVL、ROL、MLM、BRM、VKJ、BRS），统一使用 SukiSU Ultra。
+- 接入 HOneClick 2.1 Beta 2 的 14 个 99491/125 载荷（AAP、AAK、ELI、FCP、CGL、CGA、ROD2、DNP、BVL、ROL、MLM、BRM、VKJ、BRS），统一绑定 SukiSU Nova（LKM 内管理器包名为 `com.sukisu.nova`）。
 - 设备状态默认只显示设备、内核、安全补丁、开机时长、Bootloader 状态、Root 状态、系统版本、启动槽位；基带、指纹、SELinux 等放在“展开”中。
 - 移除“使用流程”卡片和“检查数据库”独立快捷卡片；数据库与本机镜像文件并入“机型 / 内核”选择器。
 - 选择器支持“品牌型号 / 内核”两种视图：品牌型号视图按机型进入支持内核；内核视图直接列出全部已支持内核。
@@ -146,7 +153,7 @@
 - 普通“开始提取”读取分区需要临时 root，成功时设备已经处于 root 状态，因此该结果卡片不再显示“开始提权”按钮，避免无效操作；生成的适配文件会保留，重启后仍可在主界面开始提权。
 - 提权成功和“已处于 root”都改用与主界面一致的自定义卡片；检测到已 root 时先显示该卡片，约 2 秒后自动跳转 KernelSU，卡片在返回 APP 时仍保留。
 - 99491（g142）默认使用 tracefs 模式：从开始只清 `enforcing`（`selinux_state-7`），保留 `initialized`，避免临时 root 后相机 HAL/Binder 异常（对照 Honor rootkit v1.0.16）。`real_cred` 的同类修改会在 cred swap 阶段触发内核 panic，已撤回。当前开机已被旧状态破坏时仍需硬重启。
-- HOneClick 2.1 Beta 2 的 14 个 99491/125 载荷已内嵌：`exp125 --stage pwn --no-avc --spray 512` 后运行 `ksu_grant`，绑定 SukiSU Ultra（`com.sukisu.ultra`）；AAP-125 已在 AAP-AN00 上由 HOneClick 成功验证。HOneClick 提权后建议做一次软重启以加载管理器用户态；软重启不会卸载内核 LKM，临时 root 保留。
+- HOneClick 2.1 Beta 2 的 14 个 99491/125 载荷已内嵌：`exp125 --stage pwn --no-avc --spray 512` 后运行 `ksu_grant`，LKM 绑定 SukiSU Nova（`com.sukisu.nova`）；AAP-125 已在 AAP-AN00 上由 HOneClick 成功验证。HOneClick 提权后建议做一次软重启以加载管理器用户态；软重启不会卸载内核 LKM，临时 root 保留。
 - 提权流程按“系统指纹 + 内核版本 + 机型”记录成功/失败；顶部两张卡片为“01 机型 / 内核”和“02 管理器”，等高显示；“适配手机”移到下方。
 - 成功判定以 `su -c id` 实际可用为准，修复仅加载 KernelSU 模块就显示“提权成功”的误判。
 - 日志保存位置设置项下方显示当前实际路径，弹窗同时显示应用日志目录和 DSH-Go 日志目录路径。
@@ -174,7 +181,7 @@
 - 顶部卡片横排：01 机型 / 内核、02 管理器；管理器右侧标签可切换；下方“适配手机”弹窗内提供本机镜像文件按钮。
 - 品牌型号视图点击机型后查看该机型支持的内核；内核视图直接列出全部支持内核；选择后自动执行 Shizuku 状态检查。
 - 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125；提权前校验所选版本是否等于当前设备实际内核。
-- HOneClick 125 内核自动选择 SukiSU Ultra；其余未内置载荷的内核仍可通过“适配手机”尝试本机适配。
+- HOneClick 125 内核自动选择 SukiSU Nova；其余未内置载荷的内核仍可通过“适配手机”尝试本机适配。
 - 顶部“02 管理器”卡片右侧标签可切换管理器；已安装时点击卡片直接打开管理器，未安装时点击卡片调用内置管理器 APK 并打开系统安装页。
 - 运行软件下载页可下载 Shizuku、Shizuku-Next 及 KernelSU 系管理器。
 - 自助适配会尝试读取当前 boot 分区；Shizuku 只有 shell 权限，未获得临时 root 时会提示读取失败。
@@ -184,7 +191,7 @@
 ### CVE-2026-99491
 
 - 已验证：荣耀 WIN（AAP-AN00）、荣耀 MagicPad 3 Pro 13.3 英寸（YLP-W00），g142 内核。
-- HOneClick 125：14 个内核（5.15.194 ELI、6.1.157 FCP/CGL/CGA/ROD2/DNP/BVL/ROL、6.12.81 MLM/AAP、6.18.21 BRM、6.6.118 VKJ、6.6.139 AAK/BRS）接入 HOneClick 2.1 Beta 2 的 99491/125 载荷，使用 SukiSU Ultra；AAP-125 已由 HOneClick 在 AAP-AN00（g890797）上验证成功。
+- HOneClick 125：14 个内核（5.15.194 ELI、6.1.157 FCP/CGL/CGA/ROD2/DNP/BVL/ROL、6.12.81 MLM/AAP、6.18.21 BRM、6.6.118 VKJ、6.6.139 AAK/BRS）接入 HOneClick 2.1 Beta 2 的 99491/125 载荷，LKM 实际绑定 SukiSU Nova；AAP-125 已由 HOneClick 在 AAP-AN00（g890797）上验证成功。
 - 实验适配：荣耀 Magic9、荣耀 Magic9 Pro Max、荣耀 Magic8 Pro Air、荣耀 Magic8 Pro、荣耀 WIN RT、荣耀 WIN RT2、荣耀 GT、荣耀 X70。
 - 上述 g142 与 HOneClick 125 之外的内核可在“适配手机”生成 `profile.json` / `ko-syms.txt` 后自动接入本机 99491 链，但这些本机生成适配尚未实机验证。
 

@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
             "6.12.81-android16-6-g890797cbdad4-abogki586174351-4k";
     private static final String HONEY_WORK = "/data/local/tmp/honor125";
     private static final String SUKISU_ULTRA_PKG = "com.sukisu.ultra";
+    private static final String SUKISU_NOVA_PKG = "com.sukisu.nova";
     private static final int MIN_UPTIME_SEC = 300;
     private static final long MAX_ROOT_UPTIME_SEC = 15 * 60;
 
@@ -134,7 +135,7 @@ public class MainActivity extends Activity {
             {"6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k",
                     "上游实验适配", "实验适配", "0"},
             {"6.12.81-android16-6-g52d15df5db87-abogki576042287-4k",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.12.38-android16-5-g4b3671e1f5b7-abogki460618149-4k",
                     "上游实验适配", "实验适配", "0"},
             {"6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k",
@@ -154,31 +155,31 @@ public class MainActivity extends Activity {
             {"6.1.157-android14-11-g2646292297b1",
                     "上游实验适配", "实验适配", "0"},
             {"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.6.139-android15-8-g160d27909d27-abogki586174352-4k",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"5.15.194-android13-8-00038-g853eb7b6b965-ab15936612",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.1.157-android14-11-g0587e0ec075e",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.1.157-android14-11-g17aaa32c57d4",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.1.157-android14-11-g2089e0a5e930",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.1.157-android14-11-gce4c681b9fb2",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.1.157-android14-11-ge27fb19dd3b8",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.1.157-android14-11-geea2a15bc40e",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.1.157-android14-11-gff6ee03ef986",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.18.21-android17-5-gd8d5fa48deb7-abogki586114169-4k",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.6.118-android15-8-gc901ea41aa32-ab15981388-4k",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"},
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.6.139-android15-8-g51a21ba1eeac-abogki583315530-4k",
-                    "HOneClick 125 / SukiSU Ultra", "实验适配", "0"}
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"}
     };
 
     // device name, model code, verification note, kernel short build
@@ -696,14 +697,14 @@ public class MainActivity extends Activity {
                 break;
             }
         }
-        if (selectedManager < 0) {
-            if (honeyLabelForKernel(currentKernel()) != null) {
-                for (int i = 0; i < managers.size(); i++) {
-                    if (managers.get(i).installed
-                            && SUKISU_ULTRA_PKG.equals(managers.get(i).pkg)) {
-                        selectedManager = i;
-                        break;
-                    }
+        if (honeyLabelForKernel(currentKernel()) != null) {
+            for (int i = 0; i < managers.size(); i++) {
+                if (managers.get(i).installed
+                        && SUKISU_NOVA_PKG.equals(managers.get(i).pkg)) {
+                    selectedManager = i;
+                    getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                            .putString("manager", SUKISU_NOVA_PKG).apply();
+                    break;
                 }
             }
         }
@@ -1586,9 +1587,9 @@ public class MainActivity extends Activity {
                 C_MUTED);
         if (honeyLabelForKernel(currentKernel()) != null) {
             addCallout(content, tr(
-                    "HOneClick 125 提权后，请在 SukiSU Ultra 管理器中执行一次「软重启」，"
+                    "HOneClick 125 提权后，请在 SukiSU Nova 管理器中执行一次「软重启」，"
                             + "或使用左上角电源菜单 → 软重启（保留临时 root）。不要选择普通重启。",
-                    "After HOneClick 125, perform a Soft reboot in the SukiSU Ultra manager, "
+                    "After HOneClick 125, perform a Soft reboot in the SukiSU Nova manager, "
                             + "or use the top-left Power menu → Soft reboot (keep temporary root). "
                             + "Do not choose the normal Reboot option."), C_WARN);
         }
@@ -4505,8 +4506,8 @@ public class MainActivity extends Activity {
                 modeValue.setTextColor(C_WARN);
             } else {
                 if (honeyLabelForKernel(currentKernel()) != null) {
-                    modeValue.setText(tr("HOneClick 99491/125（SukiSU Ultra）",
-                            "HOneClick 99491/125 (SukiSU Ultra)"));
+                    modeValue.setText(tr("HOneClick 99491/125（SukiSU Nova）",
+                            "HOneClick 99491/125 (SukiSU Nova)"));
                 } else {
                     boolean generatedMain = !REL.equals(currentKernel())
                             && generatedAdaptKernel.equals(currentKernel())
@@ -4663,6 +4664,14 @@ public class MainActivity extends Activity {
     private void selectManager(int idx) {
         if (idx < 0 || idx >= managers.size()) return;
         ManagerInfo m = managers.get(idx);
+        if (honeyLabelForKernel(currentKernel()) != null
+                && !SUKISU_NOVA_PKG.equals(m.pkg)) {
+            append("[!] 当前 HOneClick 125 内核需要 SukiSU Nova 管理器\n");
+            Toast.makeText(this,
+                    "当前 125 载荷绑定 SukiSU Nova，不能使用 " + m.name,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         selectedManager = idx;
         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                 .putString("manager", m.pkg).apply();
@@ -7659,26 +7668,26 @@ public class MainActivity extends Activity {
             int honeyManager = -1;
             for (int i = 0; i < managers.size(); i++) {
                 if (managers.get(i).installed
-                        && SUKISU_ULTRA_PKG.equals(managers.get(i).pkg)) {
+                        && SUKISU_NOVA_PKG.equals(managers.get(i).pkg)) {
                     honeyManager = i;
                     break;
                 }
             }
             if (honeyManager < 0) {
-                setStatus("状态：125 内核需要 SukiSU Ultra 管理器", "#D88F8F");
-                showDialog("需要 SukiSU Ultra",
+                setStatus("状态：125 内核需要 SukiSU Nova 管理器", "#D88F8F");
+                showDialog("需要 SukiSU Nova",
                         "当前 6.12.81-g890797 内核使用 HOneClick 的 99491/125 载荷，"
-                                + "该载荷绑定 SukiSU Ultra 管理器。\n\n"
-                                + "请先安装 HOneClick 自带的 SukiSU Ultra，"
-                                + "或确认 com.sukisu.ultra 仍然安装后重新打开本 APP。");
+                                + "该 LKM 绑定 SukiSU Nova 管理器（com.sukisu.nova）。\n\n"
+                                + "请先安装 SukiSU Nova，"
+                                + "或确认 com.sukisu.nova 仍然安装后重新打开本 APP。");
                 return;
             }
             if (selectedManager != honeyManager) {
                 selectedManager = honeyManager;
                 getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                        .putString("manager", SUKISU_ULTRA_PKG).apply();
+                        .putString("manager", SUKISU_NOVA_PKG).apply();
                 refreshManagerRows();
-                append("[*] 当前内核使用 HOneClick 125 的 SukiSU Ultra 载荷，"
+                append("[*] 当前内核使用 HOneClick 125 的 SukiSU Nova 载荷，"
                         + "已自动切换管理器\n");
             }
         }
@@ -7883,18 +7892,18 @@ public class MainActivity extends Activity {
                     }
 
                     // HOneClick exp125 path for the 14 supported HOneClick kernels.
-                    // The verified asset bundle is tied to SukiSU Ultra; keep the
-                    // HOneClick staging and environment unchanged.
+                    // All HOneClick 125 LKMs built by SukiSU-Nova bind their manager
+                    // to com.sukisu.nova; keep the HOneClick staging unchanged.
                     final String honeyLabel = honeyLabelForKernel(currentKernel());
                     if (CHAIN_99491.equals(selectedChain) && honeyLabel != null) {
-                        if (!SUKISU_ULTRA_PKG.equals(chosen.pkg)) {
-                            append("[-] 当前 HOneClick 125 内核需要 SukiSU Ultra 管理器\n");
-                            setStatus("状态：125 载荷需要 SukiSU Ultra 管理器", "#D88F8F");
+                        if (!SUKISU_NOVA_PKG.equals(chosen.pkg)) {
+                            append("[-] 当前 HOneClick 125 内核需要 SukiSU Nova 管理器\n");
+                            setStatus("状态：125 载荷需要 SukiSU Nova 管理器", "#D88F8F");
                             handled = true;
                             return;
                         }
                         append("[*] 使用 HOneClick 99491/125 载荷（" + honeyLabel
-                                + " / SukiSU Ultra）\n");
+                                + " / SukiSU Nova）\n");
                         setStatus("状态：正在准备 HOneClick 125 载荷…", "#D8B36C");
                         String srcHoney = Assets.extractHoneClick125(
                                 MainActivity.this, honeyLabel);
@@ -7966,7 +7975,7 @@ public class MainActivity extends Activity {
                             setExecStage(4);
                             if (!grant.contains("grant_root_rc=0")
                                     || !grant.contains("ROOT_STAGE_OK")) {
-                                append("[-] SukiSU Ultra 用户态初始化未通过\n");
+                                append("[-] SukiSU Nova 用户态初始化未通过\n");
                             }
                         }
                         String suHoney = Shell.exec("su -c id 2>&1");
