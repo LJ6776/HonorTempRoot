@@ -1434,22 +1434,6 @@ public class MainActivity extends Activity {
         updateQuickModel();
     }
 
-    private void addAdaptEntry(LinearLayout root) {
-        LinearLayout card = addCard(root);
-        addSection(card, tr("适配手机", "Self-adapt"));
-        addNote(card, tr(
-                "提取 boot / init_boot / vendor_boot，生成本机适配资料；本机镜像文件也在这里。",
-                "Extract boot / init_boot / vendor_boot and generate local adaptation data; "
-                        + "device image files are available here too."));
-        Button open = makeButton(tr("打开适配手机", "Open self-adapt"), C_BTN, C_TEXT);
-        open.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                showAdaptDialog();
-            }
-        });
-        card.addView(open, dialogButtonParams());
-    }
-
     private LinearLayout makeSuccessHero() {
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
@@ -1873,6 +1857,18 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         tabRowLp.bottomMargin = dp(8);
         rows.addView(tabs, tabRowLp);
+        addSelectorRow(rows, false,
+                tr("适配手机", "Self-adapt"),
+                tr("提取当前机型镜像、生成适配资料、打开本机镜像文件",
+                        "Extract this device's images, generate adaptation data, "
+                                + "and open device image files"),
+                C_ACCENT, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showAdaptDialog();
+                    }
+                });
 
         if (!kernelMode) {
             for (String name : names) {
@@ -4224,7 +4220,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         runlp.bottomMargin = dp(14);
         root.addView(runBtn, runlp);
-        addAdaptEntry(root);
 
         // ---- 清理 ----
         LinearLayout ccard = addCard(root);
