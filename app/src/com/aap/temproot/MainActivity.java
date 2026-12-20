@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
     private static final String HONEY_REL =
             "6.12.81-android16-6-g890797cbdad4-abogki586174351-4k";
     private static final String HONEY_WORK = "/data/local/tmp/honor125";
+    private static final String SOFT_REBOOT_CMD =
+            "(/data/adb/ksud soft-reboot 2>/dev/null) || setprop ctl.restart zygote";
     private static final String SUKISU_ULTRA_PKG = "com.sukisu.ultra";
     private static final String SUKISU_NOVA_PKG = "com.sukisu.nova";
     private static final int MIN_UPTIME_SEC = 300;
@@ -1550,6 +1552,10 @@ public class MainActivity extends Activity {
     private void showRootResultCard(final boolean already, final String pkg,
                                     final String managerName) {
         final Dialog[] holder = new Dialog[1];
+        final boolean[] autoFired = {false};
+        final int[] remaining = {10};
+        final Runnable[] tick = new Runnable[1];
+        final TextView[] countdownView = new TextView[1];
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
@@ -1578,35 +1584,120 @@ public class MainActivity extends Activity {
                         + "superuser grants."
                         : "Open the " + managerName + " manager, confirm the Working state, and grant "
                         + "superuser access to the apps you need."));
-        addCallout(content, tr(
-                "本次 root 仅对当前开机有效，完整重启后会失效；"
-                        + "软重启只重启 Android 用户空间，不会卸载内核模块，临时 root 会保留。",
-                "This root is valid only for the current boot and is lost after a full reboot. "
-                        + "A soft reboot restarts Android userspace without unloading the kernel "
-                        + "module, so temporary root is kept."),
-                C_MUTED);
-        if (honeyLabelForKernel(currentKernel()) != null) {
+        if (already) {
             addCallout(content, tr(
-                    "HOneClick 125 提权后，请在 SukiSU Nova 管理器中执行一次「软重启」，"
-                            + "或使用左上角电源菜单 → 软重启（保留临时 root）。不要选择普通重启。",
-                    "After HOneClick 125, perform a Soft reboot in the SukiSU Nova manager, "
-                            + "or use the top-left Power menu → Soft reboot (keep temporary root). "
-                            + "Do not choose the normal Reboot option."), C_WARN);
+                    "本次 root 仅对当前开机有效，完整重启后会失效；"
+                            + "软重启只重启 Android 用户空间，不会卸载内核模块，临时 root 会保留。",
+                    "This root is valid only for the current boot and is lost after a full reboot. "
+                            + "A soft reboot restarts Android userspace without unloading the kernel "
+                            + "module, so temporary root is kept."),
+                    C_MUTED);
+        } else {
+            boolean honey = honeyLabelForKernel(currentKernel()) != null;
+            String why = honey
+                    ? "为什么需要软重启：HOneClick 125 先加载 SukiSU Nova 内核模块，"
+                    + "SukiSU Nova 管理器和 Android 系统服务需要重启用户空间才能重新识别新模块与 root 权限。"
+                    : "为什么需要软重启：临时 root 由当前内核中的模块提供，"
+                    + "管理器需要重启 Android 用户空间才能重新识别该模块。";
+            String soft = "软重启的作用：只重启 Android 用户空间（zygote / 系统服务），"
+                    + "不重启内核、不卸载内核模块，所以临时 root 不会丢失；"
+                    + "普通重启或关机才会失去临时 root。";
+            addCallout(content, tr(why + "\n\n" + soft,
+                    (honey
+                            ? "Why a soft reboot: HOneClick 125 loads the SukiSU Nova kernel module "
+                            + "first; the manager and Android system services must restart their "
+                            + "userspace to recognize the new module and root permission.\n\n"
+                            : "Why a soft reboot: temporary root is provided by the module in the "
+                            + "current kernel; the manager must restart Android userspace to "
+                            + "recognize it.\n\n")
+                            + "What it does: only Android userspace (zygote / system services) is "
+                            + "restarted. The kernel is not rebooted and the module is not "
+                            + "unloaded, so temporary root is kept; a normal reboot or power-off "
+                            + "loses it."), C_MUTED);
         }
         if (pkg != null) {
             Button open = makeButton(tr("打开 root 管理器", "Open root manager"),
                     C_BTN, C_TEXT);
             open.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { openManager(pkg); }
+                public void onClick(View v) {
+                    if (holder[0] != null) holder[0].dismiss();
+                    openManager(pkg);
+                }
             });
             content.addView(open, dialogButtonParams());
+        }
+        if (!already) {
+            countdownView[0] = new TextView(this);
+            countdownView[0].setText(tr("10 秒后自动软重启…", "Soft reboot in 10s…"));
+            countdownView[0].setTextColor(C_ACCENT);
+            countdownView[0].setTextSize(13);
+            countdownView[0].setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            countdownView[0].setPadding(0, dp(8), 0, dp(4));
+            content.addView(countdownView[0]);
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            Button cancel = makeButton(tr("取消", "Cancel"), C_BTN, C_TEXT);
+            cancel.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    autoFired[0] = true;
+                    if (tick[0] != null) ui.removeCallbacks(tick[0]);
+                    if (holder[0] != null) holder[0].dismiss();
+                }
+            });
+            Button reboot = makeButton(tr("立即软重启", "Soft reboot now"),
+                    C_ACCENT, C_ACCENT_FG);
+            reboot.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    autoFired[0] = true;
+                    if (tick[0] != null) ui.removeCallbacks(tick[0]);
+                    if (holder[0] != null) holder[0].dismiss();
+                    executePowerAction(SOFT_REBOOT_CMD, tr("软重启", "Soft reboot"));
+                }
+            });
+            LinearLayout.LayoutParams blp1 = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            blp1.rightMargin = dp(6);
+            actions.addView(cancel, blp1);
+            LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            blp2.leftMargin = dp(6);
+            actions.addView(reboot, blp2);
+            content.addView(actions, dialogButtonParams());
         }
         showCardDialog("ROOT",
                 already ? tr("已处于 root 状态", "Already rooted")
                         : tr("提权成功", "Root succeeded"),
                 already ? tr("临时 root 已生效", "Temporary root is active")
                         : tr("本次开机有效", "Valid for this boot"),
-                content, "", tr("关闭", "Close"), holder, null, 0.56f);
+                content, "", already ? tr("关闭", "Close") : "", holder, null,
+                already ? 0.56f : 0.74f);
+        if (!already && holder[0] != null) {
+            holder[0].setOnDismissListener(new DialogInterface.OnDismissListener() {
+                public void onDismiss(DialogInterface d) {
+                    autoFired[0] = true;
+                    if (tick[0] != null) ui.removeCallbacks(tick[0]);
+                }
+            });
+            tick[0] = new Runnable() {
+                public void run() {
+                    if (autoFired[0] || holder[0] == null || !holder[0].isShowing()) return;
+                    if (remaining[0] <= 1) {
+                        autoFired[0] = true;
+                        try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                        executePowerAction(SOFT_REBOOT_CMD, tr("软重启", "Soft reboot"));
+                        return;
+                    }
+                    remaining[0]--;
+                    if (countdownView[0] != null) {
+                        countdownView[0].setText(tr(
+                                remaining[0] + " 秒后自动软重启…",
+                                "Soft reboot in " + remaining[0] + "s…"));
+                    }
+                    ui.postDelayed(tick[0], 1000L);
+                }
+            };
+            ui.postDelayed(tick[0], 1000L);
+        }
     }
 
     private String rootStatsKey() {
@@ -5774,7 +5865,7 @@ public class MainActivity extends Activity {
                                 + "so temporary root is kept.\n\n"
                                 + "After HOneClick 125, use this when the manager asks for a soft "
                                 + "reboot; do not use the normal Reboot option. Continue?");
-                cmd = "(/data/adb/ksud soft-reboot 2>/dev/null) || setprop ctl.restart zygote";
+                cmd = SOFT_REBOOT_CMD;
                 break;
             case 3:
                 title = tr("关闭屏幕", "Turn screen off");
@@ -8250,22 +8341,12 @@ public class MainActivity extends Activity {
                                     ui.postDelayed(new Runnable() {
                                         public void run() {
                                             showRootResultCard(false, chosen.pkg, chosen.name);
-                                            ui.postDelayed(new Runnable() {
-                                                public void run() {
-                                                    openManager(chosen.pkg);
-                                                }
-                                            }, 2000L);
                                         }
                                     }, 1600L);
                                 } else {
-                                    setStatus("状态：ROOT 成功，正在打开管理器…", "#A8D5BA");
+                                    setStatus("状态：ROOT 成功，本次开机有效", "#A8D5BA");
                                     showRootSuccessHero();
                                     showRootResultCard(wasAlready, chosen.pkg, chosen.name);
-                                    ui.postDelayed(new Runnable() {
-                                        public void run() {
-                                            openManager(chosen.pkg);
-                                        }
-                                    }, 2000L);
                                 }
                             } else if (!wasHandled) {
                                 setStatus("状态：提权失败", "#D88F8F");
