@@ -3,11 +3,17 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.18 (110)`
+当前版本：`v2.19 (111)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## v2.19 修复：已获临时 root 但 APP 未显示
+
+- 修复 Shizuku/无线调试未连接时，SukiSU 已经生效但 APP 只显示“未获取临时 root”的问题。
+- `isTempRootActive()` 在 Shizuku/ADB 通道不可用时会回退到直接执行 `su -c id` 检测本机 root，不再只依赖通道。
+- 若 KSU 模块已加载但本 APP 未获授权，提示改为在 SukiSU Nova 中批准本应用的超级用户请求。
 
 ## v2.18 修复：配对成功后一直找不到连接端口
 

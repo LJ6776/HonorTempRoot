@@ -1232,8 +1232,9 @@ public class MainActivity extends Activity {
                             rootStatusValue.setText(rooted
                                     ? tr("已获取临时 root", "Temporary root active")
                                     : (ksuLoaded
-                                            ? tr("KSU 已加载，但 su 不可用（需重启）",
-                                                    "KSU loaded, but su is unavailable (reboot)")
+                                            ? tr("KSU 已加载，但本 APP 未获 su 授权（请在 SukiSU Nova 中授权）",
+                                                    "KSU loaded, but su is not granted to this app "
+                                                            + "(grant it in SukiSU Nova)")
                                             : tr("未获取临时 root",
                                                     "Temporary root not active")));
                         }
@@ -3204,9 +3205,11 @@ public class MainActivity extends Activity {
     private boolean isTempRootActive() {
         if (Shell.ready()) {
             String id = Shell.exec("su -c id 2>&1");
-            return id.contains("uid=0");
+            if (id.contains("uid=0")) return true;
         }
-        return false;
+        // Root may still be active while Shizuku/wireless-debugging is not
+        // connected, e.g. right after SukiSU grants temporary root.
+        return directSuRoot();
     }
 
     private boolean isKsuModuleLoaded() {
