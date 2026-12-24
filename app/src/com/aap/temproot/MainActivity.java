@@ -5311,72 +5311,93 @@ public class MainActivity extends Activity {
     private void submitPairInputs(final Dialog[] holder, final EditText host,
                                   final EditText port, final EditText code,
                                   final SharedPreferences sp) {
-        final String h = host.getText().toString().trim();
-        final String ps = port.getText().toString().trim();
+        final String hIn = host.getText().toString().trim();
+        final String psIn = port.getText().toString().trim();
         final String c = code.getText().toString().trim();
-        int pt;
-        try { pt = Integer.parseInt(ps); } catch (Throwable t) { pt = -1; }
-        final int pairPort = pt;
-        if (h.isEmpty() || pt <= 0 || pt > 65535 || c.length() != 6) {
+        if (c.length() != 6) {
             showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
-                    tr("请检查 IP/主机、配对端口和 6 位配对码。",
-                            "Check the IP/host, pairing port, and 6-digit code."));
+                    tr("请输入系统配对码页面显示的 6 位配对码。",
+                            "Enter the 6-digit code shown by the system pairing page."));
             return;
         }
         if (holder[0] != null) holder[0].dismiss();
-        sp.edit().putString("adb_host", h)
-                .putString("adb_pair_port", ps)
-                .putBoolean("pair_prompt_pending", false).apply();
+        // Fresh IP/port typed in wins; otherwise pairing waits for discovery.
+        if (!hIn.isEmpty() && !psIn.isEmpty()) {
+            sp.edit().putString("adb_host", hIn).putString("adb_pair_port", psIn).apply();
+        }
+        sp.edit().putBoolean("pair_prompt_pending", false).apply();
         setStatus("状态：正在配对无线调试…", "#D8B36C");
-        append("[*] 正在配对无线调试 " + h + ":" + pt + "…\n");
+        append("[*] 正在配对无线调试…\n");
         new Thread(new Runnable() {
             public void run() {
+                boolean ok = false;
+                String err = "";
                 try {
-                    boolean ok = LocalAdb.pair(h, pairPort, c);
-                    if (ok) {
-                        sp.edit().putBoolean("pair_result_ok", true)
-                                .putString("pair_result_error", "")
-                                .putLong("pair_last_success_time",
-                                        System.currentTimeMillis())
-                                .putLong("pair_result_time",
-                                        System.currentTimeMillis()).apply();
-                        append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
-                        setStatus("状态：配对成功，正在自动查找连接端口…", "#D8B36C");
-                        ui.post(new Runnable() {
-                            public void run() {
-                                maybeAutoConnectAfterPair();
-                            }
-                        });
+                    LocalAdb.init(MainActivity.this);
+                    // Stale ports from an earlier dialog are cleared at flow
+                    // start; wait for discovery to resolve the CURRENT one.
+                    long deadline = System.currentTimeMillis() + 20000L;
+                    String h = sp.getString("adb_host", "");
+                    int p2 = -1;
+                    try {
+                        p2 = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
+                    } catch (Throwable ignored) {}
+                    while (System.currentTimeMillis() < deadline
+                            && (h.isEmpty() || p2 <= 0 || p2 > 65535)) {
+                        Thread.sleep(1000L);
+                        h = sp.getString("adb_host", "");
+                        try {
+                            p2 = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
+                        } catch (Throwable ignored) {}
+                    }
+                    if (h.isEmpty() || p2 <= 0 || p2 > 65535) {
+                        err = "未发现配对服务端口；请重新打开系统配对码页面并重试";
                     } else {
-                        long lastSuccess = sp.getLong("pair_last_success_time", 0);
-                        long now2 = System.currentTimeMillis();
-                        if (lastSuccess > 0 && now2 - lastSuccess < 10 * 60 * 1000L) {
-                            append("[*] 忽略手动配对失败（本次开机已配对成功，无需重复配对）\n");
-                        } else {
-                            sp.edit().putBoolean("pair_result_ok", false)
-                                    .putString("pair_result_error",
-                                            "ADB 未接受配对（配对码或端口可能已失效）")
-                                    .putLong("pair_result_time", now2).apply();
-                            append("[-] 无线调试配对失败\n");
-                            setStatus("状态：配对失败", "#D88F8F");
+                        final String fh = h;
+                        final int fp = p2;
+                        append("[*] 正在配对无线调试 " + fh + ":" + fp + "…\n");
+                        for (int attempt = 0; attempt < 3 && !ok; attempt++) {
+                            try {
+                                ok = LocalAdb.pair(fh, fp, c);
+                                if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
+                            } catch (Throwable t) {
+                                err = t instanceof java.net.ConnectException
+                                        ? "配对端口已失效或被关闭；请重新打开系统配对码页面"
+                                        : t.toString();
+                            }
+                            if (!ok && attempt < 2) Thread.sleep(1500L);
                         }
                     }
                 } catch (Throwable t) {
+                    err = t.toString();
+                }
+                final String fErr = err;
+                if (ok) {
+                    sp.edit().putBoolean("pair_result_ok", true)
+                            .putString("pair_result_error", "")
+                            .putLong("pair_last_success_time",
+                                    System.currentTimeMillis())
+                            .putLong("pair_result_time",
+                                    System.currentTimeMillis()).apply();
+                    append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
+                    setStatus("状态：配对成功，正在自动查找连接端口…", "#D8B36C");
+                    ui.post(new Runnable() {
+                        public void run() {
+                            maybeAutoConnectAfterPair();
+                        }
+                    });
+                } else {
                     long lastSuccess = sp.getLong("pair_last_success_time", 0);
-                    long now3 = System.currentTimeMillis();
-                    if (lastSuccess > 0 && now3 - lastSuccess < 10 * 60 * 1000L) {
-                        append("[*] 忽略手动配对异常（本次开机已配对成功）\n");
+                    long now2 = System.currentTimeMillis();
+                    if (lastSuccess > 0 && now2 - lastSuccess < 10 * 60 * 1000L) {
+                        append("[*] 忽略手动配对失败（本次开机已配对成功，无需重复配对）\n");
                     } else {
                         sp.edit().putBoolean("pair_result_ok", false)
-                                .putString("pair_result_error",
-                                        t instanceof java.net.ConnectException
-                                                ? "配对端口已失效或被关闭；请重新打开系统配对码页面，"
-                                                + "保持该页面在前台并立即重试"
-                                                : t.toString())
-                                .putLong("pair_result_time", now3).apply();
-                        append("[-] 配对异常: " + t + "\n");
+                                .putString("pair_result_error", fErr)
+                                .putLong("pair_result_time", now2).apply();
+                        append("[-] 无线调试配对失败: " + fErr + "\n");
+                        setStatus("状态：配对失败，请重试", "#D88F8F");
                     }
-                    setStatus("状态：配对失败，请查看日志", "#D88F8F");
                 }
             }
         }).start();
@@ -6758,6 +6779,7 @@ public class MainActivity extends Activity {
                 .putBoolean("pair_prompt_pending", false)
                 .apply();
         append("[*] 一键配对已准备：正在打开无线调试页面并自动配对\n");
+        sp.edit().remove("adb_pair_port").putString("adb_host", "").apply();
         openDeveloperOptions();
         Toast.makeText(this,
                 "请进入 无线调试 → 使用配对码配对设备；打开页面后会自动完成配对",
@@ -6799,6 +6821,10 @@ public class MainActivity extends Activity {
                 return;
             }
         }
+        // A pairing port from an earlier dialog is dead once that dialog
+        // closed; clear it so pairing waits for a freshly discovered port.
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .remove("adb_pair_port").putString("adb_host", "").apply();
         // Post the code-input notification immediately; discovery fills in the
         // pairing port while the user opens the system pairing page.
         PairNotifier.postCodeRequest(this);

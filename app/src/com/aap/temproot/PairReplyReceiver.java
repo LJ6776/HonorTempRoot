@@ -58,8 +58,15 @@ public class PairReplyReceiver extends BroadcastReceiver {
                         if (port <= 0 || host == null || host.isEmpty()) {
                             err = "未发现配对服务端口；请重新打开系统配对码页面并重试";
                         } else {
-                            ok = LocalAdb.pair(host, port, code.trim());
-                            if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
+                            for (int attempt = 0; attempt < 3 && !ok; attempt++) {
+                                try {
+                                    ok = LocalAdb.pair(host, port, code.trim());
+                                    if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
+                                } catch (Throwable t) {
+                                    err = t.toString();
+                                }
+                                if (!ok && attempt < 2) Thread.sleep(1500L);
+                            }
                         }
                     }
                 } catch (Throwable t) {
