@@ -396,6 +396,7 @@ public class MainActivity extends Activity {
     private boolean pairDiscoveryRunning;
     private NsdManager.DiscoveryListener connectDiscovery;
     private int connectDiscoveryGeneration;
+    private int connectDiscoveryRounds;
     private Runnable connectDiscoveryTimeout;
     private boolean connectDiscoveryRunning;
     private long lastAutoConnectPairTime;
@@ -7070,6 +7071,7 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         if (holder[0] != null) holder[0].dismiss();
                         stopPairDiscovery();
+                        connectDiscoveryRounds = 0;
                         beginConnectDiscovery();
                     }
                 });
@@ -7128,6 +7130,7 @@ public class MainActivity extends Activity {
             // library's same-host suppression and break it.
             append("[*] 配对成功，无障碍服务正在读取连接端口并连接…\n");
             setStatus("状态：配对成功，正在自动连接无线调试…", "#D8B36C");
+            connectDiscoveryRounds = 0;
             return;
         }
         append("[*] 配对成功，正在连接无线调试…\n");
@@ -7284,19 +7287,30 @@ public class MainActivity extends Activity {
         }
         connectDiscoveryTimeout = new Runnable() {
             public void run() {
-                if (discoveryGeneration == connectDiscoveryGeneration
-                        && connectDiscoveryRunning) {
-                    stopConnectDiscovery();
-                    if (LocalAdb.isConnected()) {
-                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
-                    } else {
-                        append("[-] 等待无线调试连接服务超时\n");
-                        setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
-                        if (isPairingAccessibilityEnabled()) {
-                            append("[!] 一键配对已连接过：请回到系统 设置 → 无线调试 主页并停留几秒，"
-                                    + "APP 会自动读取连接端口并连接；或点「连接无线调试」手动填写端口\n");
+                if (discoveryGeneration != connectDiscoveryGeneration
+                        || !connectDiscoveryRunning) return;
+                stopConnectDiscovery();
+                connectDiscoveryRounds++;
+                if (LocalAdb.isConnected()) {
+                    setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    return;
+                }
+                if (connectDiscoveryRounds < 4) {
+                    append("[*] 第 " + connectDiscoveryRounds
+                            + " 轮未发现连接服务，自动重试（共 4 轮）…\n");
+                    ui.postDelayed(new Runnable() {
+                        public void run() {
+                            if (!Shell.isAdb() || LocalAdb.isConnected()) return;
+                            beginConnectDiscovery();
                         }
-                    }
+                    }, 4000L);
+                    return;
+                }
+                append("[-] 等待无线调试连接服务超时\n");
+                setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
+                if (isPairingAccessibilityEnabled()) {
+                    append("[!] 请回到系统 设置 → 无线调试 主页停留几秒，"
+                            + "APP 会自动读取连接端口并连接\n");
                 }
             }
         };
@@ -7319,24 +7333,39 @@ public class MainActivity extends Activity {
     private void connectDiscovered(final String host, final int port) {
         setStatus("状态：正在连接无线调试…", "#D8B36C");
         append("[*] 发现无线调试连接服务 " + host + ":" + port + "，正在连接…\n");
+        // NSD may resolve the service to any interface address; the peer is
+        // always this phone, so also try the live wlan IP and loopback.
+        final String wlan = currentWifiIPv4();
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = false;
                 String err = "";
-                try {
-                    ok = LocalAdb.connect(host, port);
-                } catch (Throwable t) {
-                    err = t.toString();
+                String usedHost = host;
+                String[] hosts = {host};
+                if (!wlan.equals(host)) {
+                    hosts = new String[]{host, wlan, "127.0.0.1"};
+                }
+                for (String cand : hosts) {
+                    if (LocalAdb.isConnected()) { ok = true; usedHost = wlan; break; }
+                    try {
+                        LocalAdb.init(MainActivity.this);
+                        ok = LocalAdb.connect(cand, port);
+                    } catch (Throwable t) {
+                        err = t.toString();
+                    }
+                    if (ok) { usedHost = cand; break; }
+                    try { Thread.sleep(600L); } catch (Throwable ignored) {}
                 }
                 if (!ok) {
                     // Another path (accessibility port reader / last known port)
                     // may have connected while this attempt was in flight.
                     try { Thread.sleep(800L); } catch (Throwable ignored) {}
                     ok = LocalAdb.isConnected();
+                    if (ok) usedHost = wlan;
                 }
                 if (ok) {
                     getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                            .putString("adb_host", host)
+                            .putString("adb_host", usedHost)
                             .putString("adb_connect_port", String.valueOf(port))
                             .putBoolean("connect_port_auto_armed", false).apply();
                     PairNotifier.cancelAll(MainActivity.this);
