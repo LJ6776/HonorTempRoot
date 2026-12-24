@@ -1838,7 +1838,7 @@ public class MainActivity extends Activity {
             if (now - lastLocalAdbProbeTime < 30000) return false;
             lastLocalAdbProbeTime = now;
             SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-            String host = sp.getString("adb_host", "127.0.0.1");
+            String host = currentWifiIPv4();
             String portText = sp.getString("adb_connect_port", "5555");
             int port;
             try {
@@ -6685,6 +6685,13 @@ public class MainActivity extends Activity {
 
     private void startOneClickPairing() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (sp.getBoolean("connect_port_auto_armed", false)) {
+            append("[*] 配对已完成，正在自动读取连接端口并连接…\n");
+            Toast.makeText(this,
+                    "配对已完成，正在连接；请停留在系统无线调试页面",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         if (Shell.isAdb() && LocalAdb.isConnected()) {
             append("[*] 无线调试已连接，无需重复配对\n");
             setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");

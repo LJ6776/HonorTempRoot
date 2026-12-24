@@ -172,8 +172,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
                             .apply();
                 }
                 sp.edit().putLong("pair_last_success_time", lastSuccess)
-                        .putBoolean("pair_auto_armed", ok ? false
-                                : keepSuccess).apply();
+                        .putBoolean("pair_auto_armed", false).apply();
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", true)
                             .putLong("connect_port_auto_armed_time",
@@ -352,18 +351,46 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (root == null) return;
         CharSequence pkg = root.getPackageName();
         if (pkg == null || !pkg.toString().contains("settings")) return;
+        // Never tap anything on the accessibility settings page: it lists our
+        // own row ("无线调试一键配对") which contains-matches "无线调试" and a
+        // click there would toggle the service off.
+        String page = pageTextLower(root);
+        if (page.contains("无障碍") && (page.contains("一键配对")
+                || page.contains("已下载的应用"))) return;
         long now = SystemClock.elapsedRealtime();
         if (now - lastNavElapsed < 1500) return;
         lastNavElapsed = now;
-        if (clickNodeByText(root, "使用配对码配对设备")
-                || clickNodeByText(root, "Pair device with pairing code")) {
+        if (clickNodeByText(root, "使用配对码配对设备", false)
+                || clickNodeByText(root, "Pair device with pairing code", false)
+                || clickNodeByText(root, "配对码配对设备", false)) {
             return;
         }
-        clickNodeByText(root, "无线调试");
+        // The developer-options row is titled exactly "无线调试".
+        clickNodeByText(root, "无线调试", true);
     }
 
-    private boolean clickNodeByText(AccessibilityNodeInfo root, String wanted) {
-        AccessibilityNodeInfo target = findNodeByText(root, wanted.toLowerCase(), 0);
+    private String pageTextLower(AccessibilityNodeInfo root) {
+        StringBuilder sb = new StringBuilder();
+        appendTextLower(root, sb, 0);
+        String s = sb.toString();
+        return s.length() > 8000 ? s.substring(0, 8000) : s;
+    }
+
+    private void appendTextLower(AccessibilityNodeInfo node, StringBuilder sb, int depth) {
+        if (node == null || depth > 20 || sb.length() > 8000) return;
+        CharSequence text = node.getText();
+        if (text != null && text.length() > 0) {
+            sb.append(text.toString().toLowerCase()).append('\n');
+        }
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            appendTextLower(node.getChild(i), sb, depth + 1);
+        }
+    }
+
+    private boolean clickNodeByText(AccessibilityNodeInfo root, String wanted,
+                                    boolean exact) {
+        AccessibilityNodeInfo target = findNodeByText(root, wanted.toLowerCase(), 0, exact);
         if (target == null) return false;
         AccessibilityNodeInfo click = target;
         int depth = 0;
@@ -376,19 +403,22 @@ public final class PairingAccessibilityService extends AccessibilityService {
     }
 
     private AccessibilityNodeInfo findNodeByText(
-            AccessibilityNodeInfo node, String wantedLower, int depth) {
+            AccessibilityNodeInfo node, String wantedLower, int depth, boolean exact) {
         if (node == null || depth > 30) return null;
         CharSequence text = node.getText();
         if (text != null) {
             String t = text.toString().toLowerCase();
-            if (t.equals(wantedLower) || t.contains(wantedLower)) return node;
+            if (t.equals(wantedLower) || (!exact && t.contains(wantedLower))) return node;
         }
         CharSequence desc = node.getContentDescription();
-        if (desc != null && desc.toString().toLowerCase().contains(wantedLower)) return node;
+        if (desc != null) {
+            String d = desc.toString().toLowerCase();
+            if (d.equals(wantedLower) || (!exact && d.contains(wantedLower))) return node;
+        }
         int count = node.getChildCount();
         for (int i = 0; i < count; i++) {
             AccessibilityNodeInfo child = node.getChild(i);
-            AccessibilityNodeInfo hit = findNodeByText(child, wantedLower, depth + 1);
+            AccessibilityNodeInfo hit = findNodeByText(child, wantedLower, depth + 1, exact);
             if (hit != null) return hit;
         }
         return null;
