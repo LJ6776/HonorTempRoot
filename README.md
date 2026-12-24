@@ -3,11 +3,18 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.23 (115)`
+当前版本：`v2.24 (116)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## v2.24 更新：清理功能支持深度清理 /data/adb
+
+- “清理临时文件”新增“深度清理”勾选项（默认开启）：勾选并具备 root 时，同时删除 /data/adb 中的 ksud、ksu/、modules_update 和 kernelsu/sukisu 系内核模块项，以及 /data/local/tmp 下 root 所有的实验日志目录和本机镜像提取目录。
+- 基础清理扩展：内核模块（*.ko）、ksud、符号表、HyperBreak、maplesu-recovery.sh、cleanroom 日志、wacom-99491 等残留也纳入清理列表。
+- 不删除 APatch（/data/adb/ap）、LSPosed 文件和个人文件；当前开机安全标记保留，避免同一开机重复触发漏洞。
+- 无 root 时基础清理仍可执行（走 Shizuku/无线调试通道），深度清理部分会明确提示需要 root。
 
 ## v2.23 修复：配对成功仍连接失败（DHCP 换 IP 根因）
 

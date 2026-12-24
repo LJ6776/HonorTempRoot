@@ -45,6 +45,7 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
 import android.view.animation.AccelerateInterpolator;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -4531,7 +4532,7 @@ public class MainActivity extends Activity {
         LinearLayout ccard = addCard(root);
         addSection(ccard, tr("临时文件清理", "Temporary file cleanup"));
         addNote(ccard, tr(
-                "清理 /data/local/tmp 中由临时 root 产生的文件：99491/53361 工作目录、脚本、载荷缓存，以及 MagicRoot/TimerRoot 等工具残留和启动镜像转储。\n不会删除 /data/adb、KernelSU 管理器数据和个人文件；当前开机的安全标记会保留。",
+                "清理临时 root 残留：99491/53361 工作目录、脚本、载荷缓存、内核模块（*.ko）、ksud、符号表、MagicRoot/TimerRoot 残留、启动镜像转储和本机镜像提取目录；可勾选深度清理同时删除 /data/adb 的 ksud/ksu/内核模块项（需 root）。\n不会删除 APatch（/data/adb/ap）、LSPosed 文件和个人文件；当前开机的安全标记会保留。",
                 "Removes temporary-root files under /data/local/tmp: 99491/53361 work dirs, "
                         + "scripts, payload caches, MagicRoot/TimerRoot leftovers, and boot "
                         + "image dumps.\n/data/adb, manager data, and personal files are kept; "
@@ -8696,6 +8697,15 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
+        final CheckBox deepClean = new CheckBox(this);
+        deepClean.setText(tr(
+                "深度清理：同时删除 /data/adb 临时 root 残留（ksud、ksu、内核模块项，需 root）",
+                "Deep clean: also remove /data/adb temporary-root leftovers "
+                        + "(ksud, ksu, kernel module entries; root required)"));
+        deepClean.setTextColor(C_TEXT);
+        deepClean.setTextSize(12);
+        deepClean.setChecked(true);
+        content.addView(deepClean, dialogButtonParams());
         addCallout(content, tr(
                 "将清理 /data/local/tmp 中由临时 root 产生的文件。",
                 "Temporary-root files under /data/local/tmp will be removed."),
@@ -8703,35 +8713,51 @@ public class MainActivity extends Activity {
         addNote(content, tr(
                 "• 99491 / 53361 工作目录、脚本、载荷缓存\n"
                         + "• MagicRoot / TimerRoot 等工具残留目录\n"
-                        + "• 启动镜像转储文件（需要当前仍有 root 才能删除）\n\n"
-                        + "不会删除 /data/adb、KernelSU 管理器数据和你的个人文件。\n"
+                        + "• 内核模块（*.ko）、ksud、符号表、实验日志\n"
+                        + "• 启动镜像转储与本机镜像提取目录（需要 root）\n"
+                        + "• 深度清理勾选时：/data/adb 的 ksud、ksu、内核模块项（需 root）\n\n"
+                        + "不会删除 APatch（/data/adb/ap）、LSPosed 文件和个人文件。\n"
                         + "当前开机的安全标记会保留，避免同一开机内重复触发漏洞。",
                 "• 99491 / 53361 work dirs, scripts and payload caches\n"
                         + "• MagicRoot / TimerRoot and other tool leftovers\n"
-                        + "• Boot image dumps (deletion requires root)\n\n"
-                        + "This does not delete /data/adb, KernelSU manager data, or "
-                        + "personal files. The current-boot safety marker is kept."));
+                        + "• Kernel modules (*.ko), ksud, symbol tables, experiment logs\n"
+                        + "• Boot image dumps and the local device-image extraction dir "
+                        + "(root required)\n"
+                        + "• With deep clean checked: /data/adb ksud, ksu and kernel module "
+                        + "entries (root required)\n\n"
+                        + "APatch (/data/adb/ap), LSPosed files, and personal files are "
+                        + "never touched. The current-boot safety marker is kept."));
         showCardDialog("CLEANUP", tr("清理临时文件", "Clean temporary files"), "",
                 content, "", tr("清理", "Clean"), holder, new Runnable() {
                     public void run() {
-                        doCleanup();
+                        doCleanup(deepClean.isChecked());
                     }
                 }, 0.62f);
     }
 
-    private void doCleanup() {
+    private void doCleanup(final boolean deep) {
         setStatus("状态：正在清理临时文件…", "#D8B36C");
         new Thread(new Runnable() {
             public void run() {
                 try {
                     String script = Assets.extractCleanScript(MainActivity.this);
-                    String out = Shell.exec("sh '" + script.replace("'", "'\\''") + "' 2>&1");
+                    String out = Shell.exec("sh '" + script.replace("'", "'\\''") + "' "
+                            + (deep ? "--deep" : "") + " 2>&1");
                     append("\n--- 清理临时文件 ---\n" + out);
                     String su = Shell.exec("su -c id 2>&1");
                     append("[*] 清理后 root 检测: " + firstLine(su) + "\n");
                     boolean ok = out.contains("CLEAN_DONE");
-                    setStatus(ok ? "状态：临时文件清理完成" : "状态：清理未完成，请查看日志",
-                            ok ? "#A8D5BA" : "#D88F8F");
+                    String status;
+                    if (ok && deep && out.contains("DEEP_DONE")) {
+                        status = "状态：清理完成，/data/adb 临时 root 残留已删除";
+                    } else if (ok && deep && out.contains("DEEP_NEED_ROOT")) {
+                        status = "状态：基础清理完成；/data/adb 深度清理需要 root（当前无 root）";
+                    } else if (ok) {
+                        status = "状态：临时文件清理完成";
+                    } else {
+                        status = "状态：清理未完成，请查看日志";
+                    }
+                    setStatus(status, ok ? "#A8D5BA" : "#D88F8F");
                 } catch (Throwable t) {
                     append("[-] 清理异常: " + t + "\n");
                     setStatus("状态：清理失败", "#D88F8F");

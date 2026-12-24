@@ -1,9 +1,13 @@
 #!/system/bin/sh
 # Clean known temporary-root leftovers from /data/local/tmp.
-# Never touches /data/adb, KernelSU manager data or personal files.
+# With the --deep argument (and root available) it also removes KernelSU /
+# SukiSU leftovers under /data/adb: ksud, ksu/, modules_update and ksu-family
+# module entries. APatch (/data/adb/ap) and personal files are never touched.
 # Keeps the current boot's safety markers so cleanup cannot enable a second
 # exploit attempt in the same boot.
 TMP=/data/local/tmp
+DEEP=0
+[ "$1" = "--deep" ] && DEEP=1
 BOOT=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
 KEEP="$TMP/.rootclean_keep_$$"
 mkdir -p "$KEEP" 2>/dev/null
@@ -33,6 +37,7 @@ for p in \
     "$TMP/cve53361segK" \
     "$TMP/ksu_chain.sh" \
     "$TMP/hb-manager.ko" \
+    "$TMP/hb-manager-patched.ko" \
     "$TMP/ko_patch" \
     "$TMP/ksu-32767.ko" \
     "$TMP/ksud-cleanroom" \
@@ -49,15 +54,37 @@ for p in \
     "$TMP/.magicroot-98260-parked" \
     "$TMP/ksu-a13.ko" \
     "$TMP/ksu-patched.ko" \
-    "$TMP/maplog.txt" ; do
+    "$TMP/maplog.txt" \
+    "$TMP/HyperBreak" \
+    "$TMP/cleanroom.log" \
+    "$TMP/cleanroom.profile" \
+    "$TMP/maplesu-recovery.sh" \
+    "$TMP/wacom-99491" ; do
     rm -rf "$p" 2>/dev/null
 done
 rm -rf "$TMP"/honor-run-* 2>/dev/null
 rm -f "$TMP"/credchild_* "$TMP"/execprobe_* 2>/dev/null
 
-# Root-owned boot image dumps can only be removed while temporary root is active.
-if command -v su >/dev/null 2>&1; then
-    su -c 'rm -f /data/local/tmp/boot_b.img /data/local/tmp/init_boot_b.img /data/local/tmp/vendor_boot_b.img /data/local/tmp/kernel_b.bin /data/local/tmp/ramdisk_b.trim.lz4' >/dev/null 2>&1
+# Root-owned leftovers (boot image dumps, exploit job logs, extracted device
+# images, /data/adb entries) can only be removed while root is available.
+SU_BIN=""
+command -v su >/dev/null 2>&1 && SU_BIN=su
+[ -z "$SU_BIN" ] && [ -x /data/adb/ksu/bin/su ] && SU_BIN=/data/adb/ksu/bin/su
+[ -z "$SU_BIN" ] && [ -x /system/bin/su ] && SU_BIN=/system/bin/su
+
+ROOT_LEFT=""
+deep_clean() {
+    $SU_BIN -c "rm -rf /data/adb/ksu /data/adb/ksud /data/adb/modules_update \
+        /data/adb/modules/*kernelsu* /data/adb/modules/*sukisu* \
+        /data/adb/modules/*ksu* \
+        /data/local/tmp/eta /data/local/tmp/device-images-6.12.81" >/dev/null 2>&1
+}
+
+if [ -n "$SU_BIN" ]; then
+    $SU_BIN -c 'rm -f /data/local/tmp/boot_b.img /data/local/tmp/init_boot_b.img /data/local/tmp/vendor_boot_b.img /data/local/tmp/kernel_b.bin /data/local/tmp/ramdisk_b.trim.lz4' >/dev/null 2>&1
+    if [ "$DEEP" = "1" ]; then
+        deep_clean
+    fi
 fi
 rm -f "$TMP/boot_b.img" "$TMP/init_boot_b.img" "$TMP/vendor_boot_b.img" \
       "$TMP/kernel_b.bin" "$TMP/ramdisk_b.trim.lz4" 2>/dev/null
@@ -69,9 +96,24 @@ mkdir -p "$TMP/cve99491" 2>/dev/null
 rm -rf "$KEEP" 2>/dev/null
 
 echo "CLEAN_DONE"
+if [ "$DEEP" = "1" ]; then
+    LEFT=0
+    for p in /data/adb/ksu /data/adb/ksud /data/local/tmp/eta \
+             /data/local/tmp/device-images-6.12.81; do
+        [ -e "$p" ] && LEFT=1
+    done
+    if [ -z "$SU_BIN" ]; then
+        echo "DEEP_NEED_ROOT"
+    elif [ "$LEFT" = "1" ]; then
+        echo "DEEP_LEFT"
+    else
+        echo "DEEP_DONE"
+    fi
+fi
 for f in /data/local/tmp/boot_b.img /data/local/tmp/init_boot_b.img \
          /data/local/tmp/vendor_boot_b.img /data/local/tmp/kernel_b.bin \
-         /data/local/tmp/ramdisk_b.trim.lz4; do
+         /data/local/tmp/ramdisk_b.trim.lz4 /data/local/tmp/eta \
+         /data/local/tmp/device-images-6.12.81; do
     [ -e "$f" ] && echo "ROOT_ONLY_LEFT:$f"
 done
 exit 0
