@@ -113,40 +113,46 @@ public final class PairingAccessibilityService extends AccessibilityService {
             return;
         }
 
-        String host = info.host;
-        int port = info.port;
-        if (host == null || host.isEmpty() || port <= 0 || port > 65535) {
-            host = sp.getString("adb_host", "");
-            try {
-                port = Integer.parseInt(sp.getString("adb_pair_port", ""));
-            } catch (Throwable t) {
-                port = -1;
-            }
-        }
-        if (host == null || host.isEmpty() || port <= 0 || port > 65535) return;
         if (attempting) return;
 
+        // Fresh page values win over possibly stale saved prefs.
+        final String pageHost = info.host;
+        final int pagePort = info.port;
+        final String fCode = info.code;
         attempting = true;
-        sp.edit().putBoolean("pair_auto_armed", false)
-                .putString("adb_host", host)
-                .putString("adb_pair_port", String.valueOf(port))
+        sp.edit()
+                .putString("adb_host", pageHost == null ? "" : pageHost)
+                .putString("adb_pair_port",
+                        String.valueOf(pagePort <= 0 ? -1 : pagePort))
                 .apply();
 
-        final String fHost = host;
-        final int fPort = port;
-        final String fCode = info.code;
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = false;
                 String err = "";
-                try {
-                    LocalAdb.init(getApplicationContext());
-                    ok = LocalAdb.pair(fHost, fPort, fCode);
-                    if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
-                } catch (Throwable t) {
-                    err = t instanceof ConnectException
-                            ? "配对端口已失效或被关闭；请重新打开系统配对码页面"
-                            : t.toString();
+                // The pairing daemon may start listening a moment after the
+                // dialog appears, so retry instead of disarming on the first
+                // ConnectException — the code stays valid while the dialog is
+                // open.
+                for (int attempt = 0; attempt < 4 && !ok; attempt++) {
+                    String host = sp.getString("adb_host", pageHost);
+                    int port = pagePort;
+                    try {
+                        port = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
+                    } catch (Throwable ignored) {}
+                    if (port <= 0 || port > 65535) port = pagePort;
+                    try {
+                        LocalAdb.init(getApplicationContext());
+                        ok = LocalAdb.pair(host, port, fCode);
+                        if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
+                    } catch (Throwable t) {
+                        err = t instanceof ConnectException
+                                ? "配对端口尚未就绪或已失效"
+                                : t.toString();
+                    }
+                    if (!ok && attempt < 3) {
+                        try { Thread.sleep(1500L); } catch (Throwable ignored) {}
+                    }
                 }
                 long now2 = System.currentTimeMillis();
                 long lastSuccess = sp.getLong("pair_last_success_time", 0);
@@ -166,7 +172,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
                             .apply();
                 }
                 sp.edit().putLong("pair_last_success_time", lastSuccess)
-                        .apply();
+                        .putBoolean("pair_auto_armed", ok ? false
+                                : keepSuccess).apply();
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", true)
                             .putLong("connect_port_auto_armed_time",
@@ -181,7 +188,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     public void run() {
                         Toast.makeText(getApplicationContext(),
                                 finalOk
-                                        ? "配对成功，请停留在系统无线调试页面，APP 正在读取连接端口"
+                                        ? "配对成功，正在自动连接，完成后回到 APP"
                                         : "一键配对失败: " + finalErr,
                                 Toast.LENGTH_LONG).show();
                     }

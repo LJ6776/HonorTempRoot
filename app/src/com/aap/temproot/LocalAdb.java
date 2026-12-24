@@ -94,6 +94,12 @@ public final class LocalAdb {
     public static synchronized boolean connect(String host, int port) throws Exception {
         if (manager == null) return false;
         connected = false;
+        // A failed/timed-out attempt to the same host leaves the library's
+        // internal state marked, and needNoNewConnection() then makes every
+        // retry to that host return false. Clear it before (re)connecting.
+        if (!manager.isConnected()) {
+            try { manager.disconnect(); } catch (Throwable ignored) {}
+        }
         boolean ok = manager.connect(host, port);
         connected = ok;
         return ok;

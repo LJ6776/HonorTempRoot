@@ -651,6 +651,10 @@ public class MainActivity extends Activity {
     private void maybeShowPairPrompt() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         if (!sp.getBoolean("pair_prompt_pending", false)) return;
+        // The one-tap automated flow owns pairing while armed; do not steal
+        // focus with the manual dialog mid-flow.
+        if (sp.getBoolean("pair_auto_armed", false)
+                || sp.getBoolean("connect_port_auto_armed", false)) return;
         sp.edit().putBoolean("pair_prompt_pending", false).apply();
         showPairDialog();
     }
@@ -6714,12 +6718,7 @@ public class MainActivity extends Activity {
                 .putLong("pair_auto_armed_time", now)
                 .putBoolean("pair_prompt_pending", false)
                 .apply();
-        append("[*] 一键配对已准备：请打开 开发者选项 → 无线调试 → 使用配对码配对设备\n");
-        NotificationManager nm2 = getSystemService(NotificationManager.class);
-        if (nm2 == null || nm2.areNotificationsEnabled()) {
-            PairNotifier.postCodeRequest(this);
-        }
-        beginPairDiscovery();
+        append("[*] 一键配对已准备：正在打开无线调试页面并自动配对\n");
         openDeveloperOptions();
         Toast.makeText(this,
                 "请进入 无线调试 → 使用配对码配对设备；打开页面后会自动完成配对",
@@ -7083,10 +7082,17 @@ public class MainActivity extends Activity {
         if (!sp.getBoolean("pair_result_ok", false) || pairTime <= 0) return;
         if (pairTime <= lastAutoConnectPairTime) return;
         lastAutoConnectPairTime = pairTime;
-        append("[*] 配对成功，正在连接无线调试…\n");
         stopPairDiscovery();
-        // The connection port stays unchanged while wireless debugging stays on,
-        // so the last known connect port usually still works right after pairing.
+        if (sp.getBoolean("connect_port_auto_armed", false)) {
+            // The accessibility service owns this connection: it reads the
+            // fresh port from the Wireless debugging page and connects on a
+            // worker thread. Concurrent app-side connects would poison the
+            // library's same-host suppression and break it.
+            append("[*] 配对成功，无障碍服务正在读取连接端口并连接…\n");
+            setStatus("状态：配对成功，正在自动连接无线调试…", "#D8B36C");
+            return;
+        }
+        append("[*] 配对成功，正在连接无线调试…\n");
         final String host = currentWifiIPv4();
         int lastPort = -1;
         try {
