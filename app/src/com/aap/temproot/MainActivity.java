@@ -7040,9 +7040,47 @@ public class MainActivity extends Activity {
         if (!sp.getBoolean("pair_result_ok", false) || pairTime <= 0) return;
         if (pairTime <= lastAutoConnectPairTime) return;
         lastAutoConnectPairTime = pairTime;
-        append("[*] 配对成功，正在自动查找无线调试连接端口…\n");
+        append("[*] 配对成功，正在连接无线调试…\n");
         stopPairDiscovery();
-        beginConnectDiscovery();
+        // The connection port stays unchanged while wireless debugging stays on,
+        // so the last known connect port usually still works right after pairing.
+        final String host = sp.getString("adb_host", "127.0.0.1");
+        int lastPort = -1;
+        try {
+            lastPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
+        } catch (Throwable ignored) {}
+        final int port = lastPort;
+        if (port > 0 && port <= 65535) {
+            new Thread(new Runnable() {
+                public void run() {
+                    boolean ok = false;
+                    for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+                        try {
+                            Thread.sleep(attempt == 0 ? 300L : 1500L);
+                        } catch (Throwable ignored) {}
+                        try {
+                            LocalAdb.init(MainActivity.this);
+                            ok = LocalAdb.connect(host, port);
+                        } catch (Throwable ignored) {}
+                    }
+                    if (ok) {
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putBoolean("connect_port_auto_armed", false).apply();
+                        PairNotifier.cancelAll(MainActivity.this);
+                        append("[*] 无线调试已连接（上次连接端口）\n");
+                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else if (!LocalAdb.isConnected()) {
+                        ui.post(new Runnable() {
+                            public void run() {
+                                beginConnectDiscovery();
+                            }
+                        });
+                    }
+                }
+            }).start();
+        } else {
+            beginConnectDiscovery();
+        }
     }
 
     private void acquireMulticastLock() {
@@ -7202,6 +7240,12 @@ public class MainActivity extends Activity {
                     ok = LocalAdb.connect(host, port);
                 } catch (Throwable t) {
                     err = t.toString();
+                }
+                if (!ok) {
+                    // Another path (accessibility port reader / last known port)
+                    // may have connected while this attempt was in flight.
+                    try { Thread.sleep(800L); } catch (Throwable ignored) {}
+                    ok = LocalAdb.isConnected();
                 }
                 if (ok) {
                     getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()

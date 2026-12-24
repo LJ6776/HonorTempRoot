@@ -186,49 +186,60 @@ public final class PairingAccessibilityService extends AccessibilityService {
         try {
             excludePort = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
         } catch (Throwable ignored) {}
+        // The connection port usually stays unchanged while wireless debugging
+        // stays on, so try the last known connect port before reading the UI.
+        String savedHost = sp.getString("adb_host", "127.0.0.1");
+        int savedPort = -1;
+        try {
+            savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
+        } catch (Throwable ignored) {}
+        if (savedPort > 0 && savedPort != excludePort) {
+            if (tryConnect(sp, savedHost, savedPort)) return;
+        }
         PairingCodeParser.Info info = PairingCodeParser.parseConnectionPort(text, excludePort);
         if (info == null || info.host == null || info.host.isEmpty()
                 || info.port <= 0 || info.port > 65535) return;
 
         attempting = true;
-        sp.edit().putBoolean("connect_port_auto_armed", false)
-                .putString("adb_host", info.host)
+        sp.edit().putString("adb_host", info.host)
                 .putString("adb_connect_port", String.valueOf(info.port))
                 .apply();
         final String host = info.host;
         final int port = info.port;
-        new Thread(new Runnable() {
-            public void run() {
-                boolean ok = false;
-                String err = "";
-                try {
-                    LocalAdb.init(getApplicationContext());
-                    ok = LocalAdb.connect(host, port);
-                    if (!ok) err = "ADB 未接受连接";
-                } catch (Throwable t) {
-                    err = t.toString();
+        tryConnect(sp, host, port);
+    }
+
+    private boolean tryConnect(SharedPreferences sp, String host, int port) {
+        if (LocalAdb.isConnected()) {
+            sp.edit().putBoolean("connect_port_auto_armed", false).apply();
+            return true;
+        }
+        boolean ok = false;
+        for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+            try { Thread.sleep(400L); } catch (Throwable ignored) {}
+            try {
+                LocalAdb.init(getApplicationContext());
+                ok = LocalAdb.connect(host, port);
+            } catch (Throwable ignored) {}
+        }
+        if (!ok) ok = LocalAdb.isConnected();
+        if (ok) {
+            sp.edit().putBoolean("connect_port_auto_armed", false)
+                    .putLong("adb_auto_connect_time", System.currentTimeMillis())
+                    .apply();
+            main.post(new Runnable() {
+                public void run() {
+                    Toast.makeText(getApplicationContext(),
+                            "无线调试已连接，请返回 APP 提权",
+                            Toast.LENGTH_LONG).show();
                 }
-                final boolean finalOk = ok;
-                if (ok) {
-                    sp.edit().putLong("adb_auto_connect_time",
+            });
+        } else {
+            sp.edit().putBoolean("connect_port_auto_armed", true)
+                    .putLong("connect_port_auto_armed_time",
                             System.currentTimeMillis()).apply();
-                } else {
-                    sp.edit().putBoolean("connect_port_auto_armed", true)
-                            .putLong("connect_port_auto_armed_time",
-                                    System.currentTimeMillis()).apply();
-                }
-                main.post(new Runnable() {
-                    public void run() {
-                        Toast.makeText(getApplicationContext(),
-                                finalOk
-                                        ? "无线调试已连接，请返回 APP 提权"
-                                        : "读取到连接端口但连接失败；请确认无线调试仍开启",
-                                Toast.LENGTH_LONG).show();
-                        attempting = false;
-                    }
-                });
-            }
-        }).start();
+        }
+        return ok;
     }
 
     private String readActiveWindowText() {
