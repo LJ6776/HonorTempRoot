@@ -71,6 +71,30 @@ public final class PairingAccessibilityService extends AccessibilityService {
         main.postDelayed(periodicScan, SCAN_INTERVAL_MS);
     }
 
+    private static String currentWifiIPv4() {
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> ifaces =
+                    java.net.NetworkInterface.getNetworkInterfaces();
+            java.net.InetAddress first = null;
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                java.net.NetworkInterface nif = ifaces.nextElement();
+                if (nif.isLoopback() || !nif.isUp()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = nif.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress a = addrs.nextElement();
+                    if (a.isLoopbackAddress() || !(a instanceof java.net.Inet4Address)) continue;
+                    String ip = a.getHostAddress();
+                    int zone = ip.indexOf('%');
+                    if (zone > 0) ip = ip.substring(0, zone);
+                    if (nif.getName() != null && nif.getName().startsWith("wlan")) return ip;
+                    if (first == null) first = a;
+                }
+            }
+            if (first != null) return first.getHostAddress();
+        } catch (Throwable ignored) {}
+        return "127.0.0.1";
+    }
+
     private void handlePairing(SharedPreferences sp) {
         long armedAt = sp.getLong("pair_auto_armed_time", 0);
         if (armedAt > 0 && System.currentTimeMillis() - armedAt > PAIR_ARM_TIMEOUT_MS) {
@@ -188,7 +212,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
         } catch (Throwable ignored) {}
         // The connection port usually stays unchanged while wireless debugging
         // stays on, so try the last known connect port before reading the UI.
-        String savedHost = sp.getString("adb_host", "127.0.0.1");
+        String savedHost = currentWifiIPv4();
         int savedPort = -1;
         try {
             savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
@@ -201,10 +225,10 @@ public final class PairingAccessibilityService extends AccessibilityService {
                 || info.port <= 0 || info.port > 65535) return;
 
         attempting = true;
-        sp.edit().putString("adb_host", info.host)
+        final String host = currentWifiIPv4();
+        sp.edit().putString("adb_host", host)
                 .putString("adb_connect_port", String.valueOf(info.port))
                 .apply();
-        final String host = info.host;
         final int port = info.port;
         tryConnect(sp, host, port);
     }

@@ -7033,6 +7033,31 @@ public class MainActivity extends Activity {
                 content, tr("取消", "Cancel"), holder, null);
     }
 
+    /** The wireless-debugging host is always this phone; never trust a saved IP. */
+    private static String currentWifiIPv4() {
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> ifaces =
+                    java.net.NetworkInterface.getNetworkInterfaces();
+            java.net.InetAddress first = null;
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                java.net.NetworkInterface nif = ifaces.nextElement();
+                if (nif.isLoopback() || !nif.isUp()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = nif.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress a = addrs.nextElement();
+                    if (a.isLoopbackAddress() || !(a instanceof java.net.Inet4Address)) continue;
+                    String ip = a.getHostAddress();
+                    int zone = ip.indexOf('%');
+                    if (zone > 0) ip = ip.substring(0, zone);
+                    if (nif.getName() != null && nif.getName().startsWith("wlan")) return ip;
+                    if (first == null) first = a;
+                }
+            }
+            if (first != null) return first.getHostAddress();
+        } catch (Throwable ignored) {}
+        return "127.0.0.1";
+    }
+
     private void maybeAutoConnectAfterPair() {
         if (!Shell.isAdb() || LocalAdb.isConnected()) return;
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
@@ -7044,7 +7069,7 @@ public class MainActivity extends Activity {
         stopPairDiscovery();
         // The connection port stays unchanged while wireless debugging stays on,
         // so the last known connect port usually still works right after pairing.
-        final String host = sp.getString("adb_host", "127.0.0.1");
+        final String host = currentWifiIPv4();
         int lastPort = -1;
         try {
             lastPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
