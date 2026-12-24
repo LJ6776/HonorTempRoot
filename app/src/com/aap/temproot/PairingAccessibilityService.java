@@ -120,9 +120,13 @@ public final class PairingAccessibilityService extends AccessibilityService {
                             ? "配对端口已失效或被关闭；请重新打开系统配对码页面"
                             : t.toString();
                 }
+                long now2 = System.currentTimeMillis();
                 sp.edit().putBoolean("pair_result_ok", ok)
                         .putString("pair_result_error", err)
-                        .putLong("pair_result_time", System.currentTimeMillis())
+                        .putLong("pair_result_time", now2)
+                        .putLong("pair_last_success_time",
+                                ok ? now2
+                                        : sp.getLong("pair_last_success_time", 0))
                         .putBoolean("pair_prompt_pending", false)
                         .apply();
                 if (ok) {

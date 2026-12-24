@@ -580,6 +580,7 @@ public class MainActivity extends Activity {
             boolean ok = sp.getBoolean("pair_result_ok", false);
             String err = sp.getString("pair_result_error", "");
             if (ok) {
+                sp.edit().putLong("pair_last_success_time", t).apply();
                 stopPairDiscovery();
                 append("[*] 无线调试配对成功\n");
                 setStatus("状态：配对成功，请点「连接无线调试」", "#A8D5BA");
@@ -587,9 +588,14 @@ public class MainActivity extends Activity {
                         "配对成功，无需再次配对；请等待连接或使用无线调试连接端口",
                         Toast.LENGTH_LONG).show();
             } else {
-                append("[-] 无线调试配对失败"
-                        + (err == null || err.isEmpty() ? "" : ": " + err) + "\n");
-                setStatus("状态：配对失败，请重试", "#D88F8F");
+                long lastSuccess = sp.getLong("pair_last_success_time", 0);
+                if (lastSuccess > 0 && t <= lastSuccess) {
+                    append("[*] 忽略过期的配对失败结果（本次开机已配对成功）\n");
+                } else {
+                    append("[-] 无线调试配对失败"
+                            + (err == null || err.isEmpty() ? "" : ": " + err) + "\n");
+                    setStatus("状态：配对失败，请重试", "#D88F8F");
+                }
             }
             sp.edit().putLong("pair_result_seen_time", t).apply();
         }
@@ -5289,6 +5295,8 @@ public class MainActivity extends Activity {
                     if (ok) {
                         sp.edit().putBoolean("pair_result_ok", true)
                                 .putString("pair_result_error", "")
+                                .putLong("pair_last_success_time",
+                                        System.currentTimeMillis())
                                 .putLong("pair_result_time",
                                         System.currentTimeMillis()).apply();
                         append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
@@ -5299,24 +5307,34 @@ public class MainActivity extends Activity {
                             }
                         });
                     } else {
-                        sp.edit().putBoolean("pair_result_ok", false)
-                                .putString("pair_result_error",
-                                        "ADB 未接受配对（配对码或端口可能已失效）")
-                                .putLong("pair_result_time",
-                                        System.currentTimeMillis()).apply();
-                        append("[-] 无线调试配对失败\n");
-                        setStatus("状态：配对失败", "#D88F8F");
+                        long lastSuccess = sp.getLong("pair_last_success_time", 0);
+                        long now2 = System.currentTimeMillis();
+                        if (lastSuccess > 0 && now2 - lastSuccess < 10 * 60 * 1000L) {
+                            append("[*] 忽略手动配对失败（本次开机已配对成功，无需重复配对）\n");
+                        } else {
+                            sp.edit().putBoolean("pair_result_ok", false)
+                                    .putString("pair_result_error",
+                                            "ADB 未接受配对（配对码或端口可能已失效）")
+                                    .putLong("pair_result_time", now2).apply();
+                            append("[-] 无线调试配对失败\n");
+                            setStatus("状态：配对失败", "#D88F8F");
+                        }
                     }
                 } catch (Throwable t) {
-                    sp.edit().putBoolean("pair_result_ok", false)
-                            .putString("pair_result_error",
-                                    t instanceof java.net.ConnectException
-                                            ? "配对端口已失效或被关闭；请重新打开系统配对码页面，"
-                                            + "保持该页面在前台并立即重试"
-                                            : t.toString())
-                            .putLong("pair_result_time",
-                                    System.currentTimeMillis()).apply();
-                    append("[-] 配对异常: " + t + "\n");
+                    long lastSuccess = sp.getLong("pair_last_success_time", 0);
+                    long now3 = System.currentTimeMillis();
+                    if (lastSuccess > 0 && now3 - lastSuccess < 10 * 60 * 1000L) {
+                        append("[*] 忽略手动配对异常（本次开机已配对成功）\n");
+                    } else {
+                        sp.edit().putBoolean("pair_result_ok", false)
+                                .putString("pair_result_error",
+                                        t instanceof java.net.ConnectException
+                                                ? "配对端口已失效或被关闭；请重新打开系统配对码页面，"
+                                                + "保持该页面在前台并立即重试"
+                                                : t.toString())
+                                .putLong("pair_result_time", now3).apply();
+                        append("[-] 配对异常: " + t + "\n");
+                    }
                     setStatus("状态：配对失败，请查看日志", "#D88F8F");
                 }
             }

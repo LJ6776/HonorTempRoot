@@ -46,11 +46,20 @@ public class PairReplyReceiver extends BroadcastReceiver {
                             + "保持该页面在前台并立即重试"
                             : t.toString();
                 }
-                sp.edit()
-                        .putBoolean("pair_result_ok", ok)
-                        .putString("pair_result_error", err)
-                        .putLong("pair_result_time", System.currentTimeMillis())
-                        .apply();
+                long lastSuccess = sp.getLong("pair_last_success_time", 0);
+                long now = System.currentTimeMillis();
+                boolean keepSuccess = !ok && lastSuccess > 0
+                        && now - lastSuccess < 10 * 60 * 1000L;
+                if (ok) {
+                    sp.edit().putLong("pair_last_success_time", now).apply();
+                }
+                if (!keepSuccess) {
+                    sp.edit()
+                            .putBoolean("pair_result_ok", ok)
+                            .putString("pair_result_error", err)
+                            .putLong("pair_result_time", now)
+                            .apply();
+                }
                 PairNotifier.postResult(context, ok, err);
                 pending.finish();
             }
