@@ -338,6 +338,24 @@ public class MainActivity extends Activity {
 
     private TextView log, channelStatus;
     private TextView statusCardSubtitle, statusCardPill;
+    private boolean resumed;
+    private boolean wirelessStatusAnnounced;
+    private final Runnable wirelessStatusPoller = new Runnable() {
+        public void run() {
+            if (channelStatus == null || !resumed) return;
+            if (Shell.isAdb() && LocalAdb.isConnected()) {
+                stopPairDiscovery();
+                stopConnectDiscovery();
+                if (!wirelessStatusAnnounced) {
+                    wirelessStatusAnnounced = true;
+                    append("[+] 无线调试已连接\n");
+                }
+                setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                return;
+            }
+            ui.postDelayed(this, 2000L);
+        }
+    };
     private View statusProgressFill, statusProgressRest;
     private LinearLayout successHero;
     private TextView quickModelRate;
@@ -574,6 +592,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         long t = sp.getLong("pair_result_time", 0);
         if (t > lastPairResultTime) {
@@ -617,6 +636,8 @@ public class MainActivity extends Activity {
         maybeShowPairPrompt();
         maybeResumeOneClickAfterAccessibility();
         refreshIfWirelessAutoConnected();
+        wirelessStatusAnnounced = false;
+        ui.postDelayed(wirelessStatusPoller, 1500L);
         ui.postDelayed(new Runnable() {
             public void run() {
                 refreshIfWirelessAutoConnected();
@@ -633,8 +654,18 @@ public class MainActivity extends Activity {
         if (Shell.isAdb() && LocalAdb.isConnected()) {
             stopConnectDiscovery();
             stopPairDiscovery();
+            if (!wirelessStatusAnnounced) {
+                wirelessStatusAnnounced = true;
+                append("[+] 无线调试已连接\n");
+            }
             setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
         }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        resumed = false;
     }
 
     @Override
