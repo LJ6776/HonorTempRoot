@@ -232,34 +232,62 @@ public final class PairingAccessibilityService extends AccessibilityService {
         try {
             excludePort = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
         } catch (Throwable ignored) {}
-        // The connection port usually stays unchanged while wireless debugging
-        // stays on, so try the last known connect port before reading the UI.
-        String savedHost = currentWifiIPv4();
+        // Candidates: the port read from the Wireless debugging page (freshest)
+        // and the last known connect port. Both are tried on a WORKER thread:
+        // LocalAdb.connect() performs socket I/O and must never run on the
+        // main thread (NetworkOnMainThreadException made every attempt fail).
         int savedPort = -1;
         try {
             savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
         } catch (Throwable ignored) {}
-        if (savedPort > 0 && savedPort != excludePort) {
-            if (tryConnect(sp, savedHost, savedPort)) return;
-        }
+        if (savedPort == excludePort) savedPort = -1;
         PairingCodeParser.Info info = PairingCodeParser.parseConnectionPort(text, excludePort);
-        if (info == null || info.host == null || info.host.isEmpty()
-                || info.port <= 0 || info.port > 65535) return;
+        int uiPort = (info != null && info.port > 0 && info.port <= 65535)
+                ? info.port : -1;
+        if (savedPort <= 0 && uiPort <= 0) return;
+        if (attempting) return;
 
         attempting = true;
         final String host = currentWifiIPv4();
+        final int primary = uiPort > 0 ? uiPort : savedPort;
+        final int fallback = (uiPort > 0 && savedPort > 0) ? savedPort : -1;
         sp.edit().putString("adb_host", host)
-                .putString("adb_connect_port", String.valueOf(info.port))
+                .putString("adb_connect_port", String.valueOf(primary))
                 .apply();
-        final int port = info.port;
-        tryConnect(sp, host, port);
+        new Thread(new Runnable() {
+            public void run() {
+                boolean ok = tryConnect(host, primary);
+                if (!ok && fallback > 0 && fallback != primary) {
+                    ok = tryConnect(host, fallback);
+                }
+                if (!ok) ok = LocalAdb.isConnected();
+                if (ok) {
+                    sp.edit().putBoolean("connect_port_auto_armed", false)
+                            .putLong("adb_auto_connect_time", System.currentTimeMillis())
+                            .apply();
+                    main.post(new Runnable() {
+                        public void run() {
+                            Toast.makeText(getApplicationContext(),
+                                    "无线调试已连接，已为你打开 APP",
+                                    Toast.LENGTH_LONG).show();
+                            bringAppToForeground();
+                            attempting = false;
+                        }
+                    });
+                } else {
+                    // Keep the armed window open so later scans retry; no toast
+                    // spam while the user stays on the settings page.
+                    sp.edit().putBoolean("connect_port_auto_armed", true)
+                            .putLong("connect_port_auto_armed_time",
+                                    System.currentTimeMillis()).apply();
+                    attempting = false;
+                }
+            }
+        }).start();
     }
 
-    private boolean tryConnect(SharedPreferences sp, String host, int port) {
-        if (LocalAdb.isConnected()) {
-            sp.edit().putBoolean("connect_port_auto_armed", false).apply();
-            return true;
-        }
+    private boolean tryConnect(String host, int port) {
+        if (LocalAdb.isConnected()) return true;
         boolean ok = false;
         for (int attempt = 0; attempt < 2 && !ok; attempt++) {
             try { Thread.sleep(400L); } catch (Throwable ignored) {}
@@ -269,23 +297,6 @@ public final class PairingAccessibilityService extends AccessibilityService {
             } catch (Throwable ignored) {}
         }
         if (!ok) ok = LocalAdb.isConnected();
-        if (ok) {
-            sp.edit().putBoolean("connect_port_auto_armed", false)
-                    .putLong("adb_auto_connect_time", System.currentTimeMillis())
-                    .apply();
-            main.post(new Runnable() {
-                public void run() {
-                    Toast.makeText(getApplicationContext(),
-                            "无线调试已连接，已为你打开 APP",
-                            Toast.LENGTH_LONG).show();
-                    bringAppToForeground();
-                }
-            });
-        } else {
-            sp.edit().putBoolean("connect_port_auto_armed", true)
-                    .putLong("connect_port_auto_armed_time",
-                            System.currentTimeMillis()).apply();
-        }
         return ok;
     }
 
