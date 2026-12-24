@@ -1,6 +1,7 @@
 package com.aap.temproot;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -107,7 +108,10 @@ public final class PairingAccessibilityService extends AccessibilityService {
         String text = readActiveWindowText();
         if (text == null) return;
         PairingCodeParser.Info info = PairingCodeParser.parse(text);
-        if (info == null || info.code == null) return;
+        if (info == null || info.code == null) {
+            autoNavigateToPairing();
+            return;
+        }
 
         String host = info.host;
         int port = info.port;
@@ -208,6 +212,14 @@ public final class PairingAccessibilityService extends AccessibilityService {
         long armedAt = sp.getLong("connect_port_auto_armed_time", 0);
         if (armedAt > 0 && System.currentTimeMillis() - armedAt > CONNECT_ARM_TIMEOUT_MS) {
             sp.edit().putBoolean("connect_port_auto_armed", false).apply();
+            main.post(new Runnable() {
+                public void run() {
+                    Toast.makeText(getApplicationContext(),
+                            "未能自动读取连接端口，已为你打开 APP；可重试自动配对",
+                            Toast.LENGTH_LONG).show();
+                    bringAppToForeground();
+                }
+            });
             return;
         }
         if (attempting) return;
@@ -264,8 +276,9 @@ public final class PairingAccessibilityService extends AccessibilityService {
             main.post(new Runnable() {
                 public void run() {
                     Toast.makeText(getApplicationContext(),
-                            "无线调试已连接，请返回 APP 提权",
+                            "无线调试已连接，已为你打开 APP",
                             Toast.LENGTH_LONG).show();
+                    bringAppToForeground();
                 }
             });
         } else {
@@ -303,6 +316,76 @@ public final class PairingAccessibilityService extends AccessibilityService {
             AccessibilityNodeInfo child = node.getChild(i);
             if (child != null) collectText(child, texts, depth + 1);
         }
+    }
+
+
+    private static final String[] PAIRING_ROW_TEXTS = {
+            "使用配对码配对设备", "pair device with pairing code",
+            "与配对码配对设备"
+    };
+
+    /**
+     * While one-tap pairing is armed, walk the Settings UI towards the pairing
+     * dialog: on the developer-options page tap "无线调试", on the wireless
+     * debugging page tap "使用配对码配对设备". Limited to the Settings app.
+     */
+    private void autoNavigateToPairing() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        CharSequence pkg = root.getPackageName();
+        if (pkg == null || !pkg.toString().contains("settings")) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastNavElapsed < 1500) return;
+        lastNavElapsed = now;
+        if (clickNodeByText(root, "使用配对码配对设备")
+                || clickNodeByText(root, "Pair device with pairing code")) {
+            return;
+        }
+        clickNodeByText(root, "无线调试");
+    }
+
+    private boolean clickNodeByText(AccessibilityNodeInfo root, String wanted) {
+        AccessibilityNodeInfo target = findNodeByText(root, wanted.toLowerCase(), 0);
+        if (target == null) return false;
+        AccessibilityNodeInfo click = target;
+        int depth = 0;
+        while (click != null && !click.isClickable() && depth < 6) {
+            click = click.getParent();
+            depth++;
+        }
+        if (click == null) return false;
+        return click.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
+    private AccessibilityNodeInfo findNodeByText(
+            AccessibilityNodeInfo node, String wantedLower, int depth) {
+        if (node == null || depth > 30) return null;
+        CharSequence text = node.getText();
+        if (text != null) {
+            String t = text.toString().toLowerCase();
+            if (t.equals(wantedLower) || t.contains(wantedLower)) return node;
+        }
+        CharSequence desc = node.getContentDescription();
+        if (desc != null && desc.toString().toLowerCase().contains(wantedLower)) return node;
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            AccessibilityNodeInfo hit = findNodeByText(child, wantedLower, depth + 1);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private long lastNavElapsed;
+
+    private void bringAppToForeground() {
+        try {
+            Intent intent = new Intent(this, MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+        } catch (Throwable ignored) {}
     }
 
     @Override

@@ -6718,12 +6718,11 @@ public class MainActivity extends Activity {
     }
 
     private void openDeveloperOptions() {
+        // Try the wireless-debugging page first; the accessibility service can
+        // auto-tap "使用配对码配对设备" once that page is in the foreground.
         try {
-            Intent direct = new Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS");
-            if (direct.resolveActivity(getPackageManager()) != null) {
-                startActivity(direct);
-                return;
-            }
+            startActivity(new Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS"));
+            return;
         } catch (Throwable ignored) {}
         try {
             startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
