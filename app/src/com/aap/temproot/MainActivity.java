@@ -6678,6 +6678,14 @@ public class MainActivity extends Activity {
 
     private void startOneClickPairing() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (Shell.isAdb() && LocalAdb.isConnected()) {
+            append("[*] 无线调试已连接，无需重复配对\n");
+            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            Toast.makeText(this,
+                    "无线调试已连接，无需重复配对；可直接开始提权",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         long now = System.currentTimeMillis();
         if (!isPairingAccessibilityEnabled()) {
             sp.edit()

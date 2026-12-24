@@ -145,13 +145,23 @@ public final class PairingAccessibilityService extends AccessibilityService {
                             : t.toString();
                 }
                 long now2 = System.currentTimeMillis();
-                sp.edit().putBoolean("pair_result_ok", ok)
-                        .putString("pair_result_error", err)
-                        .putLong("pair_result_time", now2)
-                        .putLong("pair_last_success_time",
-                                ok ? now2
-                                        : sp.getLong("pair_last_success_time", 0))
-                        .putBoolean("pair_prompt_pending", false)
+                long lastSuccess = sp.getLong("pair_last_success_time", 0);
+                // A failed retry (e.g. the dialog already closed and the port
+                // died) must not overwrite a successful pairing recorded
+                // moments earlier.
+                boolean keepSuccess = !ok && lastSuccess > 0
+                        && now2 - lastSuccess < 10 * 60 * 1000L;
+                if (ok) {
+                    lastSuccess = now2;
+                }
+                if (!keepSuccess) {
+                    sp.edit().putBoolean("pair_result_ok", ok)
+                            .putString("pair_result_error", err)
+                            .putLong("pair_result_time", now2)
+                            .putBoolean("pair_prompt_pending", false)
+                            .apply();
+                }
+                sp.edit().putLong("pair_last_success_time", lastSuccess)
                         .apply();
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", true)
