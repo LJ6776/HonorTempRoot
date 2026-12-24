@@ -5132,9 +5132,8 @@ public class MainActivity extends Activity {
     private void updateChannelButtons() {
         if (checkBtn == null || permBtn == null) return;
         if (Shell.isAdb()) {
-            permBtn.setVisibility(View.VISIBLE);
-            checkBtn.setText(tr("配对无线调试", "Pair wireless debugging"));
-            permBtn.setText(tr("连接无线调试", "Connect wireless debugging"));
+            permBtn.setVisibility(View.GONE);
+            checkBtn.setText(tr("无线调试", "Wireless debugging"));
             if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
         } else if (Shell.isUsb()) {
             permBtn.setVisibility(View.VISIBLE);
@@ -6636,11 +6635,17 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
+        if (LocalAdb.isConnected()) {
+            addCallout(content, tr(
+                    "无线调试已连接，可直接开始提权；重新配对仅在通道断开时需要。",
+                    "Wireless debugging is connected; you can start rooting. "
+                            + "Re-pair only if the channel drops."), C_ACCENT);
+        }
         addSelectorRow(content, false,
-                tr("一键配对（无障碍，免输入配对码）",
-                        "One-tap pairing (accessibility, no code typing)"),
-                tr("自动读取系统配对页面并完成配对",
-                        "Read the system pairing page and pair automatically"),
+                tr("1. 自动配对（推荐）", "1. Auto-pair (recommended)"),
+                tr("无障碍读取系统配对页，配对后自动连接",
+                        "Accessibility reads the system pairing page, then connects "
+                                + "automatically"),
                 C_ACCENT, null, C_MUTED, "",
                 new View.OnClickListener() {
                     public void onClick(View v) {
@@ -6649,9 +6654,10 @@ public class MainActivity extends Activity {
                     }
                 });
         addSelectorRow(content, false,
-                tr("自动发现配对服务", "Auto-discover pairing service"),
-                tr("找到后在通知或 APP 中输入配对码",
-                        "Enter the code from the notification or in the app"),
+                tr("2. 通知栏输入配对码", "2. Enter code from notification"),
+                tr("自动发现配对服务，在通知栏输入 6 位配对码",
+                        "Discover the pairing service, then enter the 6-digit code "
+                                + "from the notification"),
                 C_MUTED, null, C_MUTED, "",
                 new View.OnClickListener() {
                     public void onClick(View v) {
@@ -6671,8 +6677,20 @@ public class MainActivity extends Activity {
                         showPairDialog();
                     }
                 });
-        showChoiceDialog("WIRELESS", tr("配对无线调试", "Pair wireless debugging"),
-                tr("选择配对方式", "Choose a pairing method"),
+        addSelectorRow(content, false,
+                tr("手动填写连接端口", "Enter connection port manually"),
+                tr("已配对但自动连接失败时使用；端口在无线调试主页",
+                        "Use when paired but auto-connect failed; the port is on the "
+                                + "wireless debugging screen"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showConnectDialog();
+                    }
+                });
+        showChoiceDialog("WIRELESS", tr("无线调试", "Wireless debugging"),
+                tr("选择配对 / 连接方式", "Choose a pairing / connection method"),
                 content, tr("取消", "Cancel"), holder, null);
     }
 
