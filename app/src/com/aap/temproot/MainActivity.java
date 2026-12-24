@@ -6665,30 +6665,10 @@ public class MainActivity extends Activity {
                         startNotificationPairing();
                     }
                 });
-        addSelectorRow(content, false,
-                tr("手动输入 IP / 配对端口 / 配对码",
-                        "Enter IP / pairing port / code manually"),
-                tr("使用系统无线调试里的配对信息",
-                        "Use the pairing details shown by Android"),
-                C_MUTED, null, C_MUTED, "",
-                new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (holder[0] != null) holder[0].dismiss();
-                        showPairDialog();
-                    }
-                });
-        addSelectorRow(content, false,
-                tr("手动填写连接端口", "Enter connection port manually"),
-                tr("已配对但自动连接失败时使用；端口在无线调试主页",
-                        "Use when paired but auto-connect failed; the port is on the "
-                                + "wireless debugging screen"),
-                C_MUTED, null, C_MUTED, "",
-                new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (holder[0] != null) holder[0].dismiss();
-                        showConnectDialog();
-                    }
-                });
+        addNote(content, tr(
+                "自动方式失败时，可在日志里按提示重试；配对码页面请保持在前台。",
+                "If the automatic methods fail, retry as prompted in the log; keep "
+                        + "the system pairing page in the foreground."));
         showChoiceDialog("WIRELESS", tr("无线调试", "Wireless debugging"),
                 tr("选择配对 / 连接方式", "Choose a pairing / connection method"),
                 content, tr("取消", "Cancel"), holder, null);
