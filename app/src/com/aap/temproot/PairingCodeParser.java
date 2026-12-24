@@ -92,26 +92,65 @@ final class PairingCodeParser {
         return new Info(host, port, code);
     }
 
+    private static final Pattern IPV4 = Pattern.compile(
+            "(?<!\\d)((?:\\d{1,3}\\.){3}\\d{1,3})(?!\\d)");
+    private static final Pattern LABELED_PORT = Pattern.compile(
+            "(?:端口|连接端口|port)[^0-9]{0,20}(\\d{2,5})(?!\\d)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern BARE_PORT_LINE = Pattern.compile(
+            "^\\d{2,5}$");
+
     /**
      * Reads the connection address/port from the Wireless debugging main page.
-     * Returns null while the pairing-code dialog (with a six-digit code) is open.
+     * Returns null while the pairing-code dialog (with a six-digit code) is
+     * open or when only the pairing port is visible.ROMs may render the
+     * value as one "host:port" node, or as separate IP and port rows.
      */
     static Info parseConnectionPort(String text) {
+        return parseConnectionPort(text, -1);
+    }
+
+    static Info parseConnectionPort(String text, int excludePort) {
         if (text == null || text.trim().isEmpty()) return null;
         Info pairing = parse(text);
         if (pairing != null && pairing.code != null) return null;
-        String lower = text.toLowerCase(Locale.ROOT);
-        if (!(lower.contains("无线调试") || lower.contains("wireless debugging"))) {
-            return null;
-        }
         Matcher hp = HOST_PORT.matcher(text);
-        if (!hp.find()) return null;
-        String host = hp.group(1);
-        try {
-            int port = Integer.parseInt(hp.group(2));
-            if (port > 0 && port <= 65535) return new Info(host, port, null);
-        } catch (Throwable ignored) {}
-        return null;
+        while (hp.find()) {
+            try {
+                int port = Integer.parseInt(hp.group(2));
+                if (port > 0 && port <= 65535 && port != excludePort) {
+                    return new Info(hp.group(1), port, null);
+                }
+            } catch (Throwable ignored) {}
+        }
+        // Separate rows: an IPv4 somewhere plus a labeled or bare port line.
+        String ipv4 = null;
+        Matcher ip = IPV4.matcher(text);
+        if (ip.find()) ipv4 = ip.group(1);
+        if (ipv4 == null) return null;
+        Integer port = null;
+        Matcher lp = LABELED_PORT.matcher(text);
+        if (lp.find()) {
+            try {
+                int v = Integer.parseInt(lp.group(1));
+                if (v > 0 && v <= 65535 && v != excludePort) port = v;
+            } catch (Throwable ignored) {}
+        }
+        if (port == null) {
+            for (String raw : text.split("\\r?\\n")) {
+                String line = raw.trim();
+                if (!BARE_PORT_LINE.matcher(line).matches()) continue;
+                try {
+                    int v = Integer.parseInt(line);
+                    if (v > 0 && v <= 65535 && v != excludePort) {
+                        port = v;
+                        break;
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        if (port == null) return null;
+        return new Info(ipv4, port, null);
     }
 
     private static String digits(String value) {

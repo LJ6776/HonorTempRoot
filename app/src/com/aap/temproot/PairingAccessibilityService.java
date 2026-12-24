@@ -19,43 +19,56 @@ import java.util.List;
  * Android does not expose the six-digit pairing code to ordinary apps. When
  * the user explicitly arms one-tap pairing, this service reads the system
  * pairing dialog, submits the code while that dialog is still in the
- * foreground, then closes the pairing dialog and reads the connection port
- * from the Wireless debugging main page when accessible.
+ * foreground, then closes the dialog and reads the connection port from the
+ * Wireless debugging main page.
+ *
+ * Scanning runs on accessibility events AND on a periodic timer, because
+ * some ROMs do not deliver content-changed events reliably. All reads are
+ * gated behind user-armed flags with hard timeouts.
  */
 public final class PairingAccessibilityService extends AccessibilityService {
     private static final long PAIR_ARM_TIMEOUT_MS = 5L * 60L * 1000L;
-    private static final long CONNECT_ARM_TIMEOUT_MS = 2L * 60L * 1000L;
+    private static final long CONNECT_ARM_TIMEOUT_MS = 3L * 60L * 1000L;
+    private static final long SCAN_INTERVAL_MS = 800L;
+    private static final long BACK_MIN_INTERVAL_MS = 1500L;
+
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable periodicScan = new Runnable() {
+        public void run() {
+            SharedPreferences sp = getSharedPreferences("temp_root", MODE_PRIVATE);
+            boolean pairArmed = sp.getBoolean("pair_auto_armed", false);
+            boolean connectArmed = sp.getBoolean("connect_port_auto_armed", false);
+            if (pairArmed) handlePairing(sp);
+            else if (connectArmed) scanConnectionPort(sp);
+            if (pairArmed || connectArmed) main.postDelayed(this, SCAN_INTERVAL_MS);
+        }
+    };
+    private boolean loopRunning;
     private long lastScanElapsed;
+    private long lastBackElapsed;
     private volatile boolean attempting;
 
     @Override
+    public void onServiceConnected() {
+        super.onServiceConnected();
+        startLoop();
+    }
+
+    @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        startLoop();
         if (event == null) return;
         CharSequence eventPackage = event.getPackageName();
         if (eventPackage != null && getPackageName().contentEquals(eventPackage)) return;
+        SharedPreferences sp = getSharedPreferences("temp_root", MODE_PRIVATE);
+        if (sp.getBoolean("pair_auto_armed", false)) handlePairing(sp);
+        else if (sp.getBoolean("connect_port_auto_armed", false)) scanConnectionPort(sp);
+    }
 
-        final SharedPreferences sp = getSharedPreferences("temp_root", MODE_PRIVATE);
-        boolean pairArmed = sp.getBoolean("pair_auto_armed", false);
-        boolean connectArmed = sp.getBoolean("connect_port_auto_armed", false);
-        if (!pairArmed && !connectArmed) return;
-
-        long nowElapsed = SystemClock.elapsedRealtime();
-        if (nowElapsed - lastScanElapsed < 250) return;
-        lastScanElapsed = nowElapsed;
-
-        if (pairArmed) {
-            handlePairing(sp);
-            return;
-        }
-        if (connectArmed) {
-            long armedAt = sp.getLong("connect_port_auto_armed_time", 0);
-            if (armedAt > 0 && System.currentTimeMillis() - armedAt > CONNECT_ARM_TIMEOUT_MS) {
-                sp.edit().putBoolean("connect_port_auto_armed", false).apply();
-                return;
-            }
-            scanConnectionPort(sp);
-        }
+    private synchronized void startLoop() {
+        if (loopRunning) return;
+        loopRunning = true;
+        main.postDelayed(periodicScan, SCAN_INTERVAL_MS);
     }
 
     private void handlePairing(SharedPreferences sp) {
@@ -64,6 +77,9 @@ public final class PairingAccessibilityService extends AccessibilityService {
             sp.edit().putBoolean("pair_auto_armed", false).apply();
             return;
         }
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastScanElapsed < 600) return;
+        lastScanElapsed = now;
         String text = readActiveWindowText();
         if (text == null) return;
         PairingCodeParser.Info info = PairingCodeParser.parse(text);
@@ -113,6 +129,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     sp.edit().putBoolean("connect_port_auto_armed", true)
                             .putLong("connect_port_auto_armed_time",
                                     System.currentTimeMillis()).apply();
+                    startLoop();
                 }
                 try { PairNotifier.cancelPairing(getApplicationContext()); } catch (Throwable ignored) {}
                 try { PairNotifier.postResult(getApplicationContext(), ok, err); } catch (Throwable ignored) {}
@@ -122,14 +139,14 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     public void run() {
                         Toast.makeText(getApplicationContext(),
                                 finalOk
-                                        ? "配对成功，正在读取无线调试连接端口…"
+                                        ? "配对成功，请停留在系统无线调试页面，APP 正在读取连接端口"
                                         : "一键配对失败: " + finalErr,
                                 Toast.LENGTH_LONG).show();
                     }
                 });
                 if (ok) main.postDelayed(new Runnable() {
                     public void run() {
-                        closePairingDialogAndReadPort();
+                        closePairingDialogIfNeededAndScan(sp);
                     }
                 }, 700L);
                 attempting = false;
@@ -137,29 +154,39 @@ public final class PairingAccessibilityService extends AccessibilityService {
         }).start();
     }
 
-    private void closePairingDialogAndReadPort() {
-        final SharedPreferences sp = getSharedPreferences("temp_root", MODE_PRIVATE);
-        if (!sp.getBoolean("connect_port_auto_armed", false)) return;
+    private void closePairingDialogIfNeededAndScan(SharedPreferences sp) {
         String text = readActiveWindowText();
         boolean pairingPage = text != null && PairingCodeParser.parse(text) != null;
         if (pairingPage) {
-            performGlobalAction(GLOBAL_ACTION_BACK);
-            main.postDelayed(new Runnable() {
-                public void run() {
-                    scanConnectionPort(sp);
-                }
-            }, 1000L);
-        } else {
-            scanConnectionPort(sp);
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastBackElapsed > BACK_MIN_INTERVAL_MS) {
+                lastBackElapsed = now;
+                performGlobalAction(GLOBAL_ACTION_BACK);
+            }
         }
     }
 
     private void scanConnectionPort(SharedPreferences sp) {
+        long armedAt = sp.getLong("connect_port_auto_armed_time", 0);
+        if (armedAt > 0 && System.currentTimeMillis() - armedAt > CONNECT_ARM_TIMEOUT_MS) {
+            sp.edit().putBoolean("connect_port_auto_armed", false).apply();
+            return;
+        }
+        if (attempting) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastScanElapsed < 600) return;
+        lastScanElapsed = now;
         String text = readActiveWindowText();
         if (text == null) return;
-        PairingCodeParser.Info info = PairingCodeParser.parseConnectionPort(text);
+        int excludePort = -1;
+        try {
+            excludePort = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
+        } catch (Throwable ignored) {}
+        PairingCodeParser.Info info = PairingCodeParser.parseConnectionPort(text, excludePort);
         if (info == null || info.host == null || info.host.isEmpty()
                 || info.port <= 0 || info.port > 65535) return;
+
+        attempting = true;
         sp.edit().putBoolean("connect_port_auto_armed", false)
                 .putString("adb_host", info.host)
                 .putString("adb_connect_port", String.valueOf(info.port))
@@ -177,26 +204,25 @@ public final class PairingAccessibilityService extends AccessibilityService {
                 } catch (Throwable t) {
                     err = t.toString();
                 }
+                final boolean finalOk = ok;
                 if (ok) {
                     sp.edit().putLong("adb_auto_connect_time",
                             System.currentTimeMillis()).apply();
-                    main.post(new Runnable() {
-                        public void run() {
-                            Toast.makeText(getApplicationContext(),
-                                    "无线调试已连接，请返回 APP 提权",
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    });
                 } else {
-                    final String finalErr = err;
-                    main.post(new Runnable() {
-                        public void run() {
-                            Toast.makeText(getApplicationContext(),
-                                    "读取连接端口但连接失败: " + finalErr,
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    });
+                    sp.edit().putBoolean("connect_port_auto_armed", true)
+                            .putLong("connect_port_auto_armed_time",
+                                    System.currentTimeMillis()).apply();
                 }
+                main.post(new Runnable() {
+                    public void run() {
+                        Toast.makeText(getApplicationContext(),
+                                finalOk
+                                        ? "无线调试已连接，请返回 APP 提权"
+                                        : "读取到连接端口但连接失败；请确认无线调试仍开启",
+                                Toast.LENGTH_LONG).show();
+                        attempting = false;
+                    }
+                });
             }
         }).start();
     }

@@ -2029,6 +2029,38 @@ public class MainActivity extends Activity {
         }
 
         if (!kernelMode) {
+            String currentModelCode = Build.MODEL == null ? "" : Build.MODEL.trim();
+            boolean currentModelListed = false;
+            for (String[] r : MODEL_VERSIONS) {
+                if (currentModelCode.equals(r[1]) || currentModelCode.equals(r[0])) {
+                    currentModelListed = true;
+                    break;
+                }
+            }
+            if (!currentModelListed && !currentModelCode.isEmpty()) {
+                final String release = currentKernel();
+                final String shortCode = shortCodeForRelease(release);
+                final String entryName = tr("当前设备（", "This device (")
+                        + currentModelCode + "）";
+                addSelectorRow(rows, targetModelCode != null
+                                && targetModelCode.equals(currentModelCode),
+                        entryName,
+                        tr("自动使用本机内核；未收录机型通过“适配手机”生成资料",
+                                "Uses this device's kernel; generate adaptation data via "
+                                        + "Self-adapt for unlisted models"),
+                        supportsKernel(CHAIN_99491, release)
+                                || supportsKernel(CHAIN_98260, release)
+                                || supportsKernel(CHAIN_53361, release)
+                                ? C_ACCENT : C_RED,
+                        release, C_MUTED, "",
+                        new View.OnClickListener() {
+                            public void onClick(View v) {
+                                if (holder[0] != null) holder[0].dismiss();
+                                applyKernelTarget(currentModelCode, Build.DEVICE,
+                                        shortCode, release);
+                            }
+                        });
+            }
             for (String name : names) {
                 final String modelName = name;
                 boolean selected = name.equals(targetModelName);
@@ -2161,6 +2193,23 @@ public class MainActivity extends Activity {
                 addNote(rows, tr("共支持 " + supported + " 个内核版本",
                         supported + " kernel versions supported"));
             }
+            addSection(rows, tr("研究候补（未接入）", "Research candidates (not integrated)"));
+            addNote(rows, tr(
+                    "以下为公开研究/公告中的 Linux 内核本地提权候补，均未内置载荷，"
+                            + "需单独适配移植后才能使用；仅作跟踪记录。\n"
+                            + "· CVE-2026-46242（Bad Epoll，epoll 等待队列 UAF，公开披露影响 Android GKI）\n"
+                            + "· CVE-2025-39881（kernfs poll UAF）\n"
+                            + "· CVE-2026-31431 / -43284 / -43500（Linux 内核本地提权研究）\n"
+                            + "来源：Android 安全公告与公开内核安全研究。",
+                    "Publicly documented Linux kernel LPE candidates. None of these is "
+                            + "bundled; each requires a dedicated port before use.\n"
+                            + "- CVE-2026-46242 (Bad Epoll, epoll wait-queue UAF, publicly "
+                            + "reported to affect Android GKI)\n"
+                            + "- CVE-2025-39881 (kernfs poll UAF)\n"
+                            + "- CVE-2026-31431 / -43284 / -43500 (Linux kernel local root "
+                            + "research)\n"
+                            + "Sources: Android security bulletins and public kernel "
+                            + "security research."));
             if (!viewChain.equals(selectedChain)) {
                 Button use = makeButton(tr("设为当前漏洞链",
                                 "Use this vulnerability chain"), C_ACCENT, C_ACCENT_FG);
@@ -7100,6 +7149,10 @@ public class MainActivity extends Activity {
                     } else {
                         append("[-] 等待无线调试连接服务超时\n");
                         setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
+                        if (isPairingAccessibilityEnabled()) {
+                            append("[!] 一键配对已连接过：请回到系统 设置 → 无线调试 主页并停留几秒，"
+                                    + "APP 会自动读取连接端口并连接；或点「连接无线调试」手动填写端口\n");
+                        }
                     }
                 }
             }
@@ -7135,7 +7188,8 @@ public class MainActivity extends Activity {
                 if (ok) {
                     getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                             .putString("adb_host", host)
-                            .putString("adb_connect_port", String.valueOf(port)).apply();
+                            .putString("adb_connect_port", String.valueOf(port))
+                            .putBoolean("connect_port_auto_armed", false).apply();
                     PairNotifier.cancelAll(MainActivity.this);
                     append("[*] 无线调试已连接\n");
                     setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
