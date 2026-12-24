@@ -590,8 +590,13 @@ public class MainActivity extends Activity {
                         Toast.LENGTH_LONG).show();
             } else {
                 long lastSuccess = sp.getLong("pair_last_success_time", 0);
-                if (lastSuccess > 0 && t <= lastSuccess) {
+                boolean midFlow = sp.getBoolean("pair_auto_armed", false)
+                        || sp.getBoolean("connect_port_auto_armed", false);
+                if (lastSuccess > 0 && (t <= lastSuccess
+                        || System.currentTimeMillis() - lastSuccess < 10 * 60 * 1000L)) {
                     append("[*] 忽略过期的配对失败结果（本次开机已配对成功）\n");
+                } else if (midFlow) {
+                    append("[*] 一键配对仍在进行，忽略中间失败结果\n");
                 } else {
                     append("[-] 无线调试配对失败"
                             + (err == null || err.isEmpty() ? "" : ": " + err) + "\n");
@@ -6710,6 +6715,10 @@ public class MainActivity extends Activity {
                 .putBoolean("pair_prompt_pending", false)
                 .apply();
         append("[*] 一键配对已准备：请打开 开发者选项 → 无线调试 → 使用配对码配对设备\n");
+        NotificationManager nm2 = getSystemService(NotificationManager.class);
+        if (nm2 == null || nm2.areNotificationsEnabled()) {
+            PairNotifier.postCodeRequest(this);
+        }
         beginPairDiscovery();
         openDeveloperOptions();
         Toast.makeText(this,
@@ -6752,6 +6761,9 @@ public class MainActivity extends Activity {
                 return;
             }
         }
+        // Post the code-input notification immediately; discovery fills in the
+        // pairing port while the user opens the system pairing page.
+        PairNotifier.postCodeRequest(this);
         beginPairDiscovery();
     }
 

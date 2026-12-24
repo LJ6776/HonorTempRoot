@@ -7,9 +7,19 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
-/** Receives the pairing code typed directly in the notification. */
+import java.net.ConnectException;
+
+/**
+ * Receives the pairing code typed directly in the notification.
+ *
+ * The mDNS discovery may not have resolved the pairing port yet when the user
+ * submits the code (the notification now appears before discovery finishes),
+ * so the port is re-read for up to ~20 seconds — the system pairing code stays
+ * valid for about 30 seconds.
+ */
 public class PairReplyReceiver extends BroadcastReceiver {
     static final String ACTION_PAIR_CODE = "com.aap.temproot.ACTION_PAIR_CODE";
+    private static final int PORT_WAIT_MS = 20000;
 
     @Override
     public void onReceive(final Context context, Intent intent) {
@@ -21,11 +31,6 @@ public class PairReplyReceiver extends BroadcastReceiver {
         final SharedPreferences sp =
                 context.getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         sp.edit().putBoolean("pair_prompt_pending", false).apply();
-        final String host = sp.getString("adb_host", "127.0.0.1");
-        int parsedPort = -1;
-        try { parsedPort = Integer.parseInt(sp.getString("adb_pair_port", "")); }
-        catch (Throwable ignored) {}
-        final int port = parsedPort;
         final PendingResult pending = goAsync();
 
         new Thread(new Runnable() {
@@ -33,15 +38,32 @@ public class PairReplyReceiver extends BroadcastReceiver {
                 boolean ok = false;
                 String err = "";
                 try {
-                    if (code == null || code.trim().length() != 6 || port <= 0) {
-                        err = "配对码或配对端口无效";
+                    LocalAdb.init(context);
+                    if (code == null || code.trim().length() != 6) {
+                        err = "配对码无效（需要 6 位数字）";
                     } else {
-                        LocalAdb.init(context);
-                        ok = LocalAdb.pair(host, port, code.trim());
-                        if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
+                        // Wait for discovery to resolve the CURRENT pairing port.
+                        long deadline = System.currentTimeMillis() + PORT_WAIT_MS;
+                        String host = null;
+                        int port = -1;
+                        while (System.currentTimeMillis() < deadline) {
+                            host = sp.getString("adb_host", "");
+                            String ps = sp.getString("adb_pair_port", "");
+                            try { port = Integer.parseInt(ps); } catch (Throwable t) { port = -1; }
+                            if (host != null && !host.isEmpty() && port > 0 && port <= 65535) {
+                                break;
+                            }
+                            Thread.sleep(1000L);
+                        }
+                        if (port <= 0 || host == null || host.isEmpty()) {
+                            err = "未发现配对服务端口；请重新打开系统配对码页面并重试";
+                        } else {
+                            ok = LocalAdb.pair(host, port, code.trim());
+                            if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
+                        }
                     }
                 } catch (Throwable t) {
-                    err = t instanceof java.net.ConnectException
+                    err = t instanceof ConnectException
                             ? "配对端口已失效或被关闭；请重新打开系统配对码页面，"
                             + "保持该页面在前台并立即重试"
                             : t.toString();
