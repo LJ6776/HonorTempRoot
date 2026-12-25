@@ -750,7 +750,8 @@ public class MainActivity extends Activity {
         // The one-tap automated flow owns pairing while armed; do not steal
         // focus with the manual dialog mid-flow.
         if (sp.getBoolean("pair_auto_armed", false)
-                || sp.getBoolean("connect_port_auto_armed", false)) return;
+                || sp.getBoolean("connect_port_auto_armed", false)
+                || sp.getBoolean("pair_manual_nav", false)) return;
         sp.edit().putBoolean("pair_prompt_pending", false).apply();
         showPairDialog();
     }
@@ -6864,12 +6865,25 @@ public class MainActivity extends Activity {
         }
         // A pairing port from an earlier dialog is dead once that dialog
         // closed; clear it so pairing waits for a freshly discovered port.
-        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                .remove("adb_pair_port").putString("adb_host", "").apply();
-        // Post the code-input notification immediately; discovery fills in the
-        // pairing port while the user opens the system pairing page.
-        PairNotifier.postCodeRequest(this);
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        sp.edit()
+                .remove("adb_pair_port")
+                .putString("adb_host", "")
+                .putBoolean("pair_prompt_pending", false)
+                .putBoolean("pair_auto_armed", false)
+                // Let the accessibility service navigate: developer options →
+                // Wireless debugging → "使用配对码配对设备" dialog, but do NOT
+                // auto-read/auto-pair (the user types the code in the notification).
+                .putBoolean("pair_manual_nav", true)
+                .putLong("pair_manual_nav_time", System.currentTimeMillis())
+                .apply();
+        append("[*] 通知栏配对：正在打开无线调试页面并自动点开“使用配对码配对设备”\n");
+        append("[*] 配对码页面出现后，展开通知点「输入配对码」，填入 6 位配对码即可\n");
+        // Post the code-input notification and open the system page; discovery
+        // fills in the pairing port while the dialog is being opened.
         beginPairDiscovery();
+        PairNotifier.postCodeRequest(this);
+        openDeveloperOptions();
     }
 
     @Override
@@ -6979,9 +6993,9 @@ public class MainActivity extends Activity {
                 .apply();
         PairNotifier.cancelAll(this);
         append("[*] 正在搜索无线调试配对服务…\n");
-        setStatus("状态：请打开系统配对页面，找到后回 APP 输入配对码", "#D8B36C");
+        setStatus("状态：正在打开无线调试页面，配对码页面出现后在通知栏输入", "#D8B36C");
         Toast.makeText(this,
-                "请打开 设置→开发者选项→无线调试→使用配对码配对设备",
+                "配对码页面出现后，在通知栏点「输入配对码」填入 6 位配对码",
                 Toast.LENGTH_LONG).show();
 
         pairDiscovery = new NsdManager.DiscoveryListener() {
@@ -7106,10 +7120,10 @@ public class MainActivity extends Activity {
                 .putString("adb_host", host)
                 .putString("adb_pair_port", String.valueOf(port))
                 .putBoolean("pair_prompt_pending", true).apply();
-        append("[*] 找到配对服务 " + host + ":" + port + "，等待输入配对码\n");
-        setStatus("状态：找到配对服务，回到 APP 或点通知输入配对码", "#D8B36C");
+        append("[*] 找到配对服务 " + host + ":" + port + "，等待通知栏输入配对码\n");
+        setStatus("状态：找到配对服务，请在通知栏输入配对码", "#D8B36C");
         Toast.makeText(getApplicationContext(),
-                "已找到无线调试配对服务，请回到 APP 输入 6 位配对码",
+                "已找到配对服务，请在通知栏点「输入配对码」",
                 Toast.LENGTH_LONG).show();
         PairNotifier.postCodeRequest(this);
     }

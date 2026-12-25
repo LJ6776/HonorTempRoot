@@ -80,7 +80,22 @@ public class PairReplyReceiver extends BroadcastReceiver {
                 boolean keepSuccess = !ok && lastSuccess > 0
                         && now - lastSuccess < 10 * 60 * 1000L;
                 if (ok) {
-                    sp.edit().putLong("pair_last_success_time", now).apply();
+                    lastSuccess = now;
+                    // Pairing succeeded: hand over to the connect phase. The
+                    // accessibility service closes the pairing dialog, reads
+                    // the connection port from the Wireless debugging page,
+                    // connects and then brings the APP to the foreground.
+                    sp.edit().putBoolean("connect_port_auto_armed", true)
+                            .putLong("connect_port_auto_armed_time", now)
+                            .putBoolean("pair_manual_nav", false)
+                            .putBoolean("pair_auto_armed", false)
+                            .putBoolean("pair_prompt_pending", false)
+                            .apply();
+                } else {
+                    sp.edit().putBoolean("pair_manual_nav", false).apply();
+                }
+                if (ok) {
+                    sp.edit().putLong("pair_last_success_time", lastSuccess).apply();
                 }
                 if (!keepSuccess) {
                     sp.edit()

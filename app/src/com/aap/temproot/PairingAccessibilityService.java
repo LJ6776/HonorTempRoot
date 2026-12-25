@@ -29,6 +29,7 @@ import java.util.List;
  */
 public final class PairingAccessibilityService extends AccessibilityService {
     private static final long PAIR_ARM_TIMEOUT_MS = 5L * 60L * 1000L;
+    private static final long PAIR_MANUAL_TIMEOUT_MS = 3L * 60L * 1000L;
     private static final long CONNECT_ARM_TIMEOUT_MS = 3L * 60L * 1000L;
     private static final long SCAN_INTERVAL_MS = 800L;
     private static final long BACK_MIN_INTERVAL_MS = 1500L;
@@ -38,10 +39,18 @@ public final class PairingAccessibilityService extends AccessibilityService {
         public void run() {
             SharedPreferences sp = getSharedPreferences("temp_root", MODE_PRIVATE);
             boolean pairArmed = sp.getBoolean("pair_auto_armed", false);
+            boolean manualNav = sp.getBoolean("pair_manual_nav", false);
             boolean connectArmed = sp.getBoolean("connect_port_auto_armed", false);
             if (pairArmed) handlePairing(sp);
+            else if (manualNav) navigateForManualPairing(sp);
             else if (connectArmed) scanConnectionPort(sp);
-            if (pairArmed || connectArmed) main.postDelayed(this, SCAN_INTERVAL_MS);
+            if (pairArmed || manualNav || connectArmed) {
+                main.postDelayed(this, SCAN_INTERVAL_MS);
+            } else {
+                synchronized (PairingAccessibilityService.this) {
+                    loopRunning = false;
+                }
+            }
         }
     };
     private boolean loopRunning;
@@ -68,6 +77,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (eventPackage != null && getPackageName().contentEquals(eventPackage)) return;
         SharedPreferences sp = getSharedPreferences("temp_root", MODE_PRIVATE);
         if (sp.getBoolean("pair_auto_armed", false)) handlePairing(sp);
+        else if (sp.getBoolean("pair_manual_nav", false)) navigateForManualPairing(sp);
         else if (sp.getBoolean("connect_port_auto_armed", false)) scanConnectionPort(sp);
     }
 
@@ -99,6 +109,47 @@ public final class PairingAccessibilityService extends AccessibilityService {
             if (first != null) return first.getHostAddress();
         } catch (Throwable ignored) {}
         return "127.0.0.1";
+    }
+
+    /**
+     * Manual notification pairing: walk Settings to the Wireless debugging
+     * page and tap "使用配对码配对设备" so the pairing dialog (with its code and
+     * port) appears; the user then types the 6-digit code in the notification.
+     * Never reads or auto-submits the code here.
+     */
+    private void navigateForManualPairing(SharedPreferences sp) {
+        long armedAt = sp.getLong("pair_manual_nav_time", 0);
+        if (armedAt > 0 && System.currentTimeMillis() - armedAt > PAIR_MANUAL_TIMEOUT_MS) {
+            sp.edit().putBoolean("pair_manual_nav", false).apply();
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastScanElapsed < 600) return;
+        lastScanElapsed = now;
+        if (!isSettingsOrSystemUi(activeWindowPackage())) return;
+        String text = readActiveWindowText();
+        if (text == null) return;
+        // Pairing dialog already open: leave it to the user (notification input).
+        PairingCodeParser.Info info = PairingCodeParser.parse(text);
+        if (info != null && info.code != null) return;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        String page = pageTextLower(root);
+        if (page.contains("无障碍") && (page.contains("一键配对")
+                || page.contains("已下载的应用"))) return;
+        long navNow = SystemClock.elapsedRealtime();
+        if (navNow - lastNavElapsed < 1500) return;
+        if (clickNodeByText(root, "使用配对码配对设备", false)
+                || clickNodeByText(root, "Pair device with pairing code", false)) {
+            lastNavElapsed = navNow;
+            A11yLog.log(getApplicationContext(),
+                    "手动配对：已点开“使用配对码配对设备”，请在通知栏输入配对码");
+            return;
+        }
+        if (clickNodeByText(root, "无线调试", true)) {
+            lastNavElapsed = navNow;
+            A11yLog.log(getApplicationContext(), "手动配对：已进入无线调试页面");
+        }
     }
 
     private void handlePairing(SharedPreferences sp) {
@@ -280,7 +331,19 @@ public final class PairingAccessibilityService extends AccessibilityService {
         int uiPort = (info != null && info.port >= 1024 && info.port <= 65535)
                 ? info.port : -1;
         if (settingsWindow && text != null && uiPort <= 0) {
-            navigateToWirelessDebuggingIfNeeded(text);
+            PairingCodeParser.Info pairingPage = PairingCodeParser.parse(text);
+            if (pairingPage != null && pairingPage.code != null) {
+                // The pairing dialog is still on screen after a successful
+                // pairing (auto or notification flow); close it to reveal the
+                // Wireless debugging page with the connection port.
+                long nowE = SystemClock.elapsedRealtime();
+                if (nowE - lastBackElapsed > BACK_MIN_INTERVAL_MS) {
+                    lastBackElapsed = nowE;
+                    performGlobalAction(GLOBAL_ACTION_BACK);
+                }
+            } else {
+                navigateToWirelessDebuggingIfNeeded(text);
+            }
         }
         if (uiPort <= 0 && text != null && settingsWindow
                 && now - lastNoPortLogElapsed > 6000L) {
