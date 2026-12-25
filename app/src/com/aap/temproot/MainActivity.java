@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.content.pm.PackageInfo;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -21,6 +22,10 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -498,6 +503,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         applyPalette();
         Shell.init(this);
+        registerWifiNetworkMonitor();
         Shell.setMode(getSharedPreferences("temp_root", Context.MODE_PRIVATE)
                 .getInt("channel", Shell.MODE_SHIZUKU));
         selectedChain = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
@@ -594,6 +600,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        onWifiNetworkMaybeChanged(true);
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         long t = sp.getLong("pair_result_time", 0);
         if (t > lastPairResultTime) {
@@ -692,35 +699,10 @@ public class MainActivity extends Activity {
     }
 
     private boolean isPairingAccessibilityEnabled() {
-        try {
-            String enabled = Settings.Secure.getString(getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            String full = getPackageName() + "/" + PairingAccessibilityService.class.getName();
-            String shortName = getPackageName() + "/."
-                    + PairingAccessibilityService.class.getSimpleName();
-            if (enabled != null && (enabled.contains(full) || enabled.contains(shortName))) {
-                return true;
-            }
-        } catch (Throwable ignored) {}
-        try {
-            AccessibilityManager am = (AccessibilityManager)
-                    getSystemService(Context.ACCESSIBILITY_SERVICE);
-            if (am != null) {
-                for (AccessibilityServiceInfo info : am.getEnabledAccessibilityServiceList(
-                        AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
-                    if (info.getResolveInfo() != null
-                            && info.getResolveInfo().serviceInfo != null
-                            && getPackageName().equals(
-                                    info.getResolveInfo().serviceInfo.packageName)
-                            && PairingAccessibilityService.class.getName().equals(
-                                    info.getResolveInfo().serviceInfo.name)) {
-                        return true;
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
+        // Only the AccessibilityManager list (actually bound services) is
+        // reliable on MagicOS: the settings string keeps listing a service
+        // that "restricted settings" block after an app update.
+        return isPairingA11yBound();
     }
 
     private void maybeResumeOneClickAfterAccessibility() {
@@ -733,6 +715,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterWifiNetworkMonitor();
         stopPairDiscovery();
         stopConnectDiscovery();
         try {
@@ -6738,7 +6721,8 @@ public class MainActivity extends Activity {
 
     private void startOneClickPairing() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        if (sp.getBoolean("connect_port_auto_armed", false)) {
+        if (sp.getBoolean("connect_port_auto_armed", false)
+                && isPairingA11yBound()) {
             append("[*] 配对已完成，正在自动读取连接端口并连接…\n");
             Toast.makeText(this,
                     "配对已完成，正在连接；请停留在系统无线调试页面",
@@ -7116,6 +7100,216 @@ public class MainActivity extends Activity {
                 content, tr("取消", "Cancel"), holder, null);
     }
 
+    /**
+     * MagicOS keeps the accessibility service in the enabled-services string
+     * even when "restricted settings" block it after an app update, so only
+     * the AccessibilityManager list (actually bound services) is reliable.
+     */
+    private boolean isPairingA11yBound() {
+        try {
+            AccessibilityManager am =
+                    (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+            if (am == null) return false;
+            for (AccessibilityServiceInfo info
+                    : am.getEnabledAccessibilityServiceList(
+                            AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+                if (info.getResolveInfo() == null) continue;
+                ServiceInfo si = info.getResolveInfo().serviceInfo;
+                if (si != null && getPackageName().equals(si.packageName)) return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    private ConnectivityManager wifiConnectivityManager;
+    private Network wifiActiveNetwork;
+    private String trackedWifiIp = "";
+    private volatile boolean wifiReconnectInFlight;
+    private volatile boolean wifiLostDuringSession;
+    private final ConnectivityManager.NetworkCallback wifiNetworkCallback =
+            new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network network) {
+            wifiActiveNetwork = network;
+            onWifiNetworkMaybeChanged(false);
+        }
+
+        @Override
+        public void onLinkPropertiesChanged(Network network,
+                                            android.net.LinkProperties lp) {
+            wifiActiveNetwork = network;
+            onWifiNetworkMaybeChanged(false);
+        }
+
+        @Override
+        public void onLost(Network network) {
+            if (wifiActiveNetwork != null && wifiActiveNetwork.equals(network)) {
+                wifiActiveNetwork = null;
+                boolean hadSession = false;
+                synchronized (MainActivity.this) {
+                    hadSession = LocalAdb.isConnected() || wifiLostDuringSession;
+                    if (hadSession) wifiLostDuringSession = true;
+                }
+                append("[*] WiFi 已断开\n");
+                if (Shell.isAdb() && hadSession) {
+                    LocalAdb.disconnect();
+                    setStatus("状态：WiFi 已断开，等待网络恢复后自动重连…", "#D8B36C");
+                }
+            }
+        }
+    };
+
+    private void registerWifiNetworkMonitor() {
+        try {
+            wifiConnectivityManager =
+                    (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (wifiConnectivityManager == null) return;
+            NetworkRequest request = new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .build();
+            wifiConnectivityManager.registerNetworkCallback(request, wifiNetworkCallback);
+            String ip = currentWifiIPv4();
+            trackedWifiIp = "127.0.0.1".equals(ip) ? "" : ip;
+        } catch (Throwable t) {
+            append("[-] WiFi 网络监听注册失败: " + t + "\n");
+        }
+    }
+
+    private void unregisterWifiNetworkMonitor() {
+        try {
+            if (wifiConnectivityManager != null) {
+                wifiConnectivityManager.unregisterNetworkCallback(wifiNetworkCallback);
+            }
+        } catch (Throwable ignored) {}
+        wifiConnectivityManager = null;
+    }
+
+    /**
+     * Called when a WiFi network appears or its link properties change.
+     * Reconnects when (a) wlan IPv4 changed, or (b) WiFi dropped and came
+     * back during a wireless-debugging session (same IP is common after a
+     * reconnect). Runs off the main thread while waiting for DHCP.
+     */
+    private void onWifiNetworkMaybeChanged(final boolean fromResume) {
+        if (!Shell.isAdb()) return;
+        new Thread(new Runnable() {
+            public void run() {
+                String ip = null;
+                for (int i = 0; i < 20; i++) {
+                    String cur = currentWifiIPv4();
+                    if (cur != null && !cur.isEmpty() && !"127.0.0.1".equals(cur)) {
+                        ip = cur;
+                        break;
+                    }
+                    try { Thread.sleep(500L); } catch (Throwable ignored) {}
+                }
+                if (ip == null) return;
+                final String newIp = ip;
+                String oldIp;
+                boolean lost;
+                synchronized (MainActivity.this) {
+                    oldIp = trackedWifiIp;
+                    lost = wifiLostDuringSession;
+                    if (oldIp == null || oldIp.isEmpty()) {
+                        // First observation since app start: just remember it.
+                        trackedWifiIp = newIp;
+                        wifiLostDuringSession = false;
+                        return;
+                    }
+                    if (!newIp.equals(oldIp)) {
+                        trackedWifiIp = newIp;
+                    } else if (!lost) {
+                        return;
+                    }
+                    wifiLostDuringSession = false;
+                }
+                boolean changed = oldIp != null && !oldIp.isEmpty()
+                        && !newIp.equals(oldIp);
+                if (!changed && !lost) return;
+                android.util.Log.i("WifiSwitch", "wifi ip " + oldIp + " -> " + newIp
+                        + " lost=" + lost);
+                if (changed) {
+                    append("[*] 检测到 WiFi 网络切换: " + oldIp + " → " + newIp + "\n");
+                } else {
+                    append("[*] WiFi 已恢复，正在重新连接无线调试…\n");
+                }
+                reconnectAfterWifiSwitch(newIp);
+            }
+        }).start();
+    }
+
+    private void reconnectAfterWifiSwitch(final String newIp) {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        int savedPort = -1;
+        try {
+            savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
+        } catch (Throwable ignored) {}
+        boolean hadSession = LocalAdb.isConnected()
+                || (savedPort > 0 && savedPort <= 65535)
+                || sp.getBoolean("connect_port_auto_armed", false);
+        if (!hadSession) {
+            setStatus("状态：WiFi 已切换，请连接无线调试", "#D8B36C");
+            return;
+        }
+        if (wifiReconnectInFlight) return;
+        wifiReconnectInFlight = true;
+        final int port = savedPort;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    android.util.Log.i("WifiSwitch", "reconnect to " + newIp
+                            + " port=" + port);
+                    stopPairDiscovery();
+                    stopConnectDiscovery();
+                    LocalAdb.disconnect();
+                    setStatus("状态：WiFi 已切换，正在重连无线调试…", "#D8B36C");
+                    int adbWifi = -1;
+                    try {
+                        adbWifi = Settings.Global.getInt(getContentResolver(),
+                                "adb_wifi_enabled", -1);
+                    } catch (Throwable ignored) {}
+                    if (adbWifi == 0) {
+                        append("[!] 系统无线调试开关已关闭；切换 WiFi 后请重新开启无线调试\n");
+                        setStatus("状态：无线调试已关闭，请重新开启后自动重连", "#D88F8F");
+                        return;
+                    }
+                    boolean ok = false;
+                    if (port > 0 && port <= 65535) {
+                        for (int attempt = 0; attempt < 3 && !ok; attempt++) {
+                            try {
+                                Thread.sleep(attempt == 0 ? 600L : 1500L);
+                            } catch (Throwable ignored) {}
+                            try {
+                                LocalAdb.init(MainActivity.this);
+                                ok = LocalAdb.connect(newIp, port);
+                            } catch (Throwable t) {
+                                android.util.Log.i("WifiSwitch", "connect failed: " + t);
+                            }
+                        }
+                    }
+                    if (ok) {
+                        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                .putString("adb_host", newIp)
+                                .putBoolean("connect_port_auto_armed", false).apply();
+                        append("[+] WiFi 切换后无线调试已自动重连: " + newIp
+                                + ":" + port + "\n");
+                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else {
+                        append("[*] 直接重连失败，正在搜索无线调试连接服务…\n");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                connectDiscoveryRounds = 0;
+                                beginConnectDiscovery();
+                            }
+                        });
+                    }
+                } finally {
+                    wifiReconnectInFlight = false;
+                }
+            }
+        }).start();
+    }
+
     /** The wireless-debugging host is always this phone; never trust a saved IP. */
     private static String currentWifiIPv4() {
         try {
@@ -7149,7 +7343,8 @@ public class MainActivity extends Activity {
         if (pairTime <= lastAutoConnectPairTime) return;
         lastAutoConnectPairTime = pairTime;
         stopPairDiscovery();
-        if (sp.getBoolean("connect_port_auto_armed", false)) {
+        if (sp.getBoolean("connect_port_auto_armed", false)
+                && isPairingA11yBound()) {
             // The accessibility service owns this connection: it reads the
             // fresh port from the Wireless debugging page and connects on a
             // worker thread. Concurrent app-side connects would poison the
@@ -7159,6 +7354,7 @@ public class MainActivity extends Activity {
             connectDiscoveryRounds = 0;
             return;
         }
+        sp.edit().putBoolean("connect_port_auto_armed", false).apply();
         append("[*] 配对成功，正在连接无线调试…\n");
         final String host = currentWifiIPv4();
         int lastPort = -1;
