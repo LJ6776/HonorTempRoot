@@ -378,11 +378,17 @@ public class MainActivity extends Activity {
                             heartbeatInFlight = false;
                             if (!alive) {
                                 wirelessStatusAnnounced = false;
-                                append("[-] 无线调试连接已断开，正在自动重连…\n");
-                                setStatus("状态：无线调试连接已断开，正在自动重连…", "#D8B36C");
-                                String ip = currentWifiIPv4();
-                                if (ip != null && !ip.isEmpty() && !"127.0.0.1".equals(ip)) {
-                                    reconnectAdb(ip, "状态：无线调试连接已断开，正在自动重连…", true);
+                                if (isA11yConnectOwner()) {
+                                    armA11yConnect();
+                                    append("[-] 无线调试连接已断开，等待无障碍服务读取端口重连…\n");
+                                    setStatus("状态：连接已断开，正在等待无障碍读取端口…", "#D8B36C");
+                                } else {
+                                    append("[-] 无线调试连接已断开，正在自动重连…\n");
+                                    setStatus("状态：无线调试连接已断开，正在自动重连…", "#D8B36C");
+                                    String ip = currentWifiIPv4();
+                                    if (ip != null && !ip.isEmpty() && !"127.0.0.1".equals(ip)) {
+                                        reconnectAdb(ip, "状态：无线调试连接已断开，正在自动重连…", true);
+                                    }
                                 }
                             }
                         }
@@ -391,11 +397,17 @@ public class MainActivity extends Activity {
             } else {
                 if (wirelessStatusAnnounced) {
                     wirelessStatusAnnounced = false;
-                    append("[-] 无线调试连接已断开，正在自动重连…\n");
-                    setStatus("状态：无线调试连接已断开，正在自动重连…", "#D8B36C");
-                    String ip = currentWifiIPv4();
-                    if (ip != null && !ip.isEmpty() && !"127.0.0.1".equals(ip)) {
-                        reconnectAdb(ip, "状态：无线调试连接已断开，正在自动重连…", true);
+                    if (isA11yConnectOwner()) {
+                        armA11yConnect();
+                        append("[-] 无线调试连接已断开，等待无障碍服务读取端口重连…\n");
+                        setStatus("状态：连接已断开，正在等待无障碍读取端口…", "#D8B36C");
+                    } else {
+                        append("[-] 无线调试连接已断开，正在自动重连…\n");
+                        setStatus("状态：无线调试连接已断开，正在自动重连…", "#D8B36C");
+                        String ip = currentWifiIPv4();
+                        if (ip != null && !ip.isEmpty() && !"127.0.0.1".equals(ip)) {
+                            reconnectAdb(ip, "状态：无线调试连接已断开，正在自动重连…", true);
+                        }
                     }
                 }
                 SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
@@ -7367,6 +7379,13 @@ public class MainActivity extends Activity {
                         append("[+] 无线调试已自动重连: " + newIp
                                 + ":" + port + "\n");
                         setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else if (isPairingA11yBound()) {
+                        // A11y can read the fresh port from the Wireless
+                        // debugging page; do not fall back to mDNS discovery
+                        // when pairing already succeeded.
+                        armA11yConnect();
+                        append("[*] 直接重连失败，正在等待无障碍服务读取连接端口…\n");
+                        setStatus("状态：正在等待无障碍读取无线调试端口…", "#D8B36C");
                     } else {
                         append("[*] 直接重连失败，正在搜索无线调试连接服务…\n");
                         ui.post(new Runnable() {
@@ -7430,6 +7449,20 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** True when the accessibility service is bound and owns the connect phase. */
+    private boolean isA11yConnectOwner() {
+        if (!Shell.isAdb() || !isPairingA11yBound()) return false;
+        return getSharedPreferences("temp_root", Context.MODE_PRIVATE)
+                .getBoolean("connect_port_auto_armed", false);
+    }
+
+    private void armA11yConnect() {
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putBoolean("connect_port_auto_armed", true)
+                .putLong("connect_port_auto_armed_time", System.currentTimeMillis())
+                .apply();
+    }
+
     /** The wireless-debugging host is always this phone; never trust a saved IP. */
     private static String currentWifiIPv4() {
         try {
@@ -7463,12 +7496,15 @@ public class MainActivity extends Activity {
         if (pairTime <= lastAutoConnectPairTime) return;
         lastAutoConnectPairTime = pairTime;
         stopPairDiscovery();
-        if (sp.getBoolean("connect_port_auto_armed", false)
-                && isPairingA11yBound()) {
-            // The accessibility service owns this connection: it reads the
-            // fresh port from the Wireless debugging page and connects on a
-            // worker thread. Concurrent app-side connects would poison the
-            // library's same-host suppression and break it.
+        if (isPairingA11yBound()) {
+            // The accessibility service owns this connection (auto pairing or
+            // notification pairing): it reads the fresh port from the Wireless
+            // debugging page and connects on a worker thread. Never fall back
+            // to old ports / mDNS discovery here — that made a successful
+            // manual pairing immediately start "搜索无线调试连接服务".
+            if (!sp.getBoolean("connect_port_auto_armed", false)) {
+                armA11yConnect();
+            }
             append("[*] 配对成功，无障碍服务正在读取连接端口并连接…\n");
             setStatus("状态：配对成功，正在自动连接无线调试…", "#D8B36C");
             connectDiscoveryRounds = 0;
