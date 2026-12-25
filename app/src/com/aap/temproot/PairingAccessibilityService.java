@@ -48,6 +48,11 @@ public final class PairingAccessibilityService extends AccessibilityService {
     private long lastScanElapsed;
     private long lastBackElapsed;
     private volatile boolean attempting;
+    private int lastAttemptPort = -1;
+    private long lastAttemptElapsed;
+    private long lastNoPortLogElapsed;
+    private long lastAttemptLogElapsed;
+    private int lastLoggedPort = -1;
 
     @Override
     public void onServiceConnected() {
@@ -107,6 +112,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
         lastScanElapsed = now;
         String text = readActiveWindowText();
         if (text == null) return;
+        if (!isSettingsOrSystemUi(activeWindowPackage())) return;
         PairingCodeParser.Info info = PairingCodeParser.parse(text);
         if (info == null || info.code == null) {
             autoNavigateToPairing();
@@ -251,38 +257,63 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (now - lastScanElapsed < 600) return;
         lastScanElapsed = now;
         String text = readActiveWindowText();
+        String activePkg = activeWindowPackage();
+        boolean settingsWindow = isSettingsOrSystemUi(activePkg);
         // text == null means our own APP (or another app) is in front: the
         // Wireless debugging page cannot be read, but the last known connect
-        // port can still be tried on a worker thread.
+        // port can still be tried on a worker thread. Foreign app text must
+        // never be parsed (it produced bogus ports like 192 from home-screen
+        // text and violated the service's stated settings-only scope).
         int excludePort = -1;
         try {
             excludePort = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
         } catch (Throwable ignored) {}
-        // Candidates: the port read from the Wireless debugging page (freshest)
-        // and the last known connect port. Both are tried on a WORKER thread:
-        // LocalAdb.connect() performs socket I/O and must never run on the
-        // main thread (NetworkOnMainThreadException made every attempt fail).
         int savedPort = -1;
         try {
             savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
         } catch (Throwable ignored) {}
-        if (savedPort == excludePort) savedPort = -1;
-        PairingCodeParser.Info info = text == null ? null
-                : PairingCodeParser.parseConnectionPort(text, excludePort);
-        int uiPort = (info != null && info.port > 0 && info.port <= 65535)
+        if (savedPort < 1024 || savedPort > 65535 || savedPort == excludePort) {
+            savedPort = -1;
+        }
+        PairingCodeParser.Info info = (text != null && settingsWindow)
+                ? PairingCodeParser.parseConnectionPort(text, excludePort) : null;
+        int uiPort = (info != null && info.port >= 1024 && info.port <= 65535)
                 ? info.port : -1;
+        if (settingsWindow && text != null && uiPort <= 0) {
+            navigateToWirelessDebuggingIfNeeded(text);
+        }
+        if (uiPort <= 0 && text != null && settingsWindow
+                && now - lastNoPortLogElapsed > 6000L) {
+            lastNoPortLogElapsed = now;
+            String snip = text.replace('\n', '|');
+            if (snip.length() > 260) snip = snip.substring(0, 260);
+            A11yLog.log(getApplicationContext(), "未解析到连接端口，页面文本: " + snip);
+        }
         if (savedPort <= 0 && uiPort <= 0) return;
-        if (attempting) return;
 
-        attempting = true;
         final String host = currentWifiIPv4();
         final int primary = uiPort > 0 ? uiPort : savedPort;
         final int fallback = (uiPort > 0 && savedPort > 0) ? savedPort : -1;
-        sp.edit().putString("adb_host", host)
-                .putString("adb_connect_port", String.valueOf(primary))
-                .apply();
-        A11yLog.log(getApplicationContext(), "扫描连接端口: 页面=" + uiPort
-                + " 上次=" + savedPort + " 尝试=" + primary);
+        // Throttle repeated attempts against the same port: a wrong cached port
+        // used to be retried on every scan, flooding the log and the ADB stack
+        // with doomed TLS handshakes.
+        if (primary == lastAttemptPort && now - lastAttemptElapsed < 4000L) return;
+
+        attempting = true;
+        lastAttemptPort = primary;
+        lastAttemptElapsed = now;
+        // Do not persist the scanned port yet: only a port that actually
+        // connected is saved (a stale pairing/foreign port must not overwrite
+        // a known-good one).
+        if (uiPort > 0) {
+            sp.edit().putString("adb_host", host).apply();
+        }
+        if (primary != lastLoggedPort || now - lastAttemptLogElapsed > 10000L) {
+            lastLoggedPort = primary;
+            lastAttemptLogElapsed = now;
+            A11yLog.log(getApplicationContext(), "扫描连接端口: 页面=" + uiPort
+                    + " 上次=" + savedPort + " 尝试=" + primary);
+        }
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = tryConnect(host, primary);
@@ -290,10 +321,17 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     ok = tryConnect(host, fallback);
                 }
                 if (!ok) ok = LocalAdb.isConnected();
-                A11yLog.log(getApplicationContext(), (ok ? "连接成功 " : "连接失败 ")
-                        + host + ":" + primary);
+                long done = SystemClock.elapsedRealtime();
+                lastAttemptElapsed = done;
+                if (primary != lastLoggedPort || ok
+                        || done - lastAttemptLogElapsed > 10000L) {
+                    lastAttemptLogElapsed = done;
+                    A11yLog.log(getApplicationContext(), (ok ? "连接成功 " : "连接失败 ")
+                            + host + ":" + primary);
+                }
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", false)
+                            .putString("adb_connect_port", String.valueOf(primary))
                             .putLong("adb_auto_connect_time", System.currentTimeMillis())
                             .apply();
                     main.post(new Runnable() {
@@ -329,6 +367,43 @@ public final class PairingAccessibilityService extends AccessibilityService {
         }
         if (!ok) ok = LocalAdb.isConnected();
         return ok;
+    }
+
+    private String activeWindowPackage() {
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return null;
+            CharSequence pkg = root.getPackageName();
+            return pkg == null ? null : pkg.toString();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static boolean isSettingsOrSystemUi(String pkg) {
+        return pkg != null && (pkg.contains("settings") || pkg.contains("systemui"));
+    }
+
+    /**
+     * In the connect phase, if a Settings page (e.g. Developer options) is in
+     * front but the Wireless debugging page with IP:port is not, tap the
+     * exact "无线调试" row to reach it. Never acts on non-Settings windows or
+     * the accessibility settings page.
+     */
+    private void navigateToWirelessDebuggingIfNeeded(String text) {
+        if (text.contains("IP 地址和端口") || text.contains("IP address")) return;
+        if (!text.contains("无线调试")) return;
+        if (text.contains("使用配对码配对设备")
+                || text.contains("Pair device with pairing code")) return;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        String page = pageTextLower(root);
+        if (page.contains("无障碍") && (page.contains("一键配对")
+                || page.contains("已下载的应用"))) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastNavElapsed < 1500) return;
+        lastNavElapsed = now;
+        clickNodeByText(root, "无线调试", true);
     }
 
     private String readActiveWindowText() {

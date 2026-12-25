@@ -7302,6 +7302,7 @@ public class MainActivity extends Activity {
         try {
             savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
         } catch (Throwable ignored) {}
+        if (savedPort < 1024 || savedPort > 65535) savedPort = -1;
         boolean hadSession = force || LocalAdb.isConnected()
                 || (savedPort > 0 && savedPort <= 65535)
                 || sp.getBoolean("connect_port_auto_armed", false);
@@ -7466,6 +7467,7 @@ public class MainActivity extends Activity {
         try {
             lastPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
         } catch (Throwable ignored) {}
+        if (lastPort < 1024 || lastPort > 65535) lastPort = -1;
         final int port = lastPort;
         if (port > 0 && port <= 65535) {
             new Thread(new Runnable() {

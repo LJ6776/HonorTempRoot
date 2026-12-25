@@ -94,9 +94,15 @@ final class PairingCodeParser {
 
     private static final Pattern IPV4 = Pattern.compile(
             "(?<!\\d)((?:\\d{1,3}\\.){3}\\d{1,3})(?!\\d)");
+    private static final Pattern HOST_PORT_RELAXED = Pattern.compile(
+            "(?<!\\d)((?:\\d{1,3}\\.){3}\\d{1,3})\\s*[:：]\\s*(\\d{2,5})(?![\\d.])");
+    // Must not match an octet of an IPv4 address (the old pattern turned
+    // "192.168.5.24" into port 192 when the IP and port were separate rows).
     private static final Pattern LABELED_PORT = Pattern.compile(
-            "(?:端口|连接端口|port)[^0-9]{0,20}(\\d{2,5})(?!\\d)",
+            "(?:连接端口|端口|port)[^0-9]{0,20}(?<![\\d.])(\\d{2,5})(?![\\d.])",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern PORT_TOKEN = Pattern.compile(
+            "(?<![\\d.])(\\d{2,5})(?![\\d.])");
     private static final Pattern BARE_PORT_LINE = Pattern.compile(
             "^\\d{2,5}$");
 
@@ -110,47 +116,60 @@ final class PairingCodeParser {
         return parseConnectionPort(text, -1);
     }
 
+    private static int validPort(String value, int excludePort) {
+        try {
+            int v = Integer.parseInt(value.trim());
+            // Android ephemeral debugging ports are always >= 1024; this also
+            // rejects stray IPv4 octets such as 192/168/5/24.
+            if (v < 1024 || v > 65535 || v == excludePort) return -1;
+            return v;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
     static Info parseConnectionPort(String text, int excludePort) {
         if (text == null || text.trim().isEmpty()) return null;
         Info pairing = parse(text);
         if (pairing != null && pairing.code != null) return null;
-        Matcher hp = HOST_PORT.matcher(text);
-        while (hp.find()) {
-            try {
-                int port = Integer.parseInt(hp.group(2));
-                if (port > 0 && port <= 65535 && port != excludePort) {
-                    return new Info(hp.group(1), port, null);
-                }
-            } catch (Throwable ignored) {}
+        for (Pattern pat : new Pattern[]{HOST_PORT, HOST_PORT_RELAXED}) {
+            Matcher hp = pat.matcher(text);
+            while (hp.find()) {
+                int port = validPort(hp.group(2), excludePort);
+                if (port > 0) return new Info(hp.group(1), port, null);
+            }
         }
         // Separate rows: an IPv4 somewhere plus a labeled or bare port line.
         String ipv4 = null;
         Matcher ip = IPV4.matcher(text);
         if (ip.find()) ipv4 = ip.group(1);
         if (ipv4 == null) return null;
-        Integer port = null;
         Matcher lp = LABELED_PORT.matcher(text);
-        if (lp.find()) {
-            try {
-                int v = Integer.parseInt(lp.group(1));
-                if (v > 0 && v <= 65535 && v != excludePort) port = v;
-            } catch (Throwable ignored) {}
+        while (lp.find()) {
+            int v = validPort(lp.group(1), excludePort);
+            if (v > 0) return new Info(ipv4, v, null);
         }
-        if (port == null) {
-            for (String raw : text.split("\\r?\\n")) {
-                String line = raw.trim();
-                if (!BARE_PORT_LINE.matcher(line).matches()) continue;
-                try {
-                    int v = Integer.parseInt(line);
-                    if (v > 0 && v <= 65535 && v != excludePort) {
-                        port = v;
-                        break;
-                    }
-                } catch (Throwable ignored) {}
+        for (String raw : text.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (!BARE_PORT_LINE.matcher(line).matches()) continue;
+            int v = validPort(line, excludePort);
+            if (v > 0) return new Info(ipv4, v, null);
+        }
+        // The port may be shown on the line right after the IPv4 value with
+        // extra text around it (e.g. "36363 (点击复制)").
+        String[] lines = text.split("\\r?\\n");
+        for (int i = 0; i < lines.length; i++) {
+            if (!lines[i].contains(ipv4)) continue;
+            for (int j = i; j < Math.min(i + 3, lines.length); j++) {
+                Matcher tok = PORT_TOKEN.matcher(lines[j]);
+                while (tok.find()) {
+                    int v = validPort(tok.group(1), excludePort);
+                    if (v > 0) return new Info(ipv4, v, null);
+                }
             }
+            break;
         }
-        if (port == null) return null;
-        return new Info(ipv4, port, null);
+        return null;
     }
 
     private static String digits(String value) {
