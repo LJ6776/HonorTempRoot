@@ -55,8 +55,8 @@ public class PairReplyReceiver extends BroadcastReceiver {
                             }
                             Thread.sleep(1000L);
                         }
-                        if (port <= 0 || host == null || host.isEmpty()) {
-                            err = "未发现配对服务端口；请重新打开系统配对码页面并重试";
+                        if (port <= 0 || port > 65535 || host == null || host.isEmpty()) {
+                            err = "未发现有效的配对服务端口；请重新打开系统配对码页面并重试";
                         } else {
                             for (int attempt = 0; attempt < 3 && !ok; attempt++) {
                                 try {

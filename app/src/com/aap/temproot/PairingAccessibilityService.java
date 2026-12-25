@@ -112,6 +112,13 @@ public final class PairingAccessibilityService extends AccessibilityService {
             autoNavigateToPairing();
             return;
         }
+        if (info.port <= 0 || info.port > 65535) {
+            // The dialog sometimes renders the code before the port; wait for
+            // the next scan instead of calling pair() with port -1.
+            A11yLog.log(getApplicationContext(),
+                    "配对页已显示配对码但端口未就绪，等待下一次扫描");
+            return;
+        }
 
         if (attempting) return;
 
@@ -141,6 +148,14 @@ public final class PairingAccessibilityService extends AccessibilityService {
                         port = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
                     } catch (Throwable ignored) {}
                     if (port <= 0 || port > 65535) port = pagePort;
+                    if (port <= 0 || port > 65535) {
+                        err = "配对端口尚未就绪";
+                        if (attempt < 3) {
+                            try { Thread.sleep(800L); } catch (Throwable ignored) {}
+                            continue;
+                        }
+                        break;
+                    }
                     try {
                         LocalAdb.init(getApplicationContext());
                         ok = LocalAdb.pair(host, port, fCode);
