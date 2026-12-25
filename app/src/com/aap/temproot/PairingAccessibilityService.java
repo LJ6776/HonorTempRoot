@@ -380,8 +380,20 @@ public final class PairingAccessibilityService extends AccessibilityService {
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = tryConnect(host, primary);
+                int okPort = primary;
                 if (!ok && fallback > 0 && fallback != primary) {
                     ok = tryConnect(host, fallback);
+                    if (ok) okPort = fallback;
+                }
+                // Fallback to adbd's legacy 5555 listener (reliable right after
+                // a WiFi switch when wireless debugging's port changed).
+                if (!ok) {
+                    ok = tryConnect(host, 5555);
+                    if (ok) okPort = 5555;
+                }
+                if (!ok) {
+                    ok = tryConnect("127.0.0.1", 5555);
+                    if (ok) okPort = 5555;
                 }
                 if (!ok) ok = LocalAdb.isConnected();
                 long done = SystemClock.elapsedRealtime();
@@ -390,11 +402,11 @@ public final class PairingAccessibilityService extends AccessibilityService {
                         || done - lastAttemptLogElapsed > 10000L) {
                     lastAttemptLogElapsed = done;
                     A11yLog.log(getApplicationContext(), (ok ? "连接成功 " : "连接失败 ")
-                            + host + ":" + primary);
+                            + host + ":" + okPort);
                 }
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", false)
-                            .putString("adb_connect_port", String.valueOf(primary))
+                            .putString("adb_connect_port", String.valueOf(okPort))
                             .putLong("adb_auto_connect_time", System.currentTimeMillis())
                             .apply();
                     main.post(new Runnable() {
