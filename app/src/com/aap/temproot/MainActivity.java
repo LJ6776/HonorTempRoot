@@ -345,18 +345,72 @@ public class MainActivity extends Activity {
     private TextView statusCardSubtitle, statusCardPill;
     private boolean resumed;
     private boolean wirelessStatusAnnounced;
+    private volatile boolean heartbeatInFlight;
+    private long lastHeartbeatElapsed;
+    private long lastA11yReopenElapsed;
+    private int a11yReopenCount;
     private final Runnable wirelessStatusPoller = new Runnable() {
         public void run() {
             if (channelStatus == null || !resumed) return;
-            if (Shell.isAdb() && LocalAdb.isConnected()) {
+            syncA11yLogs();
+            boolean connected = Shell.isAdb() && LocalAdb.isConnected();
+            if (connected) {
                 stopPairDiscovery();
                 stopConnectDiscovery();
+                a11yReopenCount = 0;
                 if (!wirelessStatusAnnounced) {
                     wirelessStatusAnnounced = true;
                     append("[+] 无线调试已连接\n");
                 }
-                setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
-                return;
+                boolean idle = runBtn == null || runBtn.isEnabled();
+                if (idle) {
+                    setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                }
+                long nowE = SystemClock.elapsedRealtime();
+                if (idle && !heartbeatInFlight && !wifiReconnectInFlight
+                        && nowE - lastHeartbeatElapsed >= 4000L) {
+                    lastHeartbeatElapsed = nowE;
+                    heartbeatInFlight = true;
+                    new Thread(new Runnable() {
+                        public void run() {
+                            boolean alive = false;
+                            try { alive = LocalAdb.probeAlive(); } catch (Throwable ignored) {}
+                            heartbeatInFlight = false;
+                            if (!alive) {
+                                wirelessStatusAnnounced = false;
+                                append("[-] 无线调试连接已断开，正在自动重连…\n");
+                                setStatus("状态：无线调试连接已断开，正在自动重连…", "#D8B36C");
+                                String ip = currentWifiIPv4();
+                                if (ip != null && !ip.isEmpty() && !"127.0.0.1".equals(ip)) {
+                                    reconnectAdb(ip, "状态：无线调试连接已断开，正在自动重连…", true);
+                                }
+                            }
+                        }
+                    }).start();
+                }
+            } else {
+                if (wirelessStatusAnnounced) {
+                    wirelessStatusAnnounced = false;
+                    append("[-] 无线调试连接已断开，正在自动重连…\n");
+                    setStatus("状态：无线调试连接已断开，正在自动重连…", "#D8B36C");
+                    String ip = currentWifiIPv4();
+                    if (ip != null && !ip.isEmpty() && !"127.0.0.1".equals(ip)) {
+                        reconnectAdb(ip, "状态：无线调试连接已断开，正在自动重连…", true);
+                    }
+                }
+                SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+                boolean a11yArmed = Shell.isAdb() && isPairingA11yBound()
+                        && sp.getBoolean("connect_port_auto_armed", false);
+                boolean idle = runBtn == null || runBtn.isEnabled();
+                if (a11yArmed && idle) {
+                    long nowE = SystemClock.elapsedRealtime();
+                    if (nowE - lastA11yReopenElapsed > 8000L && a11yReopenCount < 3) {
+                        lastA11yReopenElapsed = nowE;
+                        a11yReopenCount++;
+                        append("[*] 正在打开无线调试页面以便无障碍读取连接端口…\n");
+                        openDeveloperOptions();
+                    }
+                }
             }
             ui.postDelayed(this, 2000L);
         }
@@ -600,6 +654,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        a11yReopenCount = 0;
+        lastA11yReopenElapsed = SystemClock.elapsedRealtime();
+        syncA11yLogs();
         onWifiNetworkMaybeChanged(true);
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         long t = sp.getLong("pair_result_time", 0);
@@ -7233,22 +7290,23 @@ public class MainActivity extends Activity {
                 } else {
                     append("[*] WiFi 已恢复，正在重新连接无线调试…\n");
                 }
-                reconnectAfterWifiSwitch(newIp);
+                reconnectAdb(newIp, "状态：WiFi 已切换，正在重连无线调试…", false);
             }
         }).start();
     }
 
-    private void reconnectAfterWifiSwitch(final String newIp) {
+    private void reconnectAdb(final String newIp, final String statusText,
+                              final boolean force) {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         int savedPort = -1;
         try {
             savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
         } catch (Throwable ignored) {}
-        boolean hadSession = LocalAdb.isConnected()
+        boolean hadSession = force || LocalAdb.isConnected()
                 || (savedPort > 0 && savedPort <= 65535)
                 || sp.getBoolean("connect_port_auto_armed", false);
         if (!hadSession) {
-            setStatus("状态：WiFi 已切换，请连接无线调试", "#D8B36C");
+            setStatus(statusText, "#D8B36C");
             return;
         }
         if (wifiReconnectInFlight) return;
@@ -7262,7 +7320,7 @@ public class MainActivity extends Activity {
                     stopPairDiscovery();
                     stopConnectDiscovery();
                     LocalAdb.disconnect();
-                    setStatus("状态：WiFi 已切换，正在重连无线调试…", "#D8B36C");
+                    setStatus(statusText, "#D8B36C");
                     int adbWifi = -1;
                     try {
                         adbWifi = Settings.Global.getInt(getContentResolver(),
@@ -7291,7 +7349,7 @@ public class MainActivity extends Activity {
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                                 .putString("adb_host", newIp)
                                 .putBoolean("connect_port_auto_armed", false).apply();
-                        append("[+] WiFi 切换后无线调试已自动重连: " + newIp
+                        append("[+] 无线调试已自动重连: " + newIp
                                 + ":" + port + "\n");
                         setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
                     } else {
@@ -7308,6 +7366,53 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    private void syncA11yLogs() {
+        try {
+            SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+            long seq = sp.getLong("a11y_log_seq", 0);
+            long printed = sp.getLong("a11y_log_printed", 0);
+            if (seq <= printed) return;
+            StringBuilder sb = new StringBuilder();
+            long from = Math.max(printed + 1, seq - 40 + 1);
+            for (long i = from; i <= seq; i++) {
+                String m = sp.getString("a11y_log_" + i, null);
+                if (m != null) sb.append("[无障碍] ").append(m).append("\n");
+            }
+            sp.edit().putLong("a11y_log_printed", seq).apply();
+            if (sb.length() > 0) append(sb.toString());
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Called on the worker thread at the start of doRun(). The cached connected
+     * flag can be stale after a silent TCP drop; verify with a real shell
+     * command and try to reconnect before giving up.
+     */
+    private boolean ensureWirelessAliveForRun() {
+        try {
+            if (LocalAdb.isConnected() && LocalAdb.probeAlive()) return true;
+        } catch (Throwable ignored) {}
+        if (LocalAdb.isConnected()) {
+            append("[-] 无线调试连接已失效，正在重新连接…\n");
+            LocalAdb.disconnect();
+        } else {
+            append("[*] 无线调试未连接，正在尝试自动重连…\n");
+        }
+        setStatus("状态：无线调试未连接，正在自动重连…", "#D8B36C");
+        String ip = currentWifiIPv4();
+        if (ip != null && !ip.isEmpty() && !"127.0.0.1".equals(ip)) {
+            reconnectAdb(ip, "状态：无线调试未连接，正在自动重连…", true);
+        }
+        long deadline = System.currentTimeMillis() + 25000L;
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                if (LocalAdb.isConnected() && LocalAdb.probeAlive()) return true;
+            } catch (Throwable ignored) {}
+            try { Thread.sleep(500L); } catch (InterruptedException ie) { return false; }
+        }
+        return false;
     }
 
     /** The wireless-debugging host is always this phone; never trust a saved IP. */
@@ -8566,6 +8671,23 @@ public class MainActivity extends Activity {
                 boolean attempted = false;
                 try {
                     append("\n=== 开始 ===\n");
+                    if (Shell.isAdb() && !ensureWirelessAliveForRun()) {
+                        append("[-] 无线调试仍未连接，请重新配对/连接后再提权\n");
+                        setStatus("状态：无线调试未连接，请先配对并连接", "#D88F8F");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                showMessageCard("WIRELESS", tr("无线调试未连接",
+                                                "Wireless debugging not connected"),
+                                        tr("APP 无法执行云端命令：连接已断开且自动重连失败。"
+                                                        + "请在「无线调试」里重新配对/连接后再点「开始提权」。",
+                                                "The connection dropped and auto-reconnect failed. "
+                                                        + "Re-pair or reconnect in Wireless debugging, "
+                                                        + "then tap Start root again."));
+                            }
+                        });
+                        handled = true;
+                        return;
+                    }
                     if (!Shell.ready()) {
                         setStatus(Shell.isAdb()
                                 ? "状态：无线调试未连接，请先配对并连接"

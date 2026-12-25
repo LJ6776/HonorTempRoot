@@ -181,6 +181,9 @@ public final class PairingAccessibilityService extends AccessibilityService {
                 }
                 try { PairNotifier.cancelPairing(getApplicationContext()); } catch (Throwable ignored) {}
                 try { PairNotifier.postResult(getApplicationContext(), ok, err); } catch (Throwable ignored) {}
+                A11yLog.log(getApplicationContext(), ok
+                        ? "配对成功，开始读取连接端口"
+                        : "配对失败: " + err);
                 final boolean finalOk = ok;
                 final String finalErr = err;
                 main.post(new Runnable() {
@@ -233,7 +236,9 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (now - lastScanElapsed < 600) return;
         lastScanElapsed = now;
         String text = readActiveWindowText();
-        if (text == null) return;
+        // text == null means our own APP (or another app) is in front: the
+        // Wireless debugging page cannot be read, but the last known connect
+        // port can still be tried on a worker thread.
         int excludePort = -1;
         try {
             excludePort = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
@@ -247,7 +252,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
             savedPort = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
         } catch (Throwable ignored) {}
         if (savedPort == excludePort) savedPort = -1;
-        PairingCodeParser.Info info = PairingCodeParser.parseConnectionPort(text, excludePort);
+        PairingCodeParser.Info info = text == null ? null
+                : PairingCodeParser.parseConnectionPort(text, excludePort);
         int uiPort = (info != null && info.port > 0 && info.port <= 65535)
                 ? info.port : -1;
         if (savedPort <= 0 && uiPort <= 0) return;
@@ -260,6 +266,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
         sp.edit().putString("adb_host", host)
                 .putString("adb_connect_port", String.valueOf(primary))
                 .apply();
+        A11yLog.log(getApplicationContext(), "扫描连接端口: 页面=" + uiPort
+                + " 上次=" + savedPort + " 尝试=" + primary);
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = tryConnect(host, primary);
@@ -267,6 +275,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     ok = tryConnect(host, fallback);
                 }
                 if (!ok) ok = LocalAdb.isConnected();
+                A11yLog.log(getApplicationContext(), (ok ? "连接成功 " : "连接失败 ")
+                        + host + ":" + primary);
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", false)
                             .putLong("adb_auto_connect_time", System.currentTimeMillis())

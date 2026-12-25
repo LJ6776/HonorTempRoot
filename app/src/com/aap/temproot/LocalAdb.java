@@ -93,15 +93,36 @@ public final class LocalAdb {
 
     public static synchronized boolean connect(String host, int port) throws Exception {
         if (manager == null) return false;
-        connected = false;
-        // A failed/timed-out attempt to the same host leaves the library's
-        // internal state marked, and needNoNewConnection() then makes every
-        // retry to that host return false. Clear it before (re)connecting.
-        if (!manager.isConnected()) {
-            try { manager.disconnect(); } catch (Throwable ignored) {}
+        // Calling connect() while the library already holds a connection makes
+        // needNoNewConnection() return true -> connect() returns false, which
+        // used to clear our cached flag and made a working connection look
+        // "disconnected". Treat an existing connection as success.
+        if (manager.isConnected()) {
+            connected = true;
+            android.util.Log.i("LocalAdb", "connect " + host + ":" + port
+                    + " -> already connected");
+            return true;
         }
+        connected = false;
+        try { manager.disconnect(); } catch (Throwable ignored) {}
+        android.util.Log.i("LocalAdb", "connect " + host + ":" + port + " ...");
         boolean ok = manager.connect(host, port);
+        android.util.Log.i("LocalAdb", "connect " + host + ":" + port
+                + " -> " + ok);
         connected = ok;
+        return ok;
+    }
+
+    /**
+     * Worker-thread liveness probe. Socket.isConnected() stays true after the
+     * peer drops, so the only reliable check is running a trivial shell
+     * command. Marks the connection dead when the probe fails.
+     */
+    public static boolean probeAlive() {
+        if (manager == null || !connected) return false;
+        String out = exec("echo __alive__");
+        boolean ok = out.contains("__alive__");
+        if (!ok) connected = false;
         return ok;
     }
 
