@@ -137,6 +137,7 @@ public final class LocalAdb {
     public static String exec(String cmd) {
         StringBuilder sb = new StringBuilder();
         AdbStream stream = null;
+        boolean completed = false;
         try {
             if (manager == null || !connected) {
                 return "__ERR__ADB 未连接\n";
@@ -146,11 +147,23 @@ public final class LocalAdb {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             int n;
-            while ((n = in.read(b)) != -1) out.write(b, 0, n);
+            try {
+                while ((n = in.read(b)) != -1) out.write(b, 0, n);
+            } catch (java.io.IOException ioe) {
+                // The library's AdbStream.read() throws "Stream closed." when
+                // the remote closes the stream after the command finishes
+                // while we are blocked waiting for EOF. That is normal
+                // end-of-output, not a dropped connection — treating it as a
+                // failure made the liveness heartbeat reconnect every 4 s.
+                boolean streamEnded = String.valueOf(ioe.getMessage())
+                        .contains("Stream closed");
+                boolean alive = false;
+                try { alive = manager.isConnected(); } catch (Throwable ignored) {}
+                if (!streamEnded || (out.size() == 0 && !alive)) throw ioe;
+            }
             String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
             sb.append(text);
-            if (!text.endsWith("\n")) sb.append("\n");
-            sb.append("__EXIT__0\n");
+            completed = true;
         } catch (Throwable t) {
             connected = false;
             sb.append("__ERR__").append(t).append("\n");
@@ -158,6 +171,10 @@ public final class LocalAdb {
             if (stream != null) {
                 try { stream.close(); } catch (Throwable ignored) {}
             }
+        }
+        if (completed) {
+            if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append("\n");
+            sb.append("__EXIT__0\n");
         }
         return sb.toString();
     }
