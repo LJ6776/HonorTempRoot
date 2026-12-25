@@ -353,6 +353,13 @@ public class MainActivity extends Activity {
         public void run() {
             if (channelStatus == null || !resumed) return;
             syncA11yLogs();
+            if (Shell.isAdb() && trackedWifiIp != null && !trackedWifiIp.isEmpty()) {
+                String curIp = currentWifiIPv4();
+                if (curIp != null && !curIp.isEmpty() && !"127.0.0.1".equals(curIp)
+                        && !curIp.equals(trackedWifiIp)) {
+                    onWifiNetworkMaybeChanged(false);
+                }
+            }
             boolean connected = Shell.isAdb() && LocalAdb.isConnected();
             if (connected) {
                 stopPairDiscovery();
@@ -7204,9 +7211,11 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private static final int LEGACY_ADBD_PORT = 5555;
     private ConnectivityManager wifiConnectivityManager;
     private Network wifiActiveNetwork;
-    private String trackedWifiIp = "";
+    private volatile String trackedWifiIp = "";
+    private volatile boolean wifiCheckInFlight;
     private volatile boolean wifiReconnectInFlight;
     private volatile boolean wifiLostDuringSession;
     private final ConnectivityManager.NetworkCallback wifiNetworkCallback =
@@ -7275,8 +7284,22 @@ public class MainActivity extends Activity {
      */
     private void onWifiNetworkMaybeChanged(final boolean fromResume) {
         if (!Shell.isAdb()) return;
+        if (wifiCheckInFlight) return;
+        wifiCheckInFlight = true;
         new Thread(new Runnable() {
             public void run() {
+                try {
+                    checkWifiNetworkChanged(fromResume);
+                } finally {
+                    wifiCheckInFlight = false;
+                }
+            }
+        }).start();
+    }
+
+    private void checkWifiNetworkChanged(boolean fromResume) {
+        {
+            {
                 String ip = null;
                 for (int i = 0; i < 20; i++) {
                     String cur = currentWifiIPv4();
@@ -7318,7 +7341,7 @@ public class MainActivity extends Activity {
                 }
                 reconnectAdb(newIp, "状态：WiFi 已切换，正在重连无线调试…", false);
             }
-        }).start();
+        }
     }
 
     private void reconnectAdb(final String newIp, final String statusText,
@@ -7354,12 +7377,11 @@ public class MainActivity extends Activity {
                                 "adb_wifi_enabled", -1);
                     } catch (Throwable ignored) {}
                     if (adbWifi == 0) {
-                        append("[!] 系统无线调试开关已关闭；切换 WiFi 后请重新开启无线调试\n");
-                        setStatus("状态：无线调试已关闭，请重新开启后自动重连", "#D88F8F");
-                        return;
+                        append("[!] 系统无线调试开关已关闭；先尝试 adbd 5555 端口…\n");
                     }
                     boolean ok = false;
-                    if (port > 0 && port <= 65535) {
+                    int okPort = port;
+                    if (adbWifi != 0 && port > 0 && port <= 65535) {
                         for (int attempt = 0; attempt < 3 && !ok; attempt++) {
                             try {
                                 Thread.sleep(attempt == 0 ? 600L : 1500L);
@@ -7372,13 +7394,36 @@ public class MainActivity extends Activity {
                             }
                         }
                     }
+                    // Fallback: adbd's legacy 5555 listener often survives a
+                    // WiFi switch even when the random wireless-debugging port
+                    // changed or mDNS is blocked on the new network.
+                    if (!ok) {
+                        for (String hostTry : new String[]{newIp, "127.0.0.1"}) {
+                            if (ok) break;
+                            try {
+                                LocalAdb.init(MainActivity.this);
+                                ok = LocalAdb.connect(hostTry, LEGACY_ADBD_PORT);
+                            } catch (Throwable t) {
+                                android.util.Log.i("WifiSwitch",
+                                        "5555 connect failed: " + t);
+                            }
+                            if (ok) {
+                                okPort = LEGACY_ADBD_PORT;
+                            } else {
+                                try { Thread.sleep(500L); } catch (Throwable ignored) {}
+                            }
+                        }
+                    }
                     if (ok) {
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                                 .putString("adb_host", newIp)
+                                .putString("adb_connect_port", String.valueOf(okPort))
                                 .putBoolean("connect_port_auto_armed", false).apply();
                         append("[+] 无线调试已自动重连: " + newIp
-                                + ":" + port + "\n");
+                                + ":" + okPort + "\n");
                         setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else if (adbWifi == 0) {
+                        setStatus("状态：无线调试已关闭，请重新开启后自动重连", "#D88F8F");
                     } else if (isPairingA11yBound()) {
                         // A11y can read the fresh port from the Wireless
                         // debugging page; do not fall back to mDNS discovery
@@ -7531,6 +7576,15 @@ public class MainActivity extends Activity {
                             LocalAdb.init(MainActivity.this);
                             ok = LocalAdb.connect(host, port);
                         } catch (Throwable ignored) {}
+                    }
+                    if (!ok) {
+                        for (String cand : new String[]{host, "127.0.0.1"}) {
+                            if (ok) break;
+                            try {
+                                LocalAdb.init(MainActivity.this);
+                                ok = LocalAdb.connect(cand, LEGACY_ADBD_PORT);
+                            } catch (Throwable ignored) {}
+                        }
                     }
                     if (ok) {
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
@@ -7720,6 +7774,7 @@ public class MainActivity extends Activity {
                 boolean ok = false;
                 String err = "";
                 String usedHost = host;
+                int usedPort = port;
                 String[] hosts = {host};
                 if (!wlan.equals(host)) {
                     hosts = new String[]{host, wlan, "127.0.0.1"};
@@ -7735,6 +7790,21 @@ public class MainActivity extends Activity {
                     if (ok) { usedHost = cand; break; }
                     try { Thread.sleep(600L); } catch (Throwable ignored) {}
                 }
+                // adbd's legacy 5555 listener is a reliable fallback when the
+                // discovered port was rejected or the network blocks mDNS.
+                if (!ok) {
+                    for (String cand : new String[]{wlan, "127.0.0.1"}) {
+                        if (LocalAdb.isConnected()) { ok = true; usedHost = cand; break; }
+                        try {
+                            LocalAdb.init(MainActivity.this);
+                            ok = LocalAdb.connect(cand, LEGACY_ADBD_PORT);
+                        } catch (Throwable t) {
+                            err = t.toString();
+                        }
+                        if (ok) { usedHost = cand; usedPort = LEGACY_ADBD_PORT; break; }
+                        try { Thread.sleep(400L); } catch (Throwable ignored) {}
+                    }
+                }
                 if (!ok) {
                     // Another path (accessibility port reader / last known port)
                     // may have connected while this attempt was in flight.
@@ -7745,7 +7815,7 @@ public class MainActivity extends Activity {
                 if (ok) {
                     getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                             .putString("adb_host", usedHost)
-                            .putString("adb_connect_port", String.valueOf(port))
+                            .putString("adb_connect_port", String.valueOf(usedPort))
                             .putBoolean("connect_port_auto_armed", false).apply();
                     PairNotifier.cancelAll(MainActivity.this);
                     append("[*] 无线调试已连接\n");
