@@ -7422,15 +7422,22 @@ public class MainActivity extends Activity {
                         append("[+] 无线调试已自动重连: " + newIp
                                 + ":" + okPort + "\n");
                         setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else if (isPairingA11yBound()) {
+                        // A11y can re-enable a switch the system turned off
+                        // on a network change and read the fresh port from
+                        // the Wireless debugging page; do not fall back to
+                        // mDNS discovery when pairing already succeeded.
+                        armA11yConnect();
+                        if (adbWifi == 0) {
+                            append("[!] 无线调试开关已关闭（换网络后系统会关闭），"
+                                    + "正在由无障碍服务自动打开…\n");
+                            setStatus("状态：正在自动打开无线调试…", "#D8B36C");
+                        } else {
+                            append("[*] 直接重连失败，正在等待无障碍服务读取连接端口…\n");
+                            setStatus("状态：正在等待无障碍读取无线调试端口…", "#D8B36C");
+                        }
                     } else if (adbWifi == 0) {
                         setStatus("状态：无线调试已关闭，请重新开启后自动重连", "#D88F8F");
-                    } else if (isPairingA11yBound()) {
-                        // A11y can read the fresh port from the Wireless
-                        // debugging page; do not fall back to mDNS discovery
-                        // when pairing already succeeded.
-                        armA11yConnect();
-                        append("[*] 直接重连失败，正在等待无障碍服务读取连接端口…\n");
-                        setStatus("状态：正在等待无障碍读取无线调试端口…", "#D8B36C");
                     } else {
                         append("[*] 直接重连失败，正在搜索无线调试连接服务…\n");
                         ui.post(new Runnable() {

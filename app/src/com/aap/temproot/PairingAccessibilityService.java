@@ -13,6 +13,7 @@ import android.widget.Toast;
 import java.net.ConnectException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Optional one-tap wireless-debugging pairing helper.
@@ -137,6 +138,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
         String page = pageTextLower(root);
         if (page.contains("无障碍") && (page.contains("一键配对")
                 || page.contains("已下载的应用"))) return;
+        if (confirmWirelessDebuggingDialog(root, text)) return;
+        if (ensureWirelessDebuggingOn(root, text)) return;
         long navNow = SystemClock.elapsedRealtime();
         if (navNow - lastNavElapsed < 1500) return;
         if (clickNodeByText(root, "使用配对码配对设备", false)
@@ -331,6 +334,9 @@ public final class PairingAccessibilityService extends AccessibilityService {
         int uiPort = (info != null && info.port >= 1024 && info.port <= 65535)
                 ? info.port : -1;
         if (settingsWindow && text != null && uiPort <= 0) {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (confirmWirelessDebuggingDialog(root, text)) return;
+            if (ensureWirelessDebuggingOn(root, text)) return;
             PairingCodeParser.Info pairingPage = PairingCodeParser.parse(text);
             if (pairingPage != null && pairingPage.code != null) {
                 // The pairing dialog is still on screen after a successful
@@ -521,6 +527,69 @@ public final class PairingAccessibilityService extends AccessibilityService {
      * dialog: on the developer-options page tap "无线调试", on the wireless
      * debugging page tap "使用配对码配对设备". Limited to the Settings app.
      */
+    /** Finds the first Switch node (the Wireless debugging toggle on its page). */
+    private AccessibilityNodeInfo findSwitchNode(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 30) return null;
+        CharSequence cls = node.getClassName();
+        if (cls != null && cls.toString().toLowerCase(Locale.ROOT).contains("switch")) {
+            return node;
+        }
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            AccessibilityNodeInfo hit = findSwitchNode(node.getChild(i), depth + 1);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    /**
+     * The Android Wireless debugging switch is turned OFF when the phone
+     * disconnects from WiFi (so switching networks leaves it off, and the page
+     * then shows only the IP without a port). Turn it back on automatically.
+     */
+    private boolean ensureWirelessDebuggingOn(AccessibilityNodeInfo root, String text) {
+        if (root == null || text == null) return false;
+        if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
+        if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
+        AccessibilityNodeInfo sw = findSwitchNode(root, 0);
+        if (sw == null) return false;
+        boolean checked = false;
+        try { checked = sw.isChecked(); } catch (Throwable ignored) {}
+        if (checked) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastNavElapsed < 1500) return true;
+        lastNavElapsed = now;
+        boolean ok = sw.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        A11yLog.log(getApplicationContext(), ok
+                ? "检测到无线调试开关关闭（换网络后常见），已自动打开"
+                : "尝试打开无线调试开关失败");
+        return true;
+    }
+
+    /** Confirms the "Allow wireless debugging on this network?" dialog. */
+    private boolean confirmWirelessDebuggingDialog(AccessibilityNodeInfo root, String text) {
+        if (root == null || text == null) return false;
+        String lower = text.toLowerCase(Locale.ROOT);
+        boolean dialog = (lower.contains("允许") && lower.contains("无线调试"))
+                || lower.contains("allow wireless debugging");
+        if (!dialog) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastNavElapsed < 1500) return true;
+        if (clickNodeByText(root, "允许", true)
+                || clickNodeByText(root, "始终允许", true)
+                || clickNodeByText(root, "仅此次允许", true)
+                || clickNodeByText(root, "允许一次", true)
+                || clickNodeByText(root, "Allow", true)
+                || clickNodeByText(root, "Allow always", true)
+                || clickNodeByText(root, "确定", true)
+                || clickNodeByText(root, "OK", true)) {
+            lastNavElapsed = now;
+            A11yLog.log(getApplicationContext(), "已确认允许无线调试");
+            return true;
+        }
+        return false;
+    }
+
     private void autoNavigateToPairing() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
@@ -532,6 +601,9 @@ public final class PairingAccessibilityService extends AccessibilityService {
         String page = pageTextLower(root);
         if (page.contains("无障碍") && (page.contains("一键配对")
                 || page.contains("已下载的应用"))) return;
+        String raw = readActiveWindowText();
+        if (confirmWirelessDebuggingDialog(root, raw)) return;
+        if (ensureWirelessDebuggingOn(root, raw)) return;
         long now = SystemClock.elapsedRealtime();
         if (now - lastNavElapsed < 1500) return;
         lastNavElapsed = now;
