@@ -353,6 +353,12 @@ public class MainActivity extends Activity {
         public void run() {
             if (channelStatus == null || !resumed) return;
             syncA11yLogs();
+            // When the accessibility service owns the connect phase, the mDNS
+            // discovery must not keep running in parallel ("第 1 轮未发现连接
+            // 服务" logs while the a11y service is reading the page port).
+            if (connectDiscoveryRunning && isA11yConnectOwner()) {
+                stopConnectDiscovery();
+            }
             if (Shell.isAdb() && trackedWifiIp != null && !trackedWifiIp.isEmpty()) {
                 String curIp = currentWifiIPv4();
                 if (curIp != null && !curIp.isEmpty() && !"127.0.0.1".equals(curIp)
