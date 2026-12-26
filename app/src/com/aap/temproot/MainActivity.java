@@ -726,7 +726,11 @@ public class MainActivity extends Activity {
         maybeShowPairPrompt();
         maybeResumeOneClickAfterAccessibility();
         refreshIfWirelessAutoConnected();
-        wirelessStatusAnnounced = false;
+        // Do NOT reset wirelessStatusAnnounced here: every onResume (screen
+        // on/off, switching apps, the accessibility service bringing the app
+        // to front) would append "[+] 无线调试已连接" again, spamming the log
+        // during a 6-minute root run. The flag is reset only when a real
+        // disconnect is detected.
         ui.postDelayed(wirelessStatusPoller, 1500L);
         ui.postDelayed(new Runnable() {
             public void run() {
@@ -748,7 +752,10 @@ public class MainActivity extends Activity {
                 wirelessStatusAnnounced = true;
                 append("[+] 无线调试已连接\n");
             }
-            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            // Do not overwrite the status while a root run is in progress.
+            if (runBtn == null || runBtn.isEnabled()) {
+                setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            }
         }
     }
 
