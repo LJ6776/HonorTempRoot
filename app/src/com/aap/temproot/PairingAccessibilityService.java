@@ -319,6 +319,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
             // The APP already connected on its own (mDNS / saved port / 5555);
             // nothing left for the accessibility service to read or toggle.
             sp.edit().putBoolean("connect_port_auto_armed", false).apply();
+            wdRestartCount = 0;
             return;
         }
         String text = readActiveWindowText();
@@ -575,15 +576,16 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (LocalAdb.isConnected()) return false;
         if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
         if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
-        // Last resort only: wait 45 s after arming. During that time the APP
-        // tries mDNS discovery and the service tries the saved port and adbd's
-        // legacy 5555 listener — the port is often still listening even when
-        // MagicOS hides it from the page summary. Only if all of that failed
-        // do we cycle the switch (once) to force the ROM to regenerate a port.
+        // Give the page/app 6 s after arming (mDNS probe and page refresh)
+        // before cycling the switch. On this ROM toggling wireless debugging
+        // off/on is what actually regenerates a dead debug port; v2.57 waited
+        // 45 s and only tried once, which made post-pair connect look like an
+        // endless "正在自动连接". Allow up to 3 cycles with 8 s spacing, but
+        // never while the APP already holds a connection (guarded above).
         SharedPreferences spR = getSharedPreferences("temp_root", MODE_PRIVATE);
         long armedAtR = spR.getLong("connect_port_auto_armed_time", 0);
-        if (armedAtR <= 0 || System.currentTimeMillis() - armedAtR < 45000L) return false;
-        if (wdRestartCount >= 1) return false;
+        if (armedAtR <= 0 || System.currentTimeMillis() - armedAtR < 6000L) return false;
+        if (wdRestartCount >= 3) return false;
         AccessibilityNodeInfo sw = findSwitchNode(root, 0);
         if (sw == null) return false;
         boolean checked = false;
