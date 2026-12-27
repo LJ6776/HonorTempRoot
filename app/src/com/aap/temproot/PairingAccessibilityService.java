@@ -572,6 +572,12 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
         if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
         if (wdRestartCount >= 3) return false;
+        // Right after a pairing success the page often still shows the old
+        // "IP only" summary while it refreshes. Give it a few seconds (and
+        // the APP's own mDNS/5555 connect attempt) before cycling the switch.
+        SharedPreferences spR = getSharedPreferences("temp_root", MODE_PRIVATE);
+        long armedAtR = spR.getLong("connect_port_auto_armed_time", 0);
+        if (armedAtR > 0 && System.currentTimeMillis() - armedAtR < 6000L) return false;
         AccessibilityNodeInfo sw = findSwitchNode(root, 0);
         if (sw == null) return false;
         boolean checked = false;
