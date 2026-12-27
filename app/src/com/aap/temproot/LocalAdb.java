@@ -223,6 +223,8 @@ public final class LocalAdb {
     }
 
     private static volatile long lastPortScanElapsed;
+    /** Diagnostic text of the most recent localhost port scan (for UI logs). */
+    public static volatile String lastScanInfo = "";
 
     /**
      * adbd's wireless-debugging TLS port is random (observed 35000-43000) and
@@ -237,6 +239,7 @@ public final class LocalAdb {
         if (now - lastPortScanElapsed < 20000L) return 0;
         lastPortScanElapsed = now;
         java.util.ArrayList<Integer> open = scanLocalPorts(30000, 50000);
+        lastScanInfo = "30000-50000 开放端口 " + open;
         android.util.Log.i("LocalAdb", "port scan open=" + open.size());
         for (int p : open) {
             if (isConnected()) return 0;

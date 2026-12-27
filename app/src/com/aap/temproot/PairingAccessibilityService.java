@@ -424,11 +424,12 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     // is blocked on some Wi-Fi networks; find adbd's listening
                     // port locally (throttled inside findAndConnectWireless).
                     int scanned = LocalAdb.findAndConnectWireless();
+                    A11yLog.log(getApplicationContext(),
+                            "本机端口扫描结果: " + LocalAdb.lastScanInfo
+                                    + (scanned > 0 ? " -> 连接 " + scanned : " -> 未找到可连的无线调试端口"));
                     if (scanned > 0) {
                         ok = true;
                         okPort = scanned;
-                        A11yLog.log(getApplicationContext(),
-                                "页面无端口，通过本机端口扫描找到无线调试端口 " + scanned);
                     }
                 }
                 if (!ok) ok = LocalAdb.isConnected();

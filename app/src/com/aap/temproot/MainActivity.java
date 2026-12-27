@@ -7771,6 +7771,7 @@ public class MainActivity extends Activity {
                 new Thread(new Runnable() {
                     public void run() {
                         int scanned = LocalAdb.findAndConnectWireless();
+                        append("[*] 本机端口扫描: " + LocalAdb.lastScanInfo + "\n");
                         if (scanned > 0) {
                             getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                                     .putString("adb_host", "127.0.0.1")
@@ -7850,7 +7851,9 @@ public class MainActivity extends Activity {
                     }
                 }
                 if (!ok) {
+                    append("[*] 正在扫描本机端口寻找无线调试端口…\n");
                     int scanned = LocalAdb.findAndConnectWireless();
+                    append("[*] 本机端口扫描: " + LocalAdb.lastScanInfo + "\n");
                     if (scanned > 0) {
                         ok = true;
                         usedHost = "127.0.0.1";
