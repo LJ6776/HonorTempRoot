@@ -60,6 +60,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
     private volatile boolean attempting;
     private int lastAttemptPort = -1;
     private long lastAttemptElapsed;
+    private long lastWdRestartElapsed;
+    private int wdRestartCount;
     private long lastNoPortLogElapsed;
     private long lastAttemptLogElapsed;
     private int lastLoggedPort = -1;
@@ -333,10 +335,12 @@ public final class PairingAccessibilityService extends AccessibilityService {
                 ? PairingCodeParser.parseConnectionPort(text, excludePort) : null;
         int uiPort = (info != null && info.port >= 1024 && info.port <= 65535)
                 ? info.port : -1;
+        if (uiPort > 0) wdRestartCount = 0;
         if (settingsWindow && text != null && uiPort <= 0) {
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (confirmWirelessDebuggingDialog(root, text)) return;
             if (ensureWirelessDebuggingOn(root, text)) return;
+            if (restartWirelessDebuggingIfNoPort(root, text)) return;
             PairingCodeParser.Info pairingPage = PairingCodeParser.parse(text);
             if (pairingPage != null && pairingPage.code != null) {
                 // The pairing dialog is still on screen after a successful
@@ -543,14 +547,47 @@ public final class PairingAccessibilityService extends AccessibilityService {
     }
 
     /**
+     * On some ROMs the Wireless debugging switch stays ON after a WiFi change
+     * while the page shows only "IP address & port: 192.168.x.x" (no port);
+     * the debugging port is not listening until the switch is cycled. Toggle
+     * it OFF once here; the next scan turns it back ON (and confirms the
+     * "Allow wireless debugging on this network?" prompt).
+     */
+    private boolean restartWirelessDebuggingIfNoPort(AccessibilityNodeInfo root,
+                                                     String text) {
+        if (root == null || text == null) return false;
+        if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
+        if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
+        if (wdRestartCount >= 3) return false;
+        AccessibilityNodeInfo sw = findSwitchNode(root, 0);
+        if (sw == null) return false;
+        boolean checked = false;
+        try { checked = sw.isChecked(); } catch (Throwable ignored) {}
+        if (!checked) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastWdRestartElapsed < 8000L) return false;
+        lastWdRestartElapsed = now;
+        wdRestartCount++;
+        boolean ok = sw.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        A11yLog.log(getApplicationContext(), ok
+                ? "无线调试开关开着但页面没有端口，正在重启无线调试开关"
+                : "尝试重启无线调试开关失败");
+        return true;
+    }
+
+    /**
      * The Android Wireless debugging switch is turned OFF when the phone
      * disconnects from WiFi (so switching networks leaves it off, and the page
      * then shows only the IP without a port). Turn it back on automatically.
      */
     private boolean ensureWirelessDebuggingOn(AccessibilityNodeInfo root, String text) {
         if (root == null || text == null) return false;
-        if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
-        if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
+        boolean page = text.contains("无线调试") || text.contains("Wireless debugging");
+        boolean marker = text.contains("IP 地址和端口") || text.contains("IP address")
+                || text.contains("使用配对码配对设备")
+                || text.contains("Pair device with pairing code")
+                || text.contains("已配对的设备") || text.contains("Paired devices");
+        if (!page || !marker) return false;
         AccessibilityNodeInfo sw = findSwitchNode(root, 0);
         if (sw == null) return false;
         boolean checked = false;
