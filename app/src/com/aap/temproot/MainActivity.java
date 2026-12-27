@@ -348,17 +348,12 @@ public class MainActivity extends Activity {
     private volatile boolean heartbeatInFlight;
     private long lastHeartbeatElapsed;
     private long lastA11yReopenElapsed;
+    private long lastA11yMdnsFallbackElapsed;
     private int a11yReopenCount;
     private final Runnable wirelessStatusPoller = new Runnable() {
         public void run() {
             if (channelStatus == null || !resumed) return;
             syncA11yLogs();
-            // When the accessibility service owns the connect phase, the mDNS
-            // discovery must not keep running in parallel ("第 1 轮未发现连接
-            // 服务" logs while the a11y service is reading the page port).
-            if (connectDiscoveryRunning && isA11yConnectOwner()) {
-                stopConnectDiscovery();
-            }
             if (Shell.isAdb() && trackedWifiIp != null && !trackedWifiIp.isEmpty()) {
                 String curIp = currentWifiIPv4();
                 if (curIp != null && !curIp.isEmpty() && !"127.0.0.1".equals(curIp)
@@ -429,6 +424,19 @@ public class MainActivity extends Activity {
                 boolean idle = runBtn == null || runBtn.isEnabled();
                 if (a11yArmed && idle) {
                     long nowE = SystemClock.elapsedRealtime();
+                    long armedAtMs = sp.getLong("connect_port_auto_armed_time", 0);
+                    // The ROM often hides the port from the Wireless debugging
+                    // page even though the port is still listening; when the
+                    // a11y service has not read a port after 8 s, fall back to
+                    // mDNS discovery instead of cycling the switch.
+                    if (!connectDiscoveryRunning && armedAtMs > 0
+                            && System.currentTimeMillis() - armedAtMs > 8000L
+                            && nowE - lastA11yMdnsFallbackElapsed > 15000L) {
+                        lastA11yMdnsFallbackElapsed = nowE;
+                        append("[*] 无障碍暂未读到端口，改用 mDNS 搜索连接服务…\n");
+                        connectDiscoveryRounds = 0;
+                        beginConnectDiscovery();
+                    }
                     if (nowE - lastA11yReopenElapsed > 8000L && a11yReopenCount < 3) {
                         lastA11yReopenElapsed = nowE;
                         a11yReopenCount++;

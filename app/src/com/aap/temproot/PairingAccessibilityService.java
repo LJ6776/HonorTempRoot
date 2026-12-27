@@ -371,7 +371,11 @@ public final class PairingAccessibilityService extends AccessibilityService {
             if (snip.length() > 260) snip = snip.substring(0, 260);
             A11yLog.log(getApplicationContext(), "未解析到连接端口，页面文本: " + snip);
         }
-        if (savedPort <= 0 && uiPort <= 0) return;
+        if (savedPort <= 0 && uiPort <= 0) {
+            // No page port and no saved port: still try adbd's legacy 5555
+            // listener (throttled below) instead of giving up immediately.
+            savedPort = 5555;
+        }
 
         final String host = currentWifiIPv4();
         final int primary = uiPort > 0 ? uiPort : savedPort;
@@ -571,13 +575,15 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (LocalAdb.isConnected()) return false;
         if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
         if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
-        if (wdRestartCount >= 3) return false;
-        // Right after a pairing success the page often still shows the old
-        // "IP only" summary while it refreshes. Give it a few seconds (and
-        // the APP's own mDNS/5555 connect attempt) before cycling the switch.
+        // Last resort only: wait 45 s after arming. During that time the APP
+        // tries mDNS discovery and the service tries the saved port and adbd's
+        // legacy 5555 listener — the port is often still listening even when
+        // MagicOS hides it from the page summary. Only if all of that failed
+        // do we cycle the switch (once) to force the ROM to regenerate a port.
         SharedPreferences spR = getSharedPreferences("temp_root", MODE_PRIVATE);
         long armedAtR = spR.getLong("connect_port_auto_armed_time", 0);
-        if (armedAtR > 0 && System.currentTimeMillis() - armedAtR < 6000L) return false;
+        if (armedAtR <= 0 || System.currentTimeMillis() - armedAtR < 45000L) return false;
+        if (wdRestartCount >= 1) return false;
         AccessibilityNodeInfo sw = findSwitchNode(root, 0);
         if (sw == null) return false;
         boolean checked = false;
