@@ -8765,6 +8765,39 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    /**
+     * Runs a long shell command (the exploit) and appends a progress line to
+     * the in-app log every 30 seconds, so the UI does not look frozen while
+     * the one-shot exploit takes several minutes.
+     */
+    private String execWithProgress(String cmd) {
+        final java.util.concurrent.atomic.AtomicBoolean running =
+                new java.util.concurrent.atomic.AtomicBoolean(true);
+        final long startMs = System.currentTimeMillis();
+        Thread ticker = new Thread(new Runnable() {
+            public void run() {
+                while (running.get()) {
+                    try {
+                        Thread.sleep(30000L);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    if (!running.get()) return;
+                    long sec = (System.currentTimeMillis() - startMs) / 1000L;
+                    append("[*] 提权执行中… 已等待 " + sec + " 秒（漏洞链通常需要数分钟）\n");
+                }
+            }
+        });
+        ticker.setDaemon(true);
+        ticker.start();
+        try {
+            return Shell.exec(cmd);
+        } finally {
+            running.set(false);
+            ticker.interrupt();
+        }
+    }
+
     private void doRun() {
         if (honeyLabelForKernel(currentKernel()) != null
                 && CHAIN_99491.equals(selectedChain)) {
@@ -9081,7 +9114,7 @@ public class MainActivity extends Activity {
                         String honeyEnv = "HONOR_WORK=" + HONEY_WORK
                                 + " HOME=/data/local/tmp TMPDIR=/data/local/tmp"
                                 + " PATH=$PATH:/data/adb/ksu/bin";
-                        String outHoney = Shell.exec("cd " + HONEY_WORK
+                        String outHoney = execWithProgress("cd " + HONEY_WORK
                                 + " && " + honeyEnv
                                 + " ./exp125 --stage pwn --no-avc --spray 512 2>&1");
                         append(outHoney);
@@ -9200,7 +9233,7 @@ public class MainActivity extends Activity {
                         public void run() { showExecDialog(); }
                     });
                     attempted = true;
-                    String out = Shell.exec(cmd);
+                    String out = execWithProgress(cmd);
                     append(out);
                     setExecStage(4);
 
