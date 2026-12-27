@@ -3,11 +3,18 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.53 (145)`
+当前版本：`v2.54 (146)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## v2.54 修复：提权失败（finit_module EPERM，caps eff=0）
+
+- 失败日志：`[*] caps eff=0 bnd=0x8000c0` → `[ksu] finit_module ... errno=1 (Operation not permitted)`。漏洞链已拿到 euid=0，但有效能力集中缺少 CAP_SYS_MODULE。
+- 根因：内置 HOneClick 125 载荷（2.1 Beta 2 时期）只写 `cred->cap_effective`，没有把 CAP_SYS_MODULE 写进 `cred->cap_bset`；loadksu 子进程 execve 时内核按 bounding set 重新计算能力，CAP_SYS_MODULE 被丢掉，finit_module 被拒。
+- 修复：用 HOneClick 上游最新 AAP-125 载荷替换内置二进制（含 `caps2` 步骤，写入 cap_bset；HOneClick 后续版本已修复该问题）。
+- 注意：本次失败已写入 exp.bootid/PARKED 标记，请重启手机、等至少 5 分钟后再试。
 
 ## v2.53 修复：必须“运行一下/点一下”才能恢复连接
 
