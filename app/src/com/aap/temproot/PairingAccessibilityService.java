@@ -45,13 +45,16 @@ public final class PairingAccessibilityService extends AccessibilityService {
             if (pairArmed) handlePairing(sp);
             else if (manualNav) navigateForManualPairing(sp);
             else if (connectArmed) scanConnectionPort(sp);
-            if (pairArmed || manualNav || connectArmed) {
-                main.postDelayed(this, SCAN_INTERVAL_MS);
-            } else {
-                synchronized (PairingAccessibilityService.this) {
-                    loopRunning = false;
-                }
-            }
+            // Always keep the loop scheduled. The armed flags are written by
+            // the APP process (armA11yConnect after a network change,
+            // PairReplyReceiver after notification pairing, etc.), and nothing
+            // else wakes this service when no accessibility event happens to
+            // be delivered. With the old "stop when idle" behaviour the
+            // service only scanned after an external UI event (opening the
+            // app / tapping / agent interaction), which is exactly why the
+            // connection only recovered after "running something" here.
+            main.postDelayed(this, (pairArmed || manualNav || connectArmed)
+                    ? SCAN_INTERVAL_MS : 1500L);
         }
     };
     private boolean loopRunning;
@@ -718,6 +721,12 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(intent);
         } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onDestroy() {
+        main.removeCallbacks(periodicScan);
+        super.onDestroy();
     }
 
     @Override
