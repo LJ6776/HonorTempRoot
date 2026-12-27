@@ -419,6 +419,18 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     ok = tryConnect("127.0.0.1", 5555);
                     if (ok) okPort = 5555;
                 }
+                if (!ok) {
+                    // Last resort: the page often hides the TLS port and mDNS
+                    // is blocked on some Wi-Fi networks; find adbd's listening
+                    // port locally (throttled inside findAndConnectWireless).
+                    int scanned = LocalAdb.findAndConnectWireless();
+                    if (scanned > 0) {
+                        ok = true;
+                        okPort = scanned;
+                        A11yLog.log(getApplicationContext(),
+                                "页面无端口，通过本机端口扫描找到无线调试端口 " + scanned);
+                    }
+                }
                 if (!ok) ok = LocalAdb.isConnected();
                 long done = SystemClock.elapsedRealtime();
                 lastAttemptElapsed = done;

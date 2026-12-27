@@ -7767,12 +7767,28 @@ public class MainActivity extends Activity {
                     }, 4000L);
                     return;
                 }
-                append("[-] 等待无线调试连接服务超时\n");
-                setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
-                if (isPairingAccessibilityEnabled()) {
-                    append("[!] 请回到系统 设置 → 无线调试 主页停留几秒，"
-                            + "APP 会自动读取连接端口并连接\n");
-                }
+                append("[-] mDNS 未发现连接服务，尝试扫描本机端口寻找无线调试端口…\n");
+                new Thread(new Runnable() {
+                    public void run() {
+                        int scanned = LocalAdb.findAndConnectWireless();
+                        if (scanned > 0) {
+                            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                                    .putString("adb_host", "127.0.0.1")
+                                    .putString("adb_connect_port", String.valueOf(scanned))
+                                    .putBoolean("connect_port_auto_armed", false).apply();
+                            PairNotifier.cancelAll(MainActivity.this);
+                            append("[*] 通过本机端口扫描找到无线调试端口 " + scanned + "\n");
+                            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                            return;
+                        }
+                        append("[-] 等待无线调试连接服务超时\n");
+                        setStatus("状态：未发现连接服务，请确认无线调试已开启后重试", "#D88F8F");
+                        if (isPairingAccessibilityEnabled()) {
+                            append("[!] 请回到系统 设置 → 无线调试 主页停留几秒，"
+                                    + "APP 会自动读取连接端口并连接\n");
+                        }
+                    }
+                }).start();
             }
         };
         ui.postDelayed(connectDiscoveryTimeout, 30000L);
@@ -7831,6 +7847,15 @@ public class MainActivity extends Activity {
                         }
                         if (ok) { usedHost = cand; usedPort = LEGACY_ADBD_PORT; break; }
                         try { Thread.sleep(400L); } catch (Throwable ignored) {}
+                    }
+                }
+                if (!ok) {
+                    int scanned = LocalAdb.findAndConnectWireless();
+                    if (scanned > 0) {
+                        ok = true;
+                        usedHost = "127.0.0.1";
+                        usedPort = scanned;
+                        append("[*] 通过本机端口扫描找到无线调试端口 " + scanned + "\n");
                     }
                 }
                 if (!ok) {

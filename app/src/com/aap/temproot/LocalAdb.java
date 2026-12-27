@@ -2,6 +2,7 @@ package com.aap.temproot;
 
 import android.content.Context;
 import android.os.Build;
+import android.os.SystemClock;
 import io.github.muntashirakon.adb.AbsAdbConnectionManager;
 import io.github.muntashirakon.adb.AdbStream;
 import java.io.ByteArrayOutputStream;
@@ -219,6 +220,83 @@ public final class LocalAdb {
             sb.append("__EXIT__0\n");
         }
         return sb.toString();
+    }
+
+    private static volatile long lastPortScanElapsed;
+
+    /**
+     * adbd's wireless-debugging TLS port is random (observed 35000-43000) and
+     * MagicOS sometimes hides it from the Settings summary while mDNS is
+     * blocked on some Wi-Fi networks. adbd's TLS listener is bound on all
+     * interfaces, so a quick localhost port scan finds it; connecting then
+     * uses the APP's already-paired ADB key. Throttled to one scan per 20 s.
+     */
+    public static int findAndConnectWireless() {
+        if (manager == null || isConnected()) return 0;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastPortScanElapsed < 20000L) return 0;
+        lastPortScanElapsed = now;
+        java.util.ArrayList<Integer> open = scanLocalPorts(30000, 50000);
+        android.util.Log.i("LocalAdb", "port scan open=" + open.size());
+        for (int p : open) {
+            if (isConnected()) return 0;
+            try {
+                if (connect("127.0.0.1", p)) {
+                    android.util.Log.i("LocalAdb", "port scan connected " + p);
+                    return p;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return 0;
+    }
+
+    private static java.util.ArrayList<Integer> scanLocalPorts(int from, int to) {
+        final java.util.ArrayList<Integer> open = new java.util.ArrayList<>();
+        final int batch = 512;
+        for (int start = from; start <= to; start += batch) {
+            java.nio.channels.Selector sel = null;
+            java.util.ArrayList<java.nio.channels.SocketChannel> chans =
+                    new java.util.ArrayList<>();
+            try {
+                sel = java.nio.channels.Selector.open();
+                int end = Math.min(to, start + batch - 1);
+                for (int p = start; p <= end; p++) {
+                    try {
+                        java.nio.channels.SocketChannel ch =
+                                java.nio.channels.SocketChannel.open();
+                        ch.configureBlocking(false);
+                        ch.connect(new java.net.InetSocketAddress("127.0.0.1", p));
+                        ch.register(sel, java.nio.channels.SelectionKey.OP_CONNECT);
+                        chans.add(ch);
+                    } catch (Throwable ignored) {}
+                }
+                long deadline = System.currentTimeMillis() + 120L;
+                while (System.currentTimeMillis() < deadline) {
+                    int n = sel.select(20);
+                    if (n <= 0) continue;
+                    java.util.Iterator<java.nio.channels.SelectionKey> it =
+                            sel.selectedKeys().iterator();
+                    while (it.hasNext()) {
+                        java.nio.channels.SelectionKey k = it.next();
+                        it.remove();
+                        try {
+                            java.nio.channels.SocketChannel ch =
+                                    (java.nio.channels.SocketChannel) k.channel();
+                            if (ch.finishConnect()) {
+                                open.add(ch.socket().getPort());
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (sel != null) sel.close(); } catch (Throwable ignored) {}
+                for (java.nio.channels.SocketChannel ch : chans) {
+                    try { ch.close(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+        return open;
     }
 
     private LocalAdb() {}
