@@ -315,6 +315,12 @@ public final class PairingAccessibilityService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
         if (now - lastScanElapsed < 600) return;
         lastScanElapsed = now;
+        if (LocalAdb.isConnected()) {
+            // The APP already connected on its own (mDNS / saved port / 5555);
+            // nothing left for the accessibility service to read or toggle.
+            sp.edit().putBoolean("connect_port_auto_armed", false).apply();
+            return;
+        }
         String text = readActiveWindowText();
         String activePkg = activeWindowPackage();
         boolean settingsWindow = isSettingsOrSystemUi(activePkg);
@@ -559,6 +565,10 @@ public final class PairingAccessibilityService extends AccessibilityService {
     private boolean restartWirelessDebuggingIfNoPort(AccessibilityNodeInfo root,
                                                      String text) {
         if (root == null || text == null) return false;
+        // Never cycle the switch while the APP already holds a working ADB
+        // connection: toggling wireless debugging off drops the connection
+        // the root run is using (deploy/exploit would then stall).
+        if (LocalAdb.isConnected()) return false;
         if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
         if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
         if (wdRestartCount >= 3) return false;
@@ -585,6 +595,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
      */
     private boolean ensureWirelessDebuggingOn(AccessibilityNodeInfo root, String text) {
         if (root == null || text == null) return false;
+        if (LocalAdb.isConnected()) return false;
         boolean page = text.contains("无线调试") || text.contains("Wireless debugging");
         boolean marker = text.contains("IP 地址和端口") || text.contains("IP address")
                 || text.contains("使用配对码配对设备")

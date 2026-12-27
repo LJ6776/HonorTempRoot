@@ -32,8 +32,12 @@ public final class Shell {
     }
 
     public static String exec(String cmd) {
+        return exec(cmd, 0L);
+    }
+
+    public static String exec(String cmd, long timeoutMs) {
         if (isUsb()) return "__ERR__ USB 模式需要由电脑端 ADB 执行\n";
-        return isAdb() ? LocalAdb.exec(cmd) : Shz.exec(cmd);
+        return isAdb() ? LocalAdb.exec(cmd, timeoutMs) : Shz.exec(cmd);
     }
 
     public static String status() {

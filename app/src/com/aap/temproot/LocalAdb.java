@@ -120,7 +120,7 @@ public final class LocalAdb {
      */
     public static boolean probeAlive() {
         if (manager == null || !connected) return false;
-        String out = exec("echo __alive__");
+        String out = exec("echo __alive__", 8000L);
         boolean ok = out.contains("__alive__");
         if (!ok) connected = false;
         return ok;
@@ -134,15 +134,50 @@ public final class LocalAdb {
         }
     }
 
+    private static final long DEFAULT_EXEC_TIMEOUT_MS = 1200000L;
+
     public static String exec(String cmd) {
+        return exec(cmd, DEFAULT_EXEC_TIMEOUT_MS);
+    }
+
+    /**
+     * Runs a shell command over the wireless ADB stream. If timeoutMs > 0 and
+     * the stream produces nothing / does not finish within that time, the
+     * connection is treated as dead and an __ERR__ marker is returned instead
+     * of blocking forever (a stalled stream used to freeze the whole root flow
+     * with no progress output).
+     */
+    public static String exec(final String cmd, final long timeoutMs) {
+        final long effectiveTimeout = timeoutMs > 0 ? timeoutMs : DEFAULT_EXEC_TIMEOUT_MS;
         StringBuilder sb = new StringBuilder();
         AdbStream stream = null;
         boolean completed = false;
+        final java.util.concurrent.atomic.AtomicBoolean timedOut =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        Thread watchdog = null;
         try {
             if (manager == null || !connected) {
                 return "__ERR__ADB 未连接\n";
             }
-            stream = manager.openStream("shell:" + cmd);
+            final AdbStream opened = manager.openStream("shell:" + cmd);
+            stream = opened;
+            if (effectiveTimeout > 0) {
+                watchdog = new Thread(new Runnable() {
+                    public void run() {
+                        try {
+                            Thread.sleep(effectiveTimeout);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                        timedOut.set(true);
+                        connected = false;
+                        try { opened.close(); } catch (Throwable ignored) {}
+                        try { manager.disconnect(); } catch (Throwable ignored) {}
+                    }
+                });
+                watchdog.setDaemon(true);
+                watchdog.start();
+            }
             InputStream in = stream.openInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
@@ -150,6 +185,7 @@ public final class LocalAdb {
             try {
                 while ((n = in.read(b)) != -1) out.write(b, 0, n);
             } catch (java.io.IOException ioe) {
+                if (timedOut.get()) throw ioe;
                 // The library's AdbStream.read() throws "Stream closed." when
                 // the remote closes the stream after the command finishes
                 // while we are blocked waiting for EOF. That is normal
@@ -166,14 +202,20 @@ public final class LocalAdb {
             completed = true;
         } catch (Throwable t) {
             connected = false;
-            sb.append("__ERR__").append(t).append("\n");
+            if (timedOut.get()) {
+                sb.append("__ERR__命令超时（").append(effectiveTimeout / 1000L)
+                        .append(" 秒无响应，无线调试连接可能已断开）\n");
+            } else {
+                sb.append("__ERR__").append(t).append("\n");
+            }
         } finally {
+            if (watchdog != null) watchdog.interrupt();
             if (stream != null) {
                 try { stream.close(); } catch (Throwable ignored) {}
             }
         }
         if (completed) {
-            if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append("\n");
+            if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append('\n');
             sb.append("__EXIT__0\n");
         }
         return sb.toString();

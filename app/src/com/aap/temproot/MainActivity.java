@@ -8785,13 +8785,24 @@ public class MainActivity extends Activity {
                     if (!running.get()) return;
                     long sec = (System.currentTimeMillis() - startMs) / 1000L;
                     append("[*] 提权执行中… 已等待 " + sec + " 秒（漏洞链通常需要数分钟）\n");
+                    final long secFinal = sec;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            setStatusCard(tr("正在提权", "Rooting"),
+                                    tr("已等待 " + secFinal + " 秒，请勿退出并保持无线调试连接",
+                                            "Waited " + secFinal + "s; do not leave and keep wireless debugging connected"),
+                                    tr("进行中", "Running"), C_WARN, 55);
+                        }
+                    });
                 }
             }
         });
         ticker.setDaemon(true);
         ticker.start();
         try {
-            return Shell.exec(cmd);
+            // A dead link must not freeze the run forever: cap the exploit at
+            // 15 minutes (HOneClick 125 takes about 6).
+            return Shell.exec(cmd, 15L * 60L * 1000L);
         } finally {
             running.set(false);
             ticker.interrupt();
@@ -9085,7 +9096,7 @@ public class MainActivity extends Activity {
                                 + " && chmod 644 /data/local/tmp/ko_syms-125.txt "
                                 + "/data/local/tmp/ksu-template-125.ko";
                         append("[*] 部署 125 载荷到工作目录\n");
-                        String prepOut = Shell.exec(prepHoney);
+                        String prepOut = Shell.exec(prepHoney, 90000L);
                         if (prepOut.contains("__ERR__") || prepOut.contains("Permission denied")) {
                             append(prepOut);
                             setStatus("状态：125 载荷部署失败", "#D88F8F");
@@ -9107,6 +9118,7 @@ public class MainActivity extends Activity {
                         }
                         append("[*] 执行 CVE-2026-99491（" + honeyLabel
                                 + "），可能需要约 6 分钟…\n");
+                        setStatus("状态：正在提权，正在执行 125 漏洞链…", "#D8B36C");
                         ui.post(new Runnable() {
                             public void run() { showExecDialog(); }
                         });
@@ -9159,7 +9171,7 @@ public class MainActivity extends Activity {
                             + " && cp " + src + "/* " + WORK + "/ && chmod 755 "
                             + WORK + "/exp " + WORK + "/ksud";
                     append("[*] 部署工作目录\n");
-                    String mvOut = Shell.exec(mv);
+                    String mvOut = Shell.exec(mv, 60000L);
                     if (mvOut.contains("__ERR__") || mvOut.contains("Permission denied")) {
                         append(mvOut);
                         setStatus("状态：部署失败，请重试", "#D88F8F");
@@ -9229,6 +9241,7 @@ public class MainActivity extends Activity {
                             + " --workdir " + WORK + " --pm-backend=pm --syms ./ko-syms-"
                             + REL + ".txt 2>&1";
                     append("[*] 执行提权…（可能需要 1–3 分钟）\n");
+                    setStatus("状态：正在提权，正在执行漏洞链…", "#D8B36C");
                     ui.post(new Runnable() {
                         public void run() { showExecDialog(); }
                     });
