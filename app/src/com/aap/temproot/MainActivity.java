@@ -6855,6 +6855,28 @@ public class MainActivity extends Activity {
             }
         });
 
+        Button giteeUpdate = makeButton(tr("从码云 Gitee 检查更新", "Check for updates via Gitee"),
+                C_ACCENT, C_ACCENT_FG);
+        content.addView(giteeUpdate, dialogButtonParams());
+        giteeUpdate.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Sources.setSource(MainActivity.this, Sources.SRC_GITEE);
+                if (holder[0] != null) holder[0].dismiss();
+                Toast.makeText(MainActivity.this, "下载源：码云 Gitee", Toast.LENGTH_SHORT).show();
+                append("[*] 下载源已切换为 码云 Gitee\n");
+                checkForUpdate();
+            }
+        });
+
+        Button giteeReleases = makeButton(tr("码云 Gitee 最新发行版", "Gitee latest releases"),
+                C_BTN, C_TEXT);
+        content.addView(giteeReleases, dialogButtonParams());
+        giteeReleases.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openDownloadUrl(Sources.giteeReleasesUrl(MainActivity.this), "码云 Gitee 发行版");
+            }
+        });
+
         Button source = makeButton(tr("换源：", "Download source: ")
                 + Sources.sourceLabel(this), C_BTN, C_TEXT);
         content.addView(source, dialogButtonParams());

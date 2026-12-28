@@ -164,6 +164,10 @@ public final class Sources {
         return "https://gitee.com/" + giteeRepo(c) + "/releases/tag/" + tag;
     }
 
+    public static String giteeReleasesUrl(Context c) {
+        return "https://gitee.com/" + giteeRepo(c) + "/releases";
+    }
+
     public static String repoWebUrl(Context c) {
         switch (source(c)) {
             case SRC_GITEE:
