@@ -3,11 +3,29 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.60 (152)`
+当前版本：`v2.61 (153)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
+
+## v2.61 更新：可切换下载/更新源（GitHub / 码云 Gitee / 国内加速）
+
+- 新增「下载源」设置（关于本软件 → 下载源，或下载对话框顶部的“下载源”按钮）：GitHub 直连、码云 Gitee 镜像仓库、国内加速镜像（ghproxy 代理 GitHub），切换后立即生效。
+- 「检查更新」按所选源读取仓库根目录 `version.json`（失败后依次回退其它源，再回退 GitHub API / Gitee API），并显示实际使用的更新源。
+- 「软件更新」「设备镜像文件」「适配运行时」「运行软件下载（Shizuku / KernelSU / SukiSU 等）」的链接都改为按所选源生成；选 Gitee 或国内加速时，第三方 GitHub 链接自动走国内代理。
+- Gitee 镜像仓库路径可在 APP 内修改（默认 `LJ6776/HonorTempRoot`，与 GitHub 同名；需要在 Gitee 上先建好仓库/镜像）。
+- 仓库内新增 `version.json`（更新检查用，发布时同步更新）、`tools/gitee-sync.py`（推送代码、tags 与发行版附件到 Gitee）以及工作流模板 `tools/sync-gitee.workflow.yml`（复制到 `.github/workflows/sync-gitee.yml` 后 push/release 自动同步）；在 GitHub 仓库 Secrets 配置 `GITEE_TOKEN`、`GITEE_REPO` 即可启用。
+- 说明：GitHub Actions 的 Release 资产会自动同步到 Gitee 发行版；Gitee 单个附件上限 100MB，本项目 `root.apk` 约 83MB 可上传。
+
+### 如何把项目放到码云（Gitee）
+
+1. 在 Gitee 新建仓库（建议同名 `HonorTempRoot`，或使用 Gitee「从 GitHub 导入」直接导入 `LJ6776/HonorTempRoot`）。
+2. 自动同步（任选）：
+   - Gitee 仓库里开启“从 GitHub 导入/镜像”；
+   - 或在 GitHub 仓库 Settings → Secrets 添加 `GITEE_TOKEN`（Gitee 私人令牌）和 `GITEE_REPO`（如 `LJ6776/HonorTempRoot`），之后 push main / 发布 Release 会自动同步代码和发行版附件。
+3. 手动同步：`GITEE_TOKEN=xxx GITEE_REPO=用户名/HonorTempRoot python3 tools/gitee-sync.py --code --release v2.61`
+4. APP 内：关于 → 下载源 → 码云 Gitee，并把 Gitee 仓库路径改成你的 `用户名/HonorTempRoot`。
 
 ## v2.60 更新：端口扫描结果写入运行日志
 

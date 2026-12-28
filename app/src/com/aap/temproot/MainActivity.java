@@ -2966,7 +2966,7 @@ public class MainActivity extends Activity {
                         C_MUTED, null, C_MUTED, "",
                         new View.OnClickListener() {
                             public void onClick(View v) {
-                                openDownloadUrl(DEVICE_FILES_BASE + name, name);
+                                openDownloadUrl(Sources.releaseAssetUrl(MainActivity.this, "device-resources-6.12.81", name), name);
                             }
                 });
             }
@@ -2990,7 +2990,7 @@ public class MainActivity extends Activity {
                         C_MUTED, null, C_MUTED, "",
                         new View.OnClickListener() {
                             public void onClick(View v) {
-                                openDownloadUrl(DEVICE_FILES_BASE + name, name);
+                                openDownloadUrl(Sources.releaseAssetUrl(MainActivity.this, "device-resources-6.12.81", name), name);
                             }
                         });
             }
@@ -2998,10 +2998,11 @@ public class MainActivity extends Activity {
         showCardDialog("DEVICE FILES", tr("本机镜像文件", "Device image files"),
                 tr("荣耀 WIN (AAP-AN00) · 当前启动：" + currentSlot + " 槽",
                         "Honor WIN (AAP-AN00) · Current boot: slot " + currentSlot),
-                content, tr("点击文件下载", "Tap a file to download"), "GitHub",
+                content, tr("点击文件下载", "Tap a file to download"),
+                Sources.sourceLabel(this),
                 holder, new Runnable() {
                     public void run() {
-                        openDownloadUrl(DEVICE_FILES_PAGE, "device files");
+                        openDownloadUrl(Sources.releasePageUrl(MainActivity.this, "device-resources-6.12.81"), "device files");
                     }
                 }, 0.62f);
     }
@@ -3646,14 +3647,25 @@ public class MainActivity extends Activity {
         BufferedInputStream in = null;
         FileOutputStream out = null;
         try {
-            URL url = new URL(ADAPT_RUNTIME_URL);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(120000);
-            conn.setRequestProperty("User-Agent", "HonorTempRoot/" + appVersionShort());
-            int code = conn.getResponseCode();
-            if (code != 200) return "下载环境失败：HTTP " + code;
+            int code = -1;
+            for (String candidate : Sources.releaseAssetCandidates(this,
+                    "adapt-runtime-v1", "adapt-runtime-arm64-v1.tar.gz")) {
+                try {
+                    conn = (HttpURLConnection) new URL(candidate).openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(120000);
+                    conn.setRequestProperty("User-Agent", "HonorTempRoot/" + appVersionShort());
+                    code = conn.getResponseCode();
+                    if (code == 200) break;
+                    conn.disconnect();
+                    conn = null;
+                } catch (Throwable ignored) {
+                    if (conn != null) conn.disconnect();
+                    conn = null;
+                }
+            }
+            if (conn == null || code != 200) return "下载环境失败：HTTP " + code;
             long total = conn.getContentLength();
             in = new BufferedInputStream(conn.getInputStream());
             out = new FileOutputStream(part);
@@ -5632,7 +5644,7 @@ public class MainActivity extends Activity {
 
         addSettingsSection(content, tr("关于", "ABOUT"));
         addSettingsRow(content, tr("关于本软件", "About this app"),
-                tr("检查更新与 GitHub 项目", "Updates and the GitHub repository"),
+                tr("检查更新 / 项目主页 / 下载源", "Updates, project home and download source"),
                 appVersionLabel(),
                 new View.OnClickListener() {
                     public void onClick(View v) { showAboutDialog(); }
@@ -6415,6 +6427,19 @@ public class MainActivity extends Activity {
                         + "installing the other.\nManager buttons open the official release "
                         + "pages; installed apps still keep a download/update entry."),
                 C_MUTED);
+        Button srcBtn = makeButton(tr("下载源：", "Source: ")
+                + Sources.sourceLabel(this) + tr("（点击切换）", " (tap to switch)"),
+                C_BTN, C_TEXT);
+        content.addView(srcBtn, dialogButtonParams());
+        srcBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showSourceDialog(); }
+        });
+        addCallout(content, tr(
+                "第三方软件（Shizuku/KernelSU/SukiSU 等）都托管在 GitHub；"
+                        + "选择码云或国内加速镜像时，这些链接会自动走国内代理。",
+                "Third-party apps live on GitHub; with Gitee or mirror selected these "
+                        + "links go through the China proxy."),
+                C_MUTED);
 
         String shizukuStatus = packageInstallSummary("moe.shizuku.privileged.api");
         addDownloadEntry(content, tr("Shizuku（官方）", "Shizuku (official)"),
@@ -6476,7 +6501,7 @@ public class MainActivity extends Activity {
         row.addView(download, dlp);
         download.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openDownloadUrl(url, name);
+                openDownloadUrl(Sources.thirdPartyUrl(MainActivity.this, url), name);
             }
         });
 
@@ -6509,47 +6534,93 @@ public class MainActivity extends Activity {
                     tr("无法读取当前版本。", "Cannot read the current version."));
             return;
         }
-        Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "正在检查更新（" + Sources.sourceLabel(this) + "）…",
+                Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             public void run() {
-                HttpURLConnection conn = null;
-                BufferedReader br = null;
-                try {
-                    URL url = new URL("https://api.github.com/repos/" + UPDATE_REPO
-                            + "/releases/latest");
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setConnectTimeout(10000);
-                    conn.setReadTimeout(10000);
-                    conn.setRequestProperty("Accept", "application/vnd.github+json");
-                    conn.setRequestProperty("User-Agent", "HonorTempRoot/" + current);
-                    int code = conn.getResponseCode();
-                    if (code != 200) throw new IllegalStateException("GitHub HTTP " + code);
-                    br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
-                    JSONObject obj = new JSONObject(sb.toString());
-                    final String tag = obj.optString("tag_name", "");
-                    final String releaseName = obj.optString("name", tag);
-                    final String htmlUrl = obj.optString("html_url", "");
-                    final boolean newer = isNewerVersion(tag, current);
-                    ui.post(new Runnable() {
-                        public void run() {
-                            showUpdateResult(newer, tag, releaseName, htmlUrl, current, null);
+                String tag = null, name = null, error = null;
+                int used = Sources.source(MainActivity.this);
+                // 1) version.json: selected source first, then the others.
+                for (int src : Sources.tryOrder(MainActivity.this)) {
+                    try {
+                        String json = httpGet(Sources.rawUrlFor(src, "version.json",
+                                MainActivity.this), 9000);
+                        JSONObject obj = new JSONObject(json);
+                        String v = obj.optString("tag", obj.optString("version", ""));
+                        if (!v.isEmpty()) {
+                            tag = v.startsWith("v") ? v : ("v" + v);
+                            name = obj.optString("name", tag);
+                            used = src;
+                            break;
                         }
-                    });
-                } catch (final Throwable t) {
-                    ui.post(new Runnable() {
-                        public void run() {
-                            showUpdateResult(false, "", "", "", current, t.toString());
-                        }
-                    });
-                } finally {
-                    try { if (br != null) br.close(); } catch (Throwable ignored) {}
-                    if (conn != null) conn.disconnect();
+                    } catch (Throwable ignored) {}
                 }
+                // 2) GitHub API fallback.
+                if (tag == null) {
+                    try {
+                        String json = httpGet("https://api.github.com/repos/"
+                                + Sources.GITHUB_REPO + "/releases/latest", 9000);
+                        JSONObject obj = new JSONObject(json);
+                        tag = obj.optString("tag_name", "");
+                        name = obj.optString("name", tag);
+                        used = Sources.SRC_GITHUB;
+                    } catch (Throwable t) {
+                        error = String.valueOf(t);
+                    }
+                }
+                // 3) Gitee API v5 fallback.
+                if (tag == null || tag.isEmpty()) {
+                    try {
+                        String json = httpGet("https://gitee.com/api/v5/repos/"
+                                + Sources.giteeRepo(MainActivity.this) + "/releases/latest", 9000);
+                        JSONObject obj = new JSONObject(json);
+                        tag = obj.optString("tag_name", "");
+                        name = obj.optString("name", tag);
+                        if (tag != null && !tag.isEmpty()) {
+                            used = Sources.SRC_GITEE;
+                            error = null;
+                        }
+                    } catch (Throwable t) {
+                        if (error == null) error = String.valueOf(t);
+                    }
+                }
+                final String fTag = tag == null ? "" : tag;
+                final String fName = name == null ? fTag : name;
+                final String fErr = fTag.isEmpty()
+                        ? (error == null ? "无可用下载源" : error) : null;
+                final int fUsed = used;
+                final String cur = current;
+                ui.post(new Runnable() {
+                    public void run() {
+                        boolean newer = fErr == null && isNewerVersion(fTag, cur);
+                        showUpdateResult(newer, fTag, fName, fUsed, cur, fErr);
+                    }
+                });
             }
         }).start();
+    }
+
+    private static String httpGet(String url, int timeoutMs) throws Exception {
+        HttpURLConnection conn = null;
+        BufferedReader br = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", "HonorTempRoot/" + Build.VERSION.SDK_INT);
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IllegalStateException("HTTP " + code);
+            br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            return sb.toString();
+        } finally {
+            try { if (br != null) br.close(); } catch (Throwable ignored) {}
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static boolean isNewerVersion(String remote, String current) {
@@ -6579,24 +6650,36 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    private void showUpdateResult(boolean newer, String tag, String releaseName,
-                                  final String htmlUrl, String current, String error) {
+    private void showUpdateResult(boolean newer, final String tag, String releaseName,
+                                  int usedSource, String current, String error) {
         final Dialog[] holder = new Dialog[1];
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
+        Button sourceBtn = makeButton(tr("下载源：", "Source: ")
+                + Sources.sourceLabel(this) + tr("（点击切换）", " (tap to switch)"),
+                C_BTN, C_TEXT);
+        content.addView(sourceBtn, dialogButtonParams());
+        sourceBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showSourceDialog(); }
+        });
         if (error != null) {
             addCallout(content, tr("无法连接更新服务：", "Cannot reach update service: ")
                     + error, C_RED);
             addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
+            addCallout(content, tr("国内网络建议在“下载源”中切换到码云 Gitee 或国内加速镜像。",
+                    "In mainland China, switch the download source to Gitee or the CN mirror."),
+                    C_WARN);
             showCardDialog("UPDATE", tr("检查更新失败", "Update check failed"),
                     "", content, "", tr("关闭", "Close"), holder, null, 0.55f);
             return;
         }
+        addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
         if (newer) {
-            addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
             addPair(content, tr("最新版本", "Latest version"), tag, C_ACCENT);
+            addPair(content, tr("更新源", "Update source"),
+                    Sources.sourceLabelFor(usedSource), C_MUTED);
             if (releaseName != null && !releaseName.isEmpty()) {
                 addCallout(content, releaseName, C_MUTED);
             }
@@ -6604,17 +6687,102 @@ public class MainActivity extends Activity {
                     tag, content, "", tr("下载更新", "Download"), holder,
                     new Runnable() {
                         public void run() {
-                            openDownloadUrl(htmlUrl, "软件更新");
+                            openDownloadUrl(Sources.releasePageUrl(MainActivity.this, tag),
+                                    "软件更新");
                         }
                     }, 0.55f);
         } else {
-            addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
-            if (tag != null && !tag.isEmpty()) {
-                addPair(content, tr("最新发布", "Latest release"), tag, C_MUTED);
-            }
+            addPair(content, tr("最新发布", "Latest release"),
+                    (tag == null || tag.isEmpty()) ? "—" : tag, C_MUTED);
+            addPair(content, tr("更新源", "Update source"),
+                    Sources.sourceLabelFor(usedSource), C_MUTED);
             showCardDialog("UPDATE", tr("已是最新版本", "Up to date"),
                     "", content, "", tr("关闭", "Close"), holder, null, 0.55f);
         }
+    }
+
+    private void showSourceDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "选择「检查更新」和各类「下载」按钮使用的源，切换后立即生效。\n"
+                        + "码云 Gitee 需要先在 Gitee 创建本项目镜像仓库（默认 "
+                        + Sources.DEFAULT_GITEE_REPO + "），仓库路径可在下方修改；\n"
+                        + "国内加速镜像通过 ghproxy 等公开代理访问 GitHub。",
+                "Pick the source for update checks and downloads. The Gitee mirror "
+                        + "must exist first (default " + Sources.DEFAULT_GITEE_REPO
+                        + "); its path can be changed below."),
+                C_MUTED);
+        final int cur = Sources.source(this);
+        String[] labels = {
+                "GitHub（直连）",
+                "码云 Gitee（国内镜像仓库）",
+                "国内加速镜像（ghproxy 代理 GitHub）"
+        };
+        for (int i = 0; i < labels.length; i++) {
+            final int v = i;
+            Button b = makeButton((i == cur ? "✓ " : "") + labels[i],
+                    i == cur ? C_ACCENT : C_BTN, i == cur ? C_ACCENT_FG : C_TEXT);
+            content.addView(b, dialogButtonParams());
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) {
+                    Sources.setSource(MainActivity.this, v);
+                    if (holder[0] != null) holder[0].dismiss();
+                    String label = Sources.sourceLabel(MainActivity.this);
+                    Toast.makeText(MainActivity.this, "下载源：" + label,
+                            Toast.LENGTH_SHORT).show();
+                    append("[*] 下载源已切换为 " + label + "\n");
+                }
+            });
+        }
+        Button repo = makeButton(tr("Gitee 仓库：", "Gitee repo: ") + Sources.giteeRepo(this),
+                C_BTN, C_TEXT);
+        content.addView(repo, dialogButtonParams());
+        repo.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showGiteeRepoDialog(); }
+        });
+        showCardDialog("SOURCE", tr("下载源", "Download source"),
+                tr("当前：", "Current: ") + Sources.sourceLabel(this),
+                content, "", tr("关闭", "Close"), holder, null, 0.66f);
+    }
+
+    private void showGiteeRepoDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "填写 Gitee 上的仓库路径，例如 用户名/HonorTempRoot。\n"
+                        + "软件更新、设备资源和管理器下载的链接都会改用这个 Gitee 仓库/镜像。",
+                "Enter the Gitee repository path, e.g. user/HonorTempRoot. "
+                        + "Update, device-file and manager download links will use it."),
+                C_MUTED);
+        final EditText repo = addDialogField(content,
+                tr("Gitee 仓库（用户名/仓库名）", "Gitee repo (owner/name)"),
+                Sources.giteeRepo(this), "例如 LJ6776/HonorTempRoot",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        addFormButtons(content, holder, tr("保存", "Save"), new Runnable() {
+            public void run() {
+                String v = repo.getText().toString().trim();
+                if (v.isEmpty() || !v.contains("/")) {
+                    showMessageCard("SOURCE", tr("格式不正确", "Invalid format"),
+                            tr("请填写 用户名/仓库名，例如 LJ6776/HonorTempRoot",
+                                    "Use owner/name, e.g. LJ6776/HonorTempRoot"));
+                    return;
+                }
+                Sources.setGiteeRepo(MainActivity.this, v);
+                if (holder[0] != null) holder[0].dismiss();
+                Toast.makeText(MainActivity.this,
+                        "Gitee 仓库：" + Sources.giteeRepo(MainActivity.this),
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+        showCardDialog("SOURCE", tr("Gitee 仓库地址", "Gitee repository"), "",
+                content, "", null, holder, null, 0.6f);
     }
 
     private void showAboutDialog() {
@@ -6638,6 +6806,8 @@ public class MainActivity extends Activity {
         addPair(infoBox, tr("应用包名", "Package"), getPackageName(), C_TEXT);
         addPair(infoBox, tr("安全补丁", "Security patch"), patch, C_TEXT);
         addPair(infoBox, tr("系统构建", "System build"), buildDate, C_TEXT);
+        addPair(infoBox, tr("下载源", "Download source"),
+                Sources.sourceLabel(this), C_TEXT);
         content.addView(infoBox);
         addCallout(content, tr(
                 "临时 root 仅当前开机有效，重启后失效。仅用于本人或已获明确授权的设备。",
@@ -6653,11 +6823,19 @@ public class MainActivity extends Activity {
             }
         });
 
-        Button github = makeButton(tr("GitHub 项目", "GitHub repository"), C_BTN, C_TEXT);
+        Button source = makeButton(tr("下载源：", "Download source: ")
+                + Sources.sourceLabel(this), C_BTN, C_TEXT);
+        content.addView(source, dialogButtonParams());
+        source.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showSourceDialog(); }
+        });
+
+        Button github = makeButton(tr("项目主页（", "Project home (")
+                + Sources.sourceLabel(this) + "）", C_BTN, C_TEXT);
         content.addView(github, dialogButtonParams());
         github.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openDownloadUrl(GITHUB_URL, "GitHub");
+                openDownloadUrl(Sources.repoWebUrl(MainActivity.this), "项目主页");
             }
         });
 
@@ -9543,7 +9721,9 @@ public class MainActivity extends Activity {
         addNote(content, tr(
                 "点击「下载」会打开官方发布页，请下载并安装对应管理器 APK。"
                         + "安装完成后重新打开本 APP 即可选择。\n\n"
-                        + "包名：" + m.pkg + "\n下载页：" + m.url + extra,
+                        + "下载源：" + Sources.sourceLabel(this) + "\n"
+                        + "包名：" + m.pkg + "\n下载页："
+                        + Sources.thirdPartyUrl(this, m.url) + extra,
                 "Tap Download to open the official release page and install the manager "
                         + "APK. Reopen this app after installation.\n\n"
                         + "Package: " + m.pkg + "\nDownload page: " + m.url + extra));
@@ -9557,7 +9737,8 @@ public class MainActivity extends Activity {
 
     private void openManagerDownload(ManagerInfo m) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(m.url));
+            Intent i = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse(Sources.thirdPartyUrl(this, m.url)));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
             append("[*] 已打开 " + m.name + " 下载页\n");
