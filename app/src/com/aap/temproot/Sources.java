@@ -18,7 +18,7 @@ public final class Sources {
     public static final int SRC_MIRROR = 2;
 
     public static final String GITHUB_REPO = "LJ6776/HonorTempRoot";
-    public static final String DEFAULT_GITEE_REPO = "LJ6776/HonorTempRoot";
+    public static final String DEFAULT_GITEE_REPO = "LJ67/HonorTempRoot";
     public static final String BRANCH = "main";
 
     private static final String PREF = "temp_root";
@@ -115,9 +115,16 @@ public final class Sources {
         }
     }
 
+    private static boolean hugeAssetTag(String tag) {
+        // The device-image release is ~600 MB; Gitee caps single attachments at
+        // 100 MB, so keep those files on the GitHub mirror instead of Gitee.
+        return tag != null && tag.startsWith("device-resources");
+    }
+
     public static String releasePageFor(int src, String tag, Context c) {
         switch (src) {
             case SRC_GITEE:
+                if (hugeAssetTag(tag)) return mirrorBase() + githubReleasePage(tag);
                 return "https://gitee.com/" + giteeRepo(c) + "/releases/tag/" + tag;
             case SRC_MIRROR:
                 return mirrorBase() + githubReleasePage(tag);
@@ -129,7 +136,11 @@ public final class Sources {
     public static String releaseAssetFor(int src, String tag, String asset, Context c) {
         switch (src) {
             case SRC_GITEE:
-                return "https://gitee.com/" + giteeRepo(c) + "/releases/download/" + tag + "/" + asset;
+                if (hugeAssetTag(tag)) {
+                    return mirrorBase() + githubReleaseAsset(tag, asset);
+                }
+                return "https://gitee.com/" + giteeRepo(c) + "/releases/download/" + tag
+                        + "/" + asset;
             case SRC_MIRROR:
                 return mirrorBase() + githubReleaseAsset(tag, asset);
             default:
@@ -180,9 +191,9 @@ public final class Sources {
         int sel = source(c);
         List<Integer> out = new ArrayList<>();
         out.add(sel);
-        if (!out.contains(SRC_GITHUB)) out.add(SRC_GITHUB);
-        if (!out.contains(SRC_GITEE)) out.add(SRC_GITEE);
         if (!out.contains(SRC_MIRROR)) out.add(SRC_MIRROR);
+        if (!out.contains(SRC_GITEE)) out.add(SRC_GITEE);
+        if (!out.contains(SRC_GITHUB)) out.add(SRC_GITHUB);
         return out;
     }
 
