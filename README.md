@@ -12,9 +12,10 @@
 ## v2.62 更新：接入实际码云镜像仓库
 
 - 已在码云创建并导入本项目：<https://gitee.com/LJ67/HonorTempRoot>（用户名 LJ67），默认 Gitee 仓库路径从 `LJ6776/HonorTempRoot` 改为 `LJ67/HonorTempRoot`。
-- 设备镜像（device-resources-6.12.81，约 600MB）受 Gitee 单附件 100MB 限制，选择 Gitee 源时改为走国内加速代理；其余（更新检查 version.json、root.apk、适配运行时）走 Gitee。
+- 设备镜像（device-resources-6.12.81，约 600MB）受 Gitee 单附件 100MB 限制，选择 Gitee 源时改为走国内加速代理；其余（更新检查 version.json、TempRoot-<版本>.apk、适配运行时）走 Gitee。
 - 检查更新时源的回退顺序调整为：当前所选源 → 国内加速 → Gitee → GitHub。
-- 码云镜像已创建 v2.61/v2.62 发行版（root.apk）。
+- 码云镜像已创建 v2.61/v2.62 发行版（APK 附件）。
+- 发行版 APK 附件改名：不再叫 `root.apk`，改为 `TempRoot-<版本>.apk`（例如 `TempRoot-v2.62.apk`）；已有 v2.58–v2.62 已统一改名，GitHub 与码云一致。
 
 ## v2.61 更新：可切换下载/更新源（GitHub / 码云 Gitee / 国内加速）
 
@@ -23,7 +24,7 @@
 - 「软件更新」「设备镜像文件」「适配运行时」「运行软件下载（Shizuku / KernelSU / SukiSU 等）」的链接都改为按所选源生成；选 Gitee 或国内加速时，第三方 GitHub 链接自动走国内代理。
 - Gitee 镜像仓库路径可在 APP 内修改（默认 `LJ6776/HonorTempRoot`，与 GitHub 同名；需要在 Gitee 上先建好仓库/镜像）。
 - 仓库内新增 `version.json`（更新检查用，发布时同步更新）、`tools/gitee-sync.py`（推送代码、tags 与发行版附件到 Gitee）以及工作流模板 `tools/sync-gitee.workflow.yml`（复制到 `.github/workflows/sync-gitee.yml` 后 push/release 自动同步）；在 GitHub 仓库 Secrets 配置 `GITEE_TOKEN`、`GITEE_REPO` 即可启用。
-- 说明：GitHub Actions 的 Release 资产会自动同步到 Gitee 发行版；Gitee 单个附件上限 100MB，本项目 `root.apk` 约 83MB 可上传。
+- 说明：GitHub Actions 的 Release 资产会自动同步到 Gitee 发行版；Gitee 单个附件上限 100MB，本项目 `TempRoot-<版本>.apk` 约 83MB 可上传。
 
 ### 如何把项目放到码云（Gitee）
 
