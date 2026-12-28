@@ -148,6 +148,22 @@ public final class Sources {
         }
     }
 
+    public static String githubRepoUrl() {
+        return "https://github.com/" + GITHUB_REPO;
+    }
+
+    public static String githubReleasePageUrl(String tag) {
+        return githubReleasePage(tag);
+    }
+
+    public static String giteeRepoUrl(Context c) {
+        return "https://gitee.com/" + giteeRepo(c);
+    }
+
+    public static String giteeReleasePageUrl(Context c, String tag) {
+        return "https://gitee.com/" + giteeRepo(c) + "/releases/tag/" + tag;
+    }
+
     public static String repoWebUrl(Context c) {
         switch (source(c)) {
             case SRC_GITEE:

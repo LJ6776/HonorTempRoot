@@ -6427,7 +6427,7 @@ public class MainActivity extends Activity {
                         + "installing the other.\nManager buttons open the official release "
                         + "pages; installed apps still keep a download/update entry."),
                 C_MUTED);
-        Button srcBtn = makeButton(tr("下载源：", "Source: ")
+        Button srcBtn = makeButton(tr("换源：", "Source: ")
                 + Sources.sourceLabel(this) + tr("（点击切换）", " (tap to switch)"),
                 C_BTN, C_TEXT);
         content.addView(srcBtn, dialogButtonParams());
@@ -6657,7 +6657,7 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
-        Button sourceBtn = makeButton(tr("下载源：", "Source: ")
+        Button sourceBtn = makeButton(tr("换源：", "Source: ")
                 + Sources.sourceLabel(this) + tr("（点击切换）", " (tap to switch)"),
                 C_BTN, C_TEXT);
         content.addView(sourceBtn, dialogButtonParams());
@@ -6668,9 +6668,17 @@ public class MainActivity extends Activity {
             addCallout(content, tr("无法连接更新服务：", "Cannot reach update service: ")
                     + error, C_RED);
             addPair(content, tr("当前版本", "Current version"), current, C_TEXT);
-            addCallout(content, tr("国内网络建议在“下载源”中切换到码云 Gitee 或国内加速镜像。",
+            addCallout(content, tr("国内网络建议在“换源”中切换到码云 Gitee 或国内加速镜像。",
                     "In mainland China, switch the download source to Gitee or the CN mirror."),
                     C_WARN);
+            Button giteeBtn = makeButton(tr("码云 Gitee 仓库：", "Gitee repo: ")
+                    + Sources.giteeRepo(this), C_BTN, C_TEXT);
+            content.addView(giteeBtn, dialogButtonParams());
+            giteeBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    openDownloadUrl(Sources.giteeRepoUrl(MainActivity.this), "码云 Gitee 仓库");
+                }
+            });
             showCardDialog("UPDATE", tr("检查更新失败", "Update check failed"),
                     "", content, "", tr("关闭", "Close"), holder, null, 0.55f);
             return;
@@ -6683,6 +6691,21 @@ public class MainActivity extends Activity {
             if (releaseName != null && !releaseName.isEmpty()) {
                 addCallout(content, releaseName, C_MUTED);
             }
+            Button ghBtn = makeButton(tr("GitHub 发行版", "GitHub release"), C_BTN, C_TEXT);
+            content.addView(ghBtn, dialogButtonParams());
+            ghBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    openDownloadUrl(Sources.githubReleasePageUrl(tag), "GitHub 发行版");
+                }
+            });
+            Button giteeBtn = makeButton(tr("码云 Gitee 发行版", "Gitee release"), C_BTN, C_TEXT);
+            content.addView(giteeBtn, dialogButtonParams());
+            giteeBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    openDownloadUrl(Sources.giteeReleasePageUrl(MainActivity.this, tag),
+                            "码云 Gitee 发行版");
+                }
+            });
             showCardDialog("UPDATE", tr("发现新版本", "Update available"),
                     tag, content, "", tr("下载更新", "Download"), holder,
                     new Runnable() {
@@ -6696,6 +6719,14 @@ public class MainActivity extends Activity {
                     (tag == null || tag.isEmpty()) ? "—" : tag, C_MUTED);
             addPair(content, tr("更新源", "Update source"),
                     Sources.sourceLabelFor(usedSource), C_MUTED);
+            Button giteeBtn = makeButton(tr("码云 Gitee 仓库：", "Gitee repo: ")
+                    + Sources.giteeRepo(this), C_BTN, C_TEXT);
+            content.addView(giteeBtn, dialogButtonParams());
+            giteeBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    openDownloadUrl(Sources.giteeRepoUrl(MainActivity.this), "码云 Gitee 仓库");
+                }
+            });
             showCardDialog("UPDATE", tr("已是最新版本", "Up to date"),
                     "", content, "", tr("关闭", "Close"), holder, null, 0.55f);
         }
@@ -6709,6 +6740,7 @@ public class MainActivity extends Activity {
         content.setPadding(p, dp(4), p, dp(8));
         addCallout(content, tr(
                 "选择「检查更新」和各类「下载」按钮使用的源，切换后立即生效。\n"
+                        + "适用于：软件更新、设备镜像、适配运行时、运行软件下载（Shizuku / KernelSU / SukiSU 等）。\n"
                         + "码云 Gitee 需要先在 Gitee 创建本项目镜像仓库（默认 "
                         + Sources.DEFAULT_GITEE_REPO + "），仓库路径可在下方修改；\n"
                         + "国内加速镜像通过 ghproxy 等公开代理访问 GitHub。",
@@ -6823,11 +6855,20 @@ public class MainActivity extends Activity {
             }
         });
 
-        Button source = makeButton(tr("下载源：", "Download source: ")
+        Button source = makeButton(tr("换源：", "Download source: ")
                 + Sources.sourceLabel(this), C_BTN, C_TEXT);
         content.addView(source, dialogButtonParams());
         source.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { showSourceDialog(); }
+        });
+
+        Button giteeLink = makeButton(tr("码云 Gitee 仓库：", "Gitee repo: ")
+                + Sources.giteeRepo(this), C_BTN, C_TEXT);
+        content.addView(giteeLink, dialogButtonParams());
+        giteeLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openDownloadUrl(Sources.giteeRepoUrl(MainActivity.this), "码云 Gitee 仓库");
+            }
         });
 
         Button github = makeButton(tr("项目主页（", "Project home (")

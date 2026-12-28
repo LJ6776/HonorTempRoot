@@ -1,6 +1,6 @@
 {
-  "version": "2.62",
-  "tag": "v2.62",
-  "name": "HonorTempRoot v2.62",
-  "note": "可切换下载/更新源：GitHub / 码云 Gitee / 国内加速镜像；启用说明见 README"
+  "version": "2.63",
+  "tag": "v2.63",
+  "name": "HonorTempRoot v2.63",
+  "note": "更新对话框新增码云 Gitee 发行版链接与换源入口；运行软件下载跟随下载源切换"
 }
