@@ -90,11 +90,7 @@ def gitee_json(method, path, token, payload=None):
 
 def sync_code(token, repo):
     log("推送代码到 Gitee: " + repo)
-    # SSH key works without a token (e.g. this device's key added to Gitee);
-    # otherwise fall back to HTTPS with the access token.
-    url = "git@gitee.com:%s.git" % repo
-    if token:
-        url = "https://oauth2:%s@gitee.com/%s.git" % (token, repo)
+    url = "https://oauth2:%s@gitee.com/%s.git" % (token, repo)
     run(["git", "push", url, "HEAD:main", "--force"])
     run(["git", "push", url, "--tags", "--force"])
 
@@ -115,10 +111,20 @@ def upload_asset(token, repo, release_id, name, url):
                         pass
     except SystemExit:
         pass
-    headers = {"User-Agent": "HonorTempRoot-sync"}
-    st, data, _ = http("GET", url, headers=headers, timeout=600)
-    if st != 200:
-        raise SystemExit("下载 GitHub 附件失败 HTTP %s: %s" % (st, name))
+    local_dir = env("LOCAL_ASSET_DIR")
+    data = None
+    if local_dir:
+        import os.path
+        lp = os.path.join(local_dir, name)
+        if os.path.isfile(lp):
+            log("  使用本地附件 " + lp)
+            with open(lp, "rb") as f:
+                data = f.read()
+    if data is None:
+        headers = {"User-Agent": "HonorTempRoot-sync"}
+        st, data, _ = http("GET", url, headers=headers, timeout=600)
+        if st != 200:
+            raise SystemExit("下载 GitHub 附件失败 HTTP %s: %s" % (st, name))
     boundary = "----HonorTempRootBoundary7MA4YWxkTrZu0gW"
     parts = []
     parts.append(("--" + boundary + "\r\n").encode())
@@ -186,15 +192,12 @@ def main():
     args = ap.parse_args()
     token = env("GITEE_TOKEN")
     repo = env("GITEE_REPO", "LJ67/HonorTempRoot")
+    if not token or not repo:
+        log("缺少 GITEE_TOKEN / GITEE_REPO，跳过同步（在本机可读取 ~/.config/gitee/token）")
+        return 0
     if args.code:
-        if not repo:
-            log("缺少 GITEE_REPO，跳过同步")
-            return 0
         sync_code(token, repo)
     if args.release:
-        if not token or not repo:
-            log("同步发行版附件需要 GITEE_TOKEN / GITEE_REPO，跳过（代码可用 SSH 无需令牌）")
-            return 0
         sync_release(token, repo, args.release)
     return 0
 

@@ -31,7 +31,7 @@
 2. 自动同步（任选）：
    - Gitee 仓库里开启“从 GitHub 导入/镜像”；
    - 或在 GitHub 仓库 Settings → Secrets 添加 `GITEE_TOKEN`（Gitee 私人令牌）和 `GITEE_REPO`（如 `LJ6776/HonorTempRoot`），之后 push main / 发布 Release 会自动同步代码和发行版附件。
-3. 手动同步：`python3 tools/gitee-sync.py --code`（已把本机 SSH 公钥 dsh-passgen 添加到 Gitee 账号后可直接 SSH 推送；`--release` 上传附件需要 `GITEE_TOKEN`）
+3. 手动同步：`GITEE_TOKEN=xxx python3 tools/gitee-sync.py --code --release v2.62`（代码与发行版附件都走 Gitee 私人令牌；本机令牌保存在 `~/.config/gitee/token`，不要再使用 SSH 公钥）
 4. APP 内：关于 → 下载源 → 码云 Gitee，并把 Gitee 仓库路径改成你的 `用户名/HonorTempRoot`。
 
 ## v2.60 更新：端口扫描结果写入运行日志
