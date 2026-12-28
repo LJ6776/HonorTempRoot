@@ -3,7 +3,7 @@
 
 用法（环境变量）：
   GITEE_TOKEN    Gitee 私人令牌（设置→私人令牌，projects/releases 权限）
-  GITEE_REPO     例如 LJ6776/HonorTempRoot（Gitee 上的 owner/repo）
+  GITEE_REPO     例如 LJ67/HonorTempRoot（默认值；Gitee 上的 owner/repo）
   GITHUB_TOKEN   可选（提高 GitHub API 限额）
   GH_REPO        可选，默认 LJ6776/HonorTempRoot
 
@@ -90,10 +90,13 @@ def gitee_json(method, path, token, payload=None):
 
 def sync_code(token, repo):
     log("推送代码到 Gitee: " + repo)
-    remote = "https://oauth2:%s@gitee.com/%s.git" % (token, repo)
-    run(["git", "remote", "add", "gitee-sync", remote])
-    run(["git", "push", "gitee-sync", "HEAD:main", "--force"])
-    run(["git", "push", "gitee-sync", "--tags", "--force"])
+    # SSH key works without a token (e.g. this device's key added to Gitee);
+    # otherwise fall back to HTTPS with the access token.
+    url = "git@gitee.com:%s.git" % repo
+    if token:
+        url = "https://oauth2:%s@gitee.com/%s.git" % (token, repo)
+    run(["git", "push", url, "HEAD:main", "--force"])
+    run(["git", "push", url, "--tags", "--force"])
 
 
 def upload_asset(token, repo, release_id, name, url):
@@ -182,13 +185,16 @@ def main():
     ap.add_argument("--release", default="", help="同步该 tag 的发行版与附件")
     args = ap.parse_args()
     token = env("GITEE_TOKEN")
-    repo = env("GITEE_REPO")
-    if not token or not repo:
-        log("缺少 GITEE_TOKEN / GITEE_REPO，跳过同步（在仓库 Secrets 配置后会自动生效）")
-        return 0
+    repo = env("GITEE_REPO", "LJ67/HonorTempRoot")
     if args.code:
+        if not repo:
+            log("缺少 GITEE_REPO，跳过同步")
+            return 0
         sync_code(token, repo)
     if args.release:
+        if not token or not repo:
+            log("同步发行版附件需要 GITEE_TOKEN / GITEE_REPO，跳过（代码可用 SSH 无需令牌）")
+            return 0
         sync_release(token, repo, args.release)
     return 0
 
