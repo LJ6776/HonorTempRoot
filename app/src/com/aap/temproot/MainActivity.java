@@ -2679,10 +2679,25 @@ public class MainActivity extends Activity {
         int contentH = content.getMeasuredHeight();
         int maxH = (int) (screenH * maxFraction);
         sc.addView(content, new ScrollView.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, contentH));
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         sc.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Math.min(contentH, maxH)));
         card.addView(sc);
+        content.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                int h = bottom - top;
+                if (h <= 0) return;
+                int want = Math.min(h, maxH);
+                LinearLayout.LayoutParams lp =
+                        (LinearLayout.LayoutParams) sc.getLayoutParams();
+                if (lp.height != want) {
+                    lp.height = want;
+                    sc.setLayoutParams(lp);
+                }
+            }
+        });
 
         if ((footerHint != null && !footerHint.isEmpty())
                 || (footerLabel != null && !footerLabel.isEmpty())) {
@@ -3778,6 +3793,117 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean validBtfFile(String btfPath) {
+        return Shell.exec("test -s '" + btfPath + "' && [ $(wc -c < '" + btfPath
+                + "') -gt 4096 ] && echo __BTF_OK__").contains("__BTF_OK__");
+    }
+
+    private boolean readKernelConfig(String cfgPath) {
+        Shell.exec("su -c 'cat /proc/config.gz > \"" + cfgPath + "\"' 2>/dev/null");
+        boolean ok = Shell.exec("test -s '" + cfgPath
+                + "' && gzip -dc '" + cfgPath + "' >/dev/null 2>&1 && echo __CFG_OK__")
+                .contains("__CFG_OK__");
+        if (!ok) {
+            Shell.exec("cat /proc/config.gz > \"" + cfgPath + "\" 2>/dev/null");
+            ok = Shell.exec("test -s '" + cfgPath
+                    + "' && gzip -dc '" + cfgPath + "' >/dev/null 2>&1 && echo __CFG_OK__")
+                    .contains("__CFG_OK__");
+        }
+        if (!ok) Shell.exec("rm -f '" + cfgPath + "' 2>/dev/null");
+        return ok;
+    }
+
+    private boolean readKernelBtf(String btfPath, final TextView status) {
+        Shell.exec("su -c 'cat /sys/kernel/btf/vmlinux > \"" + btfPath + "\"' 2>/dev/null");
+        boolean ok = validBtfFile(btfPath);
+        if (!ok) {
+            Shell.exec("cat /sys/kernel/btf/vmlinux > \"" + btfPath + "\" 2>/dev/null");
+            ok = validBtfFile(btfPath);
+        }
+        if (ok) return true;
+        Shell.exec("rm -f '" + btfPath + "' 2>/dev/null");
+        return fetchDeviceBtf(btfPath, status);
+    }
+
+    private boolean fetchDeviceBtf(final String btfPath, final TextView status) {
+        if (!"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k".equals(currentKernel())) {
+            return false;
+        }
+        String sha = "";
+        for (String[] f : DEVICE_IMAGE_FILES) {
+            if ("vmlinux.btf".equals(f[0])) sha = f[4];
+        }
+        updateAdaptProgress(status, tr("正在从 device-resources 下载 vmlinux.btf（约 6.8 MB）…",
+                "Downloading vmlinux.btf from device-resources (about 6.8 MB)…"));
+        setAdaptProgressPercent(0);
+        File part = new File(btfPath + ".part");
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        FileOutputStream out = null;
+        try {
+            int code = -1;
+            for (String candidate : Sources.releaseAssetCandidates(this,
+                    "device-resources-6.12.81", "vmlinux.btf")) {
+                try {
+                    conn = (HttpURLConnection) new URL(candidate).openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(120000);
+                    conn.setRequestProperty("User-Agent", "HonorTempRoot/" + appVersionShort());
+                    code = conn.getResponseCode();
+                    if (code == 200) break;
+                    conn.disconnect();
+                    conn = null;
+                } catch (Throwable ignored) {
+                    if (conn != null) conn.disconnect();
+                    conn = null;
+                }
+            }
+            if (conn == null || code != 200) return false;
+            long total = conn.getContentLength();
+            if (total <= 0) total = 7131660L;
+            in = new BufferedInputStream(conn.getInputStream());
+            out = new FileOutputStream(part);
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            long read = 0;
+            long lastReport = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                md.update(buf, 0, n);
+                read += n;
+                if (read - lastReport >= 256 * 1024) {
+                    lastReport = read;
+                    setAdaptProgressPercent((int) Math.min(100, read * 100 / total));
+                }
+            }
+            out.flush();
+            out.close();
+            out = null;
+            in.close();
+            in = null;
+            if (!sha.isEmpty() && !sha.equalsIgnoreCase(bytesToHex(md.digest()))) {
+                part.delete();
+                return false;
+            }
+            Shell.exec("rm -f '" + btfPath + "' 2>/dev/null");
+            if (!part.renameTo(new File(btfPath))) {
+                part.delete();
+                return false;
+            }
+            setAdaptProgressPercent(100);
+            return true;
+        } catch (Throwable t) {
+            part.delete();
+            return false;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) {}
+            try { if (out != null) out.close(); } catch (Throwable ignored) {}
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     private String ensureAdaptRuntime(final TextView status) {
         if (adaptRuntimeInstalled()) return null;
         if (!Shell.ready()) return "运行通道未连接";
@@ -3833,6 +3959,7 @@ public class MainActivity extends Activity {
             result[2] = "内核配置解压失败";
             return result;
         }
+        Shell.exec("rm -f '" + base + "/profile.json' '" + base + "/ko-syms.txt' 2>/dev/null");
         String py = ADAPT_RUNTIME_DIR + "/usr/bin/python3.14";
         String sp = ADAPT_RUNTIME_DIR + "/usr/lib/python3.14/site-packages";
         String cmd = "P=" + ADAPT_RUNTIME_DIR + "/usr;"
@@ -3901,7 +4028,7 @@ public class MainActivity extends Activity {
         progressContent.addView(progressStatus);
         showCardDialog("SELF-ADAPT", tr("本地 boot.img 适配", "Local boot.img adaptation"),
                 tr("从本地文件生成 profile / ko-syms", "Generate profile / ko-syms from a local file"),
-                progressContent, "", null, progress, null, 0.40f);
+                progressContent, "", null, progress, null, 0.60f);
         ui.postDelayed(new Runnable() {
             public void run() {
                 new Thread(new Runnable() {
@@ -3954,21 +4081,13 @@ public class MainActivity extends Activity {
                                             "Collecting vmlinux.btf and kernel config…"));
                             String btfPath = base + "/vmlinux.btf";
                             String cfgPath = base + "/kernel-config.gz";
-                            Shell.exec("(su -c 'cat /sys/kernel/btf/vmlinux > \"" + btfPath
-                                    + "\"' 2>&1 || cat /sys/kernel/btf/vmlinux > \"" + btfPath
-                                    + "\" 2>&1)");
-                            boolean btfOk = Shell.exec("test -s '" + btfPath + "' && echo OK")
-                                    .contains("OK");
+                            boolean btfOk = readKernelBtf(btfPath, progressStatus);
                             if (btfOk) {
                                 String line = firstLine(Shell.exec("sha256sum '" + btfPath
                                         + "' 2>/dev/null"));
                                 btfHash = line.length() > 64 ? line.substring(0, 64) : line;
                             }
-                            Shell.exec("(su -c 'cat /proc/config.gz > \"" + cfgPath
-                                    + "\"' 2>&1 || cat /proc/config.gz > \"" + cfgPath
-                                    + "\" 2>&1)");
-                            boolean cfgOk = Shell.exec("test -s '" + cfgPath + "' && echo OK")
-                                    .contains("OK");
+                            boolean cfgOk = readKernelConfig(cfgPath);
                             if (cfgOk) {
                                 String line = firstLine(Shell.exec("sha256sum '" + cfgPath
                                         + "' 2>/dev/null"));
@@ -4147,7 +4266,7 @@ public class MainActivity extends Activity {
         progressContent.addView(progressStatus);
         showCardDialog("SELF-ADAPT", tr("正在提取", "Extracting"),
                 tr("当前槽位三个镜像", "Current slot images"),
-                progressContent, "", null, progress, null, 0.40f);
+                progressContent, "", null, progress, null, 0.60f);
         ui.postDelayed(new Runnable() {
             public void run() {
                 new Thread(new Runnable() {
@@ -4202,22 +4321,14 @@ public class MainActivity extends Activity {
                                         "Collecting vmlinux.btf and kernel config…"));
                         String btfPath = base + "/vmlinux.btf";
                         String cfgPath = base + "/kernel-config.gz";
-                        Shell.exec("(su -c 'cat /sys/kernel/btf/vmlinux > \"" + btfPath
-                                + "\"' 2>&1 || cat /sys/kernel/btf/vmlinux > \"" + btfPath
-                                + "\" 2>&1)");
-                        boolean btfOk = Shell.exec("test -s '" + btfPath + "' && echo OK")
-                                .contains("OK");
+                        boolean btfOk = readKernelBtf(btfPath, progressStatus);
                         String btfHash = "";
                         if (btfOk) {
                             String line = firstLine(Shell.exec("sha256sum '" + btfPath
                                     + "' 2>/dev/null"));
                             btfHash = line.length() > 64 ? line.substring(0, 64) : line;
                         }
-                        Shell.exec("(su -c 'cat /proc/config.gz > \"" + cfgPath
-                                + "\"' 2>&1 || cat /proc/config.gz > \"" + cfgPath
-                                + "\" 2>&1)");
-                        boolean cfgOk = Shell.exec("test -s '" + cfgPath + "' && echo OK")
-                                .contains("OK");
+                        boolean cfgOk = readKernelConfig(cfgPath);
                         String cfgHash = "";
                         if (cfgOk) {
                             String line = firstLine(Shell.exec("sha256sum '" + cfgPath

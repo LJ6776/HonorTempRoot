@@ -1,6 +1,6 @@
 {
-  "version": "2.72",
-  "tag": "v2.72",
-  "name": "HonorTempRoot v2.72",
-  "note": "适配环境下载新增进度条与 0/100%→100/100% 百分比显示，自动刷新"
+  "version": "2.73",
+  "tag": "v2.73",
+  "name": "HonorTempRoot v2.73",
+  "note": "修复适配卡在 100%：进度弹窗随状态文字自适应高度；BTF/配置读取加校验并清理旧产物；无 root 时自动从 device-resources 下载匹配的 vmlinux.btf"
 }

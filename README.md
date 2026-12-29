@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.72 (164)`
+当前版本：`v2.73 (165)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
