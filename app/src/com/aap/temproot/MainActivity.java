@@ -4334,12 +4334,57 @@ public class MainActivity extends Activity {
                                     addCallout(content, tr(
                                             "当前 Shizuku 只有 shell 权限，不能读取以下分区：\n"
                                                     + failedText + "\n\n"
-                                                    + "请先完成一次临时 root，或手动放入对应镜像。",
+                                                    + "未 root 时读不了分区，这是系统限制，不是 Shizuku 授权问题。",
                                             "Shizuku has shell-only privileges and cannot read: "
                                                     + failedText + "\n\n"
-                                                    + "Complete a temporary root first, or place "
-                                                    + "the images manually."),
+                                                    + "Without root the partitions are not readable; "
+                                                    + "this is a system restriction, not a Shizuku "
+                                                    + "permission problem."),
                                             C_WARN);
+                                    String curKer = currentKernel();
+                                    String honeyLabel = honeyLabelForKernel(curKer);
+                                    boolean k98260 = false;
+                                    for (String kk : KERNELS_98260) {
+                                        if (kk.equals(curKer)) k98260 = true;
+                                    }
+                                    boolean builtin = honeyLabel != null || REL.equals(curKer) || k98260;
+                                    if (builtin) {
+                                        String chainText = (honeyLabel != null
+                                                ? "HOneClick 125 / " + honeyLabel : "")
+                                                + (REL.equals(curKer) ? " CVE-2026-99491" : "")
+                                                + (k98260 ? " CVE-2026-98260" : "");
+                                        addCallout(content, tr(
+                                                "本内核在内置支持列表中（" + chainText.trim()
+                                                        + "）。可以先点下方“继续提权”完成一次临时 root，"
+                                                        + "成功后再打开“适配手机”，就能自动提取分区并生成适配资料。",
+                                                "This kernel is in the built-in support list ("
+                                                        + chainText.trim() + "). Use “Continue rooting” "
+                                                        + "to get temporary root first; then open Self-adapt "
+                                                        + "again to extract the partitions and generate the files."),
+                                                C_ACCENT);
+                                    } else {
+                                        addCallout(content, tr(
+                                                "本内核目前没有内置漏洞链支持；未 root 无法读取分区。"
+                                                        + "请从同内核的共享镜像或线刷包获取 boot.img，"
+                                                        + "再点下方“选择本地 boot.img”。",
+                                                "This kernel is not supported by any built-in chain; "
+                                                        + "partitions cannot be read without root. Get a matching "
+                                                        + "boot.img (shared image or firmware package) and use "
+                                                        + "“Choose local boot.img” below."),
+                                                C_MUTED);
+                                    }
+                                    Button localBootBtn = makeButton(
+                                            tr("选择本地 boot.img", "Choose local boot.img"),
+                                            C_BTN, C_TEXT);
+                                    content.addView(localBootBtn, dialogButtonParams());
+                                    localBootBtn.setOnClickListener(new View.OnClickListener() {
+                                        public void onClick(View v) {
+                                            if (holder[0] != null) {
+                                                try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                                            }
+                                            pickLocalBootImage();
+                                        }
+                                    });
                                     addPathBlock(content,
                                             tr("手动放置目录", "Manual folder"), base);
                                     if (errorText != null && !errorText.isEmpty()) {

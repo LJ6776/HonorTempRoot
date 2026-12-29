@@ -1,6 +1,6 @@
 {
-  "version": "2.69",
-  "tag": "v2.69",
-  "name": "HonorTempRoot v2.69",
-  "note": "适配资料改为分别上传 profile.json、ko-syms.txt、adapt-info.json 三个文件（不再打包 tar.gz）"
+  "version": "2.70",
+  "tag": "v2.70",
+  "name": "HonorTempRoot v2.70",
+  "note": "适配提取失败时按内核是否有内置链支持给出引导：可先临时 root 再适配，或选择本地 boot.img"
 }
