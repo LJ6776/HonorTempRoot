@@ -85,6 +85,68 @@
 - 运行软件下载页可下载 Shizuku、Shizuku-Next 及 KernelSU 系管理器。
 - 自助适配会尝试读取当前 boot 分区；Shizuku 只有 shell 权限，未获得临时 root 时会提示读取失败。
 
+## 已支持机型
+
+以下来自 APP 内置机型/内核表（`MainActivity` 的 `KERNELS`、`HONEY_KERNELS`、`MODEL_VERSIONS`）。
+除“已验证”外均为实验适配；同一内核的不同荣耀机型共用同一漏洞链。
+
+### 已验证（g142，6.12.58）
+
+| 机型 | 型号 | 内核版本 | 漏洞链 | 状态 |
+|---|---|---|---|---|
+| 荣耀 WIN | AAP-AN00 | 6.12.58-android16-6-g142ddad31e60-abogki576095858-4k | CVE-2026-99491（g142）；CVE-2026-53361（备用） | 已验证 |
+| 荣耀 MagicPad 3 Pro 13.3 英寸 | YLP-W00 | 6.12.58-android16-6-g142ddad31e60-abogki576095858-4k | CVE-2026-99491（g142）；CVE-2026-53361（备用） | 上游已验证 |
+| 荣耀 Magic9 | MLY-AN00 | 6.12.58-android16-6-g142ddad31e60-abogki576095858-4k | CVE-2026-99491（g142）；CVE-2026-53361（备用） | 实验适配（同 g142 内核，未在 Magic9 验证） |
+
+### HOneClick 125 内置载荷（14 个内核，实验；LKM 绑定 SukiSU Nova）
+
+> AAP-125 已由 HOneClick 上游在 AAP-AN00（6.12.81-g890797）验证成功；其余 13 个内核未经本机实机验证。
+
+| 机型 | 型号 | 内核 release | 载荷 | 状态 |
+|---|---|---|---|---|
+| 荣耀 WIN | AAP-AN00 | 6.12.81-android16-6-g890797cbdad4-abogki586174351-4k | AAP-125 | 实验适配 |
+| 荣耀 MagicPad 3 Pro 13.3 英寸 | YLP-W00 | 6.12.81-android16-6-g890797cbdad4-abogki586174351-4k | AAP-125 | 实验适配 |
+| 荣耀 Magic9 | MLY-AN00 | 6.12.81-android16-6-g890797cbdad4-abogki586174351-4k | AAP-125 | 实验适配 |
+| 荣耀 Magic8 Pro Air | LDY-AN00 | 6.12.81-android16-6-g890797cbdad4-abogki586174351-4k | AAP-125 | 实验适配 |
+| 荣耀 Magic8 Pro | BKQ-AN10 | 6.12.81-android16-6-g890797cbdad4-abogki586174351-4k | AAP-125 | 实验适配 |
+| 荣耀 WIN RT | AAK-AN00 | 6.6.139-android15-8-g160d27909d27-abogki586174352-4k | AAK-125 | 实验适配 |
+| 荣耀 WIN RT2 | BRT-AN00 | 6.12.81-android16-6-g890797cbdad4-abogki586174351-4k | AAP-125 | 实验适配 |
+| 荣耀 200 | ELI-AN00 / N09 / N39 / N39I / TN00 | 5.15.194-android13-8-00038-g853eb7b6b965-ab15936612 | ELI-125 | 实验适配 |
+| 荣耀 Magic V3 | FCP-AN10 / AN20 / N49 | 6.1.157-android14-11-g0587e0ec075e | FCP-125 | 实验适配 |
+| 荣耀 MagicPad 3 12.5 英寸 | CGL-W00 / W10 / W60 | 6.1.157-android14-11-g17aaa32c57d4 | CGL-125 | 实验适配 |
+| 荣耀 MagicPad 3 13.3 英寸 | CGA-W00 / W09 | 6.1.157-android14-11-g2089e0a5e930 | CGA-125 | 实验适配 |
+| 荣耀 MagicPad 2 12.3 / 平板 GT Pro 12.3 | ROD2-W09 / W69 | 6.1.157-android14-11-gce4c681b9fb2 | ROD2-125 | 实验适配 |
+| 荣耀 400 Pro | DNP-AN00 / N09 / N39 | 6.1.157-android14-11-ge27fb19dd3b8 | DNP-125 | 实验适配 |
+| 荣耀平板 10 Pro 11.5 / V9 11.5 / GT 11.5 | ROL-W00 / W10 / W60 | 6.1.157-android14-11-gff6ee03ef986 | ROL-125 | 实验适配 |
+| 荣耀 Magic9 超能版 | MLM-AN00 | 6.12.81-android16-6-g52d15df5db87-abogki576042287-4k | MLM-125 | 实验适配 |
+| 荣耀 WIN2 | BRM-AN00 | 6.18.21-android17-5-gd8d5fa48deb7-abogki586114169-4k | BRM-125 | 实验适配 |
+| 荣耀 600 Super | VKJ-AN00 / AN90 | 6.6.118-android15-8-gc901ea41aa32-ab15981388-4k | VKJ-125 | 实验适配 |
+| 荣耀 WIN Turbo2 | BRS-AN00 | 6.6.139-android15-8-g51a21ba1eeac-abogki583315530-4k | BRS-125 | 实验适配 |
+
+### CVE-2026-98260 备用链（实验）
+
+| 机型 | 型号 | 内核版本 | 漏洞链 |
+|---|---|---|---|
+| 荣耀 MagicPad 3 Pro 13.3 英寸 | YLP-W00 | 6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k | CVE-2026-98260（备用） |
+| 荣耀 MagicPad 3 Pro 13.3 英寸 | YLP-W00 | 6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k | CVE-2026-98260（备用） |
+| 荣耀 Magic9 | MLY-AN00 | 6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k | CVE-2026-98260（备用） |
+| 荣耀 Magic8 Pro | BKQ-AN10 | 6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k | CVE-2026-98260（备用） |
+| 荣耀 WIN RT2 | BRT-AN00 | 6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k | CVE-2026-98260（备用） |
+
+### 需自助适配的内核
+
+| 机型 | 型号 | 内核版本 | 说明 |
+|---|---|---|---|
+| 荣耀 Magic9 Pro Max | WKL-AN20 / WKL-AN80 | 6.18.21-android17-5-g928d1bb4f1d7-abogki542339678-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
+| 荣耀 Magic9 Pro Max | WKL-AN20 / WKL-AN80 | 6.18.21-android17-5-gfee2325de189-abogki572422516-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
+| 荣耀 Magic8 Pro Air | LDY-AN00 | 6.12.38-android16-5-g4b3671e1f5b7-abogki460618149-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
+| 荣耀 WIN RT | AAK-AN00 | 6.6.89-android15-8-g082e5a98dac1-abogki463734347-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
+| 荣耀 GT | AMG-AN00 | 6.1.157-android14-11-g2646292297b1 | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
+| 荣耀 X70 | MTN-AN00 | 6.1.157-android14-11-g19a495a97bff | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
+
+- 新内核（如 6.1.157-android14-11-gc7dd3fa941b3-ab15371444，HONOR CGA-W00 / MagicPad 3 13.3）可先用「适配手机」生成 `profile.json` / `ko-syms.txt`，再走 CVE-2026-99491 链（实验，未实机验证）。
+- 适配运行时 v2 支持 5.15 / 6.1 / 6.6 / 6.12 / 6.18 内核的符号模板（按 KMI 自动选择）。
+
 ## 当前支持范围
 
 ### CVE-2026-99491
