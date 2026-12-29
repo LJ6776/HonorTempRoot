@@ -5620,14 +5620,13 @@ public class MainActivity extends Activity {
         addCallout(content, tr(
                 "先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
                         + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
-                        + "配对完成后，连接端口在无线调试主页，再点「连接无线调试」。\n"
-                        + "注意：切回 APP 可能让系统配对服务关闭；可优先保持系统配对页面在前台，"
-                        + "展开通知点「输入配对码」直接输入。",
+                        + "配对完成后会自动查找连接端口并连接；若失败，连接端口在无线调试主页，"
+                        + "也可用「连接无线调试」手动连接。",
                 "Open Settings → Developer options → Wireless debugging → "
                         + "Pair device with pairing code, then enter its IP, pairing port, "
                         + "and 6-digit code. The connection port is on the wireless debugging "
-                        + "screen; use step 2 to connect after pairing. Leaving the system "
-                        + "pairing page may close its service; prefer the notification reply."),
+                        + "screen; it is found automatically after pairing, or connect "
+                        + "manually if needed."),
                 C_MUTED);
         final EditText host = addDialogField(content,
                 tr("IP 地址 / 主机", "IP address / host"),
@@ -5657,6 +5656,20 @@ public class MainActivity extends Activity {
         final String hIn = host.getText().toString().trim();
         final String psIn = port.getText().toString().trim();
         final String c = code.getText().toString().trim();
+        if (hIn.isEmpty()) {
+            showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
+                    tr("请输入系统配对码页面显示的 IP 地址或主机名。",
+                            "Enter the IP address or host shown by the system pairing page."));
+            return;
+        }
+        int psVal = -1;
+        try { psVal = Integer.parseInt(psIn); } catch (Throwable ignored) {}
+        if (psVal <= 0 || psVal > 65535) {
+            showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
+                    tr("请输入系统配对码页面显示的配对端口。",
+                            "Enter the pairing port shown by the system pairing page."));
+            return;
+        }
         if (c.length() != 6) {
             showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
                     tr("请输入系统配对码页面显示的 6 位配对码。",
@@ -5664,10 +5677,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (holder[0] != null) holder[0].dismiss();
-        // Fresh IP/port typed in wins; otherwise pairing waits for discovery.
-        if (!hIn.isEmpty() && !psIn.isEmpty()) {
-            sp.edit().putString("adb_host", hIn).putString("adb_pair_port", psIn).apply();
-        }
+        sp.edit().putString("adb_host", hIn).putString("adb_pair_port", psIn).apply();
         sp.edit().putBoolean("pair_prompt_pending", false).apply();
         setStatus("状态：正在配对无线调试…", "#D8B36C");
         append("[*] 正在配对无线调试…\n");
@@ -5677,24 +5687,13 @@ public class MainActivity extends Activity {
                 String err = "";
                 try {
                     LocalAdb.init(MainActivity.this);
-                    // Stale ports from an earlier dialog are cleared at flow
-                    // start; wait for discovery to resolve the CURRENT one.
-                    long deadline = System.currentTimeMillis() + 20000L;
                     String h = sp.getString("adb_host", "");
                     int p2 = -1;
                     try {
                         p2 = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
                     } catch (Throwable ignored) {}
-                    while (System.currentTimeMillis() < deadline
-                            && (h.isEmpty() || p2 <= 0 || p2 > 65535)) {
-                        Thread.sleep(1000L);
-                        h = sp.getString("adb_host", "");
-                        try {
-                            p2 = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
-                        } catch (Throwable ignored) {}
-                    }
                     if (h.isEmpty() || p2 <= 0 || p2 > 65535) {
-                        err = "未发现配对服务端口；请重新打开系统配对码页面并重试";
+                        err = "配对信息不完整；请重新填写 IP 和配对端口";
                     } else {
                         final String fh = h;
                         final int fp = p2;
@@ -7275,6 +7274,18 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         if (holder[0] != null) holder[0].dismiss();
                         startNotificationPairing();
+                    }
+                });
+        addSelectorRow(content, false,
+                tr("3. 手动输入 IP / 端口 / 配对码", "3. Enter IP / port / code manually"),
+                tr("在系统配对弹窗查看 IP、配对端口和 6 位配对码，自己在 APP 内填写",
+                        "Read the IP, pairing port and 6-digit code from the system pairing "
+                                + "dialog and enter them in the app"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showPairDialog();
                     }
                 });
         addNote(content, tr(

@@ -1,6 +1,6 @@
 {
-  "version": "2.78",
-  "tag": "v2.78",
-  "name": "HonorTempRoot v2.78",
-  "note": "端口扫描同时扫描 Wi-Fi IP 与 127.0.0.1；无线调试未连接且 Shizuku 就绪时自动改用 Shizuku 通道"
+  "version": "2.79",
+  "tag": "v2.79",
+  "name": "HonorTempRoot v2.79",
+  "note": "无线调试新增第三种保底配对方式：手动输入 IP / 配对端口 / 6 位配对码"
 }
