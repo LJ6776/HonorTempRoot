@@ -486,7 +486,7 @@ public class MainActivity extends Activity {
     private static String generatedAdaptDir = "";
     private static String bootSlotSuffixCache;
     private LinearLayout managerList, channelList, chainList;
-    private String vulnerabilityViewChain = CHAIN_99491;
+    private String vulnerabilityViewChain = null;
     private final List<ManagerInfo> managers = new ArrayList<>();
     private int selectedManager = -1;
     private String selectedChain = CHAIN_99491;
@@ -2171,7 +2171,7 @@ public class MainActivity extends Activity {
             vulnSubTab.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (holder[0] != null) holder[0].dismiss();
-                    if (!vulnerabilityView) vulnerabilityViewChain = selectedChain;
+                    if (!vulnerabilityView) vulnerabilityViewChain = null;
                     showModelChooser(true, true);
                 }
             });
@@ -2301,60 +2301,61 @@ public class MainActivity extends Activity {
                         });
             }
         } else {
-            final String viewChain = vulnerabilityViewChain == null
-                    ? selectedChain : vulnerabilityViewChain;
-            LinearLayout cveTabs = new LinearLayout(this);
-            cveTabs.setOrientation(LinearLayout.HORIZONTAL);
-            String[] chains = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204};
+            addNote(rows, tr("当前使用：" + cveIdForChain(selectedChain),
+                    "Active: " + cveIdForChain(selectedChain)));
+            final String[] chains = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204};
+            final String expanded = vulnerabilityViewChain;
             for (int i = 0; i < chains.length; i++) {
                 final String chain = chains[i];
-                boolean active = chain.equals(viewChain);
-                Button b = makeButton(cveShortId(chain),
-                        active ? C_ACCENT : C_BTN,
-                        active ? C_ACCENT_FG : C_TEXT);
-                b.setTextSize(11);
-                b.setPadding(dp(8), dp(8), dp(8), dp(8));
-                b.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (holder[0] != null) holder[0].dismiss();
-                        vulnerabilityViewChain = chain;
-                        showModelChooser(true, true);
-                    }
-                });
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-                if (i == 0) blp.rightMargin = dp(4);
-                else if (i == chains.length - 1) blp.leftMargin = dp(4);
-                else {
-                    blp.leftMargin = dp(4);
-                    blp.rightMargin = dp(4);
+                final boolean open = chain.equals(expanded);
+                String tag;
+                if (CHAIN_99491.equals(chain)) {
+                    tag = tr("主链 · 公开 " + CVE_DATE_99491,
+                            "Main · published " + CVE_DATE_99491);
+                } else if (CHAIN_98260.equals(chain)) {
+                    tag = tr("备用 · 公开 " + CVE_DATE_98260,
+                            "Fallback · published " + CVE_DATE_98260);
+                } else if (CHAIN_53361.equals(chain)) {
+                    tag = tr("备用 · 公开 " + CVE_DATE_53361,
+                            "Fallback · published " + CVE_DATE_53361);
+                } else {
+                    tag = tr("实验 · 荣耀 6.12.81 / g142（尚未打通）",
+                            "Experimental · Honor 6.12.81 / g142 (not working yet)");
                 }
-                cveTabs.addView(b, blp);
-            }
-            LinearLayout.LayoutParams ctlp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            ctlp.bottomMargin = dp(8);
-            rows.addView(cveTabs, ctlp);
-            addNote(rows, tr(
-                    "当前查看：" + cveIdForChain(viewChain)
-                            + " · 当前使用：" + cveIdForChain(selectedChain),
-                    "Viewing: " + cveIdForChain(viewChain)
-                            + " · Active: " + cveIdForChain(selectedChain)));
-            addSection(rows, cveIdForChain(viewChain) + " "
-                    + tr("支持内核", "Supported kernels"));
-            int supported = 0;
-            for (String[] k : KERNELS) {
-                String release = k[0];
-                if (!supportsKernel(viewChain, release)) continue;
-                addVulnerabilityKernelRow(rows, release);
-                supported++;
-            }
-            if (supported == 0) {
-                addNote(rows, tr("暂无支持内核", "No supported kernels"));
-            } else {
-                addNote(rows, tr("共支持 " + supported + " 个内核版本",
-                        supported + " kernel versions supported"));
+                addSelectorRow(rows, open, cveIdForChain(chain), tag,
+                        C_MUTED, "", C_MUTED, open ? "▾" : "▸",
+                        new View.OnClickListener() {
+                            public void onClick(View v) {
+                                if (holder[0] != null) holder[0].dismiss();
+                                vulnerabilityViewChain = open ? null : chain;
+                                showModelChooser(true, true);
+                            }
+                        });
+                if (!open) continue;
+                int supported = 0;
+                for (String[] k : KERNELS) {
+                    if (!supportsKernel(chain, k[0])) continue;
+                    addVulnerabilityKernelRow(rows, k[0]);
+                    supported++;
+                }
+                if (supported == 0) {
+                    addNote(rows, tr("暂无支持内核", "No supported kernels"));
+                } else {
+                    addNote(rows, tr("共支持 " + supported + " 个内核版本",
+                            supported + " kernel versions supported"));
+                }
+                if (!chain.equals(selectedChain)) {
+                    Button use = makeButton(tr("设为当前漏洞链",
+                                    "Use this vulnerability chain"),
+                            C_ACCENT, C_ACCENT_FG);
+                    use.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (holder[0] != null) holder[0].dismiss();
+                            selectChain(chain);
+                        }
+                    });
+                    rows.addView(use, dialogButtonParams());
+                }
             }
             addSection(rows, tr("研究候补（未接入）", "Research candidates (not integrated)"));
             addNote(rows, tr(
@@ -2373,17 +2374,6 @@ public class MainActivity extends Activity {
                             + "research)\n"
                             + "Sources: Android security bulletins and public kernel "
                             + "security research."));
-            if (!viewChain.equals(selectedChain)) {
-                Button use = makeButton(tr("设为当前漏洞链",
-                                "Use this vulnerability chain"), C_ACCENT, C_ACCENT_FG);
-                use.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (holder[0] != null) holder[0].dismiss();
-                        selectChain(viewChain);
-                    }
-                });
-                rows.addView(use, dialogButtonParams());
-            }
         }
         showChoiceDialog(
                 tr("机型 / 内核", "MODEL / KERNEL"),
