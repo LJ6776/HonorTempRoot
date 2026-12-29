@@ -23,10 +23,30 @@ javac -source 8 -target 8 -nowarn -Xlint:-options \
   -bootclasspath "$PLAT" -d "$OUT/stub" \
   $(find "$P/stub" -name '*.java')
 
+echo "[1.5] upload tokens (build-only, never committed)"
+mkdir -p "$OUT/gen/com/aap/temproot"
+GH_T=${GITHUB_UPLOAD_TOKEN:-}; GY_T=${GITEE_UPLOAD_TOKEN:-}
+if [ -f "$P/secrets/github_upload_token" ]; then
+  GH_T=$(tr -d '\r\n ' < "$P/secrets/github_upload_token")
+fi
+if [ -f "$P/secrets/gitee_upload_token" ]; then
+  GY_T=$(tr -d '\r\n ' < "$P/secrets/gitee_upload_token")
+fi
+cat > "$OUT/gen/com/aap/temproot/UploadTokens.java" <<EOF
+package com.aap.temproot;
+final class UploadTokens {
+    static final String GITHUB_TOKEN = "$GH_T";
+    static final String GITEE_TOKEN = "$GY_T";
+    static final String GITHUB_REPO = "LJ6776/HonorTempRoot";
+    static final String GITEE_REPO = "LJ67/HonorTempRoot";
+    private UploadTokens() {}
+}
+EOF
+
 echo "[2] compile app"
 javac -source 8 -target 8 -nowarn -Xlint:-options \
   -bootclasspath "$PLAT" -classpath "$OUT/stub:$ADB_CP" -d "$OUT/classes" \
-  $(find "$APP/src" -name '*.java')
+  $(find "$APP/src" -name '*.java') $(find "$OUT/gen" -name '*.java')
 
 echo "[3] d8 app classes"
 java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \

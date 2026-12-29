@@ -6879,6 +6879,16 @@ public class MainActivity extends Activity {
             }
         });
 
+        Button previewShare = makeButton(tr("预览：适配上传提示", "Preview adaptation upload prompt"),
+                C_BTN, C_TEXT);
+        content.addView(previewShare, dialogButtonParams());
+        previewShare.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                showAdaptSharePrompt(true, currentKernel());
+            }
+        });
+
         Button source = makeButton(tr("换源：", "Download source: ")
                 + Sources.sourceLabel(this), C_BTN, C_TEXT);
         content.addView(source, dialogButtonParams());
@@ -9602,6 +9612,10 @@ public class MainActivity extends Activity {
         String key = "adapt_share_" + Integer.toHexString(kernel.hashCode());
         if (sp.getBoolean(key, false)) return;
         sp.edit().putBoolean(key, true).apply();
+        showAdaptSharePrompt(false, kernel);
+    }
+
+    private void showAdaptSharePrompt(final boolean preview, final String kernel) {
         final Dialog[] holder = new Dialog[1];
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -9632,13 +9646,19 @@ public class MainActivity extends Activity {
                 if (holder[0] != null) holder[0].dismiss();
             }
         });
-        showCardDialog("SHARE", tr("帮助更多用户？", "Help other users?"),
+        showCardDialog("SHARE", tr(preview ? "帮助更多用户？（预览）" : "帮助更多用户？",
+                        preview ? "Help other users? (preview)" : "Help other users?"),
                 tr("共用 ", "Share ") + kernel, content, "", tr("关闭", "Close"),
                 holder, null, 0.5f);
     }
 
     private void showAdaptShareUploadDialog() {
-        final String genDir = generatedAdaptDir;
+        String foundDir = generatedAdaptDir;
+        if (foundDir == null || foundDir.isEmpty()) {
+            foundDir = Shell.exec("ls -d /sdcard/Download/DSH-Go/自助适配/" + Build.MODEL
+                    + "/*/ 2>/dev/null | head -1").trim();
+        }
+        final String genDir = foundDir;
         final String kernel = currentKernel();
         if (genDir == null || genDir.isEmpty()) {
             showMessageCard("SHARE", tr("没有可上传的适配文件", "No adaptation files"),
@@ -9646,7 +9666,19 @@ public class MainActivity extends Activity {
                             "No locally generated profile.json / ko-syms.txt for this kernel."));
             return;
         }
-        append("[*] 正在准备适配贡献包…\n");
+        append("[*] 正在上传本机适配文件…\n");
+        final Dialog[] prog = new Dialog[1];
+        LinearLayout pc = new LinearLayout(this);
+        pc.setOrientation(LinearLayout.VERTICAL);
+        int ppad = dp(16);
+        pc.setPadding(ppad, dp(8), ppad, dp(8));
+        final TextView pt = new TextView(this);
+        pt.setText(tr("正在打包并上传到 GitHub / Gitee…", "Packing and uploading to GitHub / Gitee…"));
+        pt.setTextColor(C_ACCENT);
+        pt.setTextSize(11);
+        pc.addView(pt);
+        showCardDialog("SHARE", tr("上传适配资料", "Upload adaptation data"),
+                tr("帮助更多用户", "Help other users"), pc, "", null, prog, null, 0.45f);
         new Thread(new Runnable() {
             public void run() {
                 String b64 = Shell.exec("cd '" + genDir
@@ -9655,78 +9687,167 @@ public class MainActivity extends Activity {
                 if (b64 == null) b64 = "";
                 b64 = b64.replaceAll("\\s+", "");
                 if (b64.isEmpty()) {
-                    ui.post(new Runnable() {
-                        public void run() {
-                            showMessageCard("SHARE", tr("生成贡献包失败", "Bundle failed"),
-                                    tr("请确认适配目录中仍有 profile.json、ko-syms.txt、adapt-info.json。",
-                                            "Make sure profile.json, ko-syms.txt and adapt-info.json "
-                                                    + "still exist in the adaptation directory."));
-                        }
-                    });
+                    ui.post(new Runnable() { public void run() {
+                        if (prog[0] != null) { try { prog[0].dismiss(); } catch (Throwable ignored) {} }
+                        showMessageCard("SHARE", tr("生成贡献包失败", "Bundle failed"),
+                                tr("请确认适配目录中仍有 profile.json、ko-syms.txt、adapt-info.json。",
+                                        "Make sure profile.json, ko-syms.txt and adapt-info.json still exist."));
+                    }});
                     return;
                 }
                 String patch = Build.VERSION.SECURITY_PATCH;
                 if (patch == null) patch = "";
-                String title = "适配贡献：" + Build.MODEL + " " + kernel;
-                final String body = "适配贡献（HonorTempRoot）\n"
-                        + "标题建议：" + title + "\n"
+                String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+                String safeModel = Build.MODEL == null ? "device"
+                        : Build.MODEL.replaceAll("[^A-Za-z0-9._-]", "_");
+                String safeKernel = kernel.replaceAll("[^A-Za-z0-9._-]", "_");
+                final String fileName = safeModel + "-" + safeKernel + "-" + stamp + ".txt";
+                final String payload = "适配贡献（HonorTempRoot）\n"
                         + "机型: " + Build.MODEL + " / " + deviceName() + "\n"
                         + "内核: " + kernel + "\n"
                         + "安全补丁: " + patch + "\n"
-                        + "应用版本: " + appVersionLabel() + "\n\n"
-                        + "压缩包为 base64(gzip(tar))，内含 profile.json、ko-syms.txt、adapt-info.json。\n"
-                        + "维护者解码：把下面代码块保存为 bundle.b64，然后执行 base64 -d bundle.b64 | tar xz\n\n"
+                        + "应用版本: " + appVersionLabel() + "\n"
+                        + "时间: " + stamp + "\n\n"
+                        + "文件：base64(gzip(tar))，内含 profile.json、ko-syms.txt、adapt-info.json。\n"
+                        + "维护者解码：保存为 bundle.b64 后执行 base64 -d bundle.b64 | tar xz\n\n"
                         + b64 + "\n";
                 String dir = "/sdcard/Download/DSH-Go/适配贡献";
                 Shell.exec("mkdir -p '" + dir + "'");
-                final String file = dir + "/adapt-" + Build.MODEL + "-" + kernel + ".txt";
-                writeShellFile(file, body);
+                writeShellFile(dir + "/" + fileName, payload);
+                final String ghTok = UploadTokens.GITHUB_TOKEN == null
+                        ? "" : UploadTokens.GITHUB_TOKEN.trim();
+                final String gyTok = UploadTokens.GITEE_TOKEN == null
+                        ? "" : UploadTokens.GITEE_TOKEN.trim();
+                final String ghRes = ghTok.isEmpty()
+                        ? tr("未配置上传令牌", "No upload token")
+                        : uploadAdaptToGitHub(ghTok, fileName, payload);
+                final String gyRes = gyTok.isEmpty()
+                        ? tr("未配置上传令牌", "No upload token")
+                        : uploadAdaptToGitee(gyTok, fileName, payload);
                 ui.post(new Runnable() {
                     public void run() {
-                        ClipboardManager cm = (ClipboardManager)
-                                getSystemService(CLIPBOARD_SERVICE);
-                        if (cm != null) {
-                            cm.setPrimaryClip(ClipData.newPlainText(
-                                    "HonorTempRoot 适配贡献", body));
-                        }
-                        final Dialog[] holder = new Dialog[1];
-                        LinearLayout content = new LinearLayout(MainActivity.this);
-                        content.setOrientation(LinearLayout.VERTICAL);
-                        int p = dp(16);
-                        content.setPadding(p, dp(4), p, dp(8));
-                        addCallout(content, tr(
-                                "适配资料已复制到剪贴板，并保存到：\n" + file
-                                        + "\n\n点下面按钮打开提交页，在正文里粘贴后提交即可。\n"
-                                        + "如果页面无法登录，也可以把保存的文件直接发给维护者。",
-                                "The adaptation data was copied to the clipboard and saved to:\n"
-                                        + file + "\n\nOpen the submission page below, paste into "
-                                        + "the body and submit. If login fails, send the saved "
-                                        + "file to the maintainer."), C_MUTED);
-                        Button gh = makeButton(tr("GitHub 提交页", "GitHub new issue"),
-                                C_BTN, C_TEXT);
-                        content.addView(gh, dialogButtonParams());
-                        gh.setOnClickListener(new View.OnClickListener() {
-                            public void onClick(View v) {
-                                openDownloadUrl(Sources.githubRepoUrl() + "/issues/new",
-                                        "GitHub 适配贡献");
-                            }
-                        });
-                        Button gy = makeButton(tr("Gitee 提交页", "Gitee new issue"),
-                                C_BTN, C_TEXT);
-                        content.addView(gy, dialogButtonParams());
-                        gy.setOnClickListener(new View.OnClickListener() {
-                            public void onClick(View v) {
-                                openDownloadUrl(Sources.giteeRepoUrl(MainActivity.this)
-                                        + "/issues/new", "Gitee 适配贡献");
-                            }
-                        });
-                        showCardDialog("SHARE", tr("上传适配资料", "Upload adaptation data"),
-                                tr("内容已复制到剪贴板", "Copied to clipboard"), content, "",
-                                tr("关闭", "Close"), holder, null, 0.58f);
+                        if (prog[0] != null) { try { prog[0].dismiss(); } catch (Throwable ignored) {} }
+                        showAdaptShareResult(payload, fileName, ghRes, gyRes);
                     }
                 });
             }
         }).start();
+    }
+
+    private String uploadAdaptToGitHub(String token, String fileName, String text) {
+        try {
+            String url = "https://api.github.com/repos/" + UploadTokens.GITHUB_REPO
+                    + "/contents/community/adapt/" + fileName;
+            String content = Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+            String json = "{\"message\":\"adapt: " + fileName + "\",\"content\":\"" + content
+                    + "\",\"branch\":\"main\"}";
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setRequestMethod("PUT");
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+            c.setRequestProperty("Content-Type", "application/json");
+            OutputStream os = c.getOutputStream();
+            os.write(json.getBytes(StandardCharsets.UTF_8));
+            os.close();
+            int code = c.getResponseCode();
+            if (code == 200 || code == 201) return "OK";
+            String err = readHttpError(c);
+            c.disconnect();
+            return "HTTP " + code + (err.isEmpty() ? "" : " " + err);
+        } catch (Throwable t) {
+            return tr("失败：", "failed: ") + t;
+        }
+    }
+
+    private String uploadAdaptToGitee(String token, String fileName, String text) {
+        try {
+            String url = "https://gitee.com/api/v5/repos/" + UploadTokens.GITEE_REPO
+                    + "/contents/community/adapt/" + fileName;
+            String content = Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+            String body = "access_token=" + java.net.URLEncoder.encode(token, "UTF-8")
+                    + "&content=" + java.net.URLEncoder.encode(content, "UTF-8")
+                    + "&message=" + java.net.URLEncoder.encode("adapt: " + fileName, "UTF-8");
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            OutputStream os = c.getOutputStream();
+            os.write(body.getBytes(StandardCharsets.UTF_8));
+            os.close();
+            int code = c.getResponseCode();
+            if (code == 200 || code == 201) return "OK";
+            String err = readHttpError(c);
+            c.disconnect();
+            return "HTTP " + code + (err.isEmpty() ? "" : " " + err);
+        } catch (Throwable t) {
+            return tr("失败：", "failed: ") + t;
+        }
+    }
+
+    private static String readHttpError(HttpURLConnection c) {
+        try {
+            InputStream es = c.getErrorStream();
+            if (es == null) return "";
+            BufferedReader br = new BufferedReader(new InputStreamReader(es, StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null && sb.length() < 300) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private void showAdaptShareResult(final String payload, final String fileName,
+                                      final String ghRes, final String gyRes) {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        boolean ghOk = "OK".equals(ghRes);
+        boolean gyOk = "OK".equals(gyRes);
+        addPair(content, "GitHub", ghOk ? tr("已上传", "Uploaded") : ghRes,
+                ghOk ? C_ACCENT : C_RED);
+        addPair(content, "Gitee", gyOk ? tr("已上传", "Uploaded") : gyRes,
+                gyOk ? C_ACCENT : C_RED);
+        if (ghOk) {
+            addCallout(content, "https://github.com/" + UploadTokens.GITHUB_REPO
+                    + "/blob/main/community/adapt/" + fileName, C_MUTED);
+        }
+        if (gyOk) {
+            addCallout(content, "https://gitee.com/" + UploadTokens.GITEE_REPO
+                    + "/blob/main/community/adapt/" + fileName, C_MUTED);
+        }
+        if (!ghOk && !gyOk) {
+            addCallout(content, tr("自动上传未成功；可点“改用提交页”把内容复制到剪贴板并手动提交。",
+                    "Automatic upload failed; use the fallback to copy the payload and submit manually."),
+                    C_WARN);
+            Button fb = makeButton(tr("改用提交页", "Use manual submit page"), C_BTN, C_TEXT);
+            content.addView(fb, dialogButtonParams());
+            fb.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("HonorTempRoot 适配贡献", payload));
+                    }
+                    if (holder[0] != null) { try { holder[0].dismiss(); } catch (Throwable ignored) {} }
+                    openDownloadUrl(Sources.githubRepoUrl() + "/issues/new", "GitHub 适配贡献");
+                }
+            });
+        } else {
+            addCallout(content, tr("已提交到仓库 community/adapt/ 目录。",
+                    "Submitted to the repository community/adapt/ directory."), C_MUTED);
+        }
+        showCardDialog("SHARE", tr("上传结果", "Upload result"),
+                tr("文件名：", "File: ") + fileName, content, "", tr("关闭", "Close"),
+                holder, null, 0.52f);
     }
 
     private void confirmCleanup() {
