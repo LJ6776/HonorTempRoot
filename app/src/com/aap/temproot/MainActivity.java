@@ -16,6 +16,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.content.pm.PackageInfo;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -56,6 +57,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -269,6 +271,7 @@ public class MainActivity extends Activity {
                     + ADAPT_RUNTIME_TAG + "/" + ADAPT_RUNTIME_ASSET;
     private static final String ADAPT_RUNTIME_SHA =
             "cf915ef29670b56566cfee83adcf45a4e16ed471e95093e2eb738280853b25cd";
+    private static final long ADAPT_RUNTIME_EXPECTED_BYTES = 29139312L;
     private static final String ADAPT_RUNTIME_DIR = "/data/local/tmp/adaptenv";
     private static final String[][] DEVICE_IMAGE_FILES = {
             {"boot_a.img", "A", "96 MB", "boot",
@@ -459,6 +462,9 @@ public class MainActivity extends Activity {
     private TextView quickModelValue;
     private TextView quickModelCaption;
     private LinearLayout quickModelCard, quickManagerCard;
+    private LinearLayout adaptProgressBox;
+    private ProgressBar adaptProgressBar;
+    private TextView adaptProgressPercent;
     private TextView managerPill, managerStatusView, managerActionView;
     private LinearLayout infoExtra;
     private TextView infoToggle;
@@ -3610,6 +3616,44 @@ public class MainActivity extends Activity {
         });
     }
 
+    private LinearLayout makeAdaptProgressBar() {
+        adaptProgressBox = new LinearLayout(this);
+        adaptProgressBox.setOrientation(LinearLayout.HORIZONTAL);
+        adaptProgressBox.setGravity(Gravity.CENTER_VERTICAL);
+        adaptProgressBox.setVisibility(View.GONE);
+        adaptProgressBar = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        adaptProgressBar.setMax(100);
+        adaptProgressBar.setProgress(0);
+        adaptProgressBar.setProgressTintList(ColorStateList.valueOf(C_ACCENT));
+        adaptProgressBar.setProgressBackgroundTintList(ColorStateList.valueOf(C_ROW));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(8), 1f);
+        adaptProgressBox.addView(adaptProgressBar, blp);
+        adaptProgressPercent = new TextView(this);
+        adaptProgressPercent.setText("0/100%");
+        adaptProgressPercent.setTextColor(C_ACCENT);
+        adaptProgressPercent.setTextSize(10);
+        adaptProgressPercent.setPadding(dp(10), 0, 0, 0);
+        adaptProgressBox.addView(adaptProgressPercent);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        adaptProgressBox.setLayoutParams(lp);
+        return adaptProgressBox;
+    }
+
+    private void setAdaptProgressPercent(final int percent) {
+        final int p = Math.max(0, Math.min(100, percent));
+        ui.post(new Runnable() {
+            public void run() {
+                if (adaptProgressBox != null) adaptProgressBox.setVisibility(View.VISIBLE);
+                if (adaptProgressBar != null) adaptProgressBar.setProgress(p);
+                if (adaptProgressPercent != null) adaptProgressPercent.setText(p + "/100%");
+            }
+        });
+    }
+
     private void pickLocalBootImage() {
         try {
             Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -3661,6 +3705,7 @@ public class MainActivity extends Activity {
         }
         updateAdaptProgress(status, tr("正在下载适配环境（约 26 MB）…",
                 "Downloading adaptation runtime (about 26 MB)…"));
+        setAdaptProgressPercent(0);
         File part = new File(tar.getParentFile(), tar.getName() + ".part");
         HttpURLConnection conn = null;
         BufferedInputStream in = null;
@@ -3686,6 +3731,7 @@ public class MainActivity extends Activity {
             }
             if (conn == null || code != 200) return "下载环境失败：HTTP " + code;
             long total = conn.getContentLength();
+            if (total <= 0) total = ADAPT_RUNTIME_EXPECTED_BYTES;
             in = new BufferedInputStream(conn.getInputStream());
             out = new FileOutputStream(part);
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -3697,12 +3743,12 @@ public class MainActivity extends Activity {
                 out.write(buf, 0, n);
                 md.update(buf, 0, n);
                 read += n;
-                if (read - lastReport >= 1024 * 1024) {
+                if (read - lastReport >= 256 * 1024) {
                     lastReport = read;
-                    String progress = total > 0
-                            ? "正在下载适配环境… " + (read * 100 / total) + "%"
-                            : "正在下载适配环境… " + (read / (1024 * 1024)) + " MB";
-                    updateAdaptProgress(status, tr(progress, progress));
+                    int pct = (int) Math.min(100, read * 100 / total);
+                    setAdaptProgressPercent(pct);
+                    updateAdaptProgress(status, tr("正在下载适配环境（约 26 MB）…",
+                            "Downloading adaptation runtime (about 26 MB)…"));
                 }
             }
             out.flush();
@@ -3720,6 +3766,7 @@ public class MainActivity extends Activity {
                 part.delete();
                 return "适配环境保存失败";
             }
+            setAdaptProgressPercent(100);
             return null;
         } catch (Throwable t) {
             part.delete();
@@ -3844,6 +3891,7 @@ public class MainActivity extends Activity {
                 "正在读取本地 boot.img，并收集当前设备的 BTF/内核配置，随后生成 profile 与 ko-syms。",
                 "Reading the local boot.img and current device BTF/kernel config, then "
                         + "generating profile and ko-syms."), C_MUTED);
+        progressContent.addView(makeAdaptProgressBar());
         final TextView progressStatus = new TextView(this);
         progressStatus.setText(tr("准备复制 boot.img…", "Preparing to copy boot.img…"));
         progressStatus.setTextColor(C_ACCENT);
@@ -4089,6 +4137,7 @@ public class MainActivity extends Activity {
                 "Reading the current slot's boot, init_boot, and vendor_boot images, "
                         + "collecting BTF/kernel config, and creating adapt-info.json with "
                         + "SHA-256. Please wait."), C_MUTED);
+        progressContent.addView(makeAdaptProgressBar());
         final TextView progressStatus = new TextView(this);
         progressStatus.setText(tr("准备提取…", "Preparing…"));
         progressStatus.setTextColor(C_ACCENT);
