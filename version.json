@@ -1,6 +1,6 @@
 {
-  "version": "2.77",
-  "tag": "v2.77",
-  "name": "HonorTempRoot v2.77",
-  "note": "恢复无线调试“通知栏输入配对码”方式（保留自动配对与 APP 内手动输入）"
+  "version": "2.78",
+  "tag": "v2.78",
+  "name": "HonorTempRoot v2.78",
+  "note": "端口扫描同时扫描 Wi-Fi IP 与 127.0.0.1；无线调试未连接且 Shizuku 就绪时自动改用 Shizuku 通道"
 }

@@ -8237,13 +8237,16 @@ public class MainActivity extends Activity {
                     return;
                 }
                 append("[-] mDNS 未发现连接服务，尝试扫描本机端口寻找无线调试端口…\n");
+                final String scanIp = currentWifiIPv4();
                 new Thread(new Runnable() {
                     public void run() {
-                        int scanned = LocalAdb.findAndConnectWireless();
+                        int scanned = LocalAdb.findAndConnectWireless(scanIp);
                         append("[*] 本机端口扫描: " + LocalAdb.lastScanInfo + "\n");
                         if (scanned > 0) {
                             getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                                    .putString("adb_host", "127.0.0.1")
+                                    .putString("adb_host",
+                                            scanIp == null || scanIp.isEmpty()
+                                                    ? "127.0.0.1" : scanIp)
                                     .putString("adb_connect_port", String.valueOf(scanned))
                                     .putBoolean("connect_port_auto_armed", false).apply();
                             PairNotifier.cancelAll(MainActivity.this);
@@ -8321,11 +8324,13 @@ public class MainActivity extends Activity {
                 }
                 if (!ok) {
                     append("[*] 正在扫描本机端口寻找无线调试端口…\n");
-                    int scanned = LocalAdb.findAndConnectWireless();
+                    String scanIp2 = currentWifiIPv4();
+                    int scanned = LocalAdb.findAndConnectWireless(scanIp2);
                     append("[*] 本机端口扫描: " + LocalAdb.lastScanInfo + "\n");
                     if (scanned > 0) {
                         ok = true;
-                        usedHost = "127.0.0.1";
+                        usedHost = scanIp2 == null || scanIp2.isEmpty()
+                                ? "127.0.0.1" : scanIp2;
                         usedPort = scanned;
                         append("[*] 通过本机端口扫描找到无线调试端口 " + scanned + "\n");
                     }
@@ -9098,6 +9103,14 @@ public class MainActivity extends Activity {
         if (Shell.isUsb()) {
             copyUsbCommand(false);
             return;
+        }
+        if (Shell.isAdb() && !LocalAdb.isConnected() && Shz.ready()) {
+            Shell.setMode(Shell.MODE_SHIZUKU);
+            getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                    .putInt("channel", Shell.MODE_SHIZUKU).apply();
+            refreshChannelRows();
+            append("[*] 无线调试未连接，改用 Shizuku 通道\n");
+            setStatus("状态：无线调试未连接，已改用 Shizuku 通道", "#A8D5BA");
         }
         if (!Shell.ready()) {
             setStatus(Shell.isAdb()

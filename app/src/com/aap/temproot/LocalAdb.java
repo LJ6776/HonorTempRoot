@@ -234,26 +234,41 @@ public final class LocalAdb {
      * uses the APP's already-paired ADB key. Throttled to one scan per 20 s.
      */
     public static int findAndConnectWireless() {
+        return findAndConnectWireless(null);
+    }
+
+    public static int findAndConnectWireless(String hostIp) {
         if (manager == null || isConnected()) return 0;
         long now = SystemClock.elapsedRealtime();
         if (now - lastPortScanElapsed < 20000L) return 0;
         lastPortScanElapsed = now;
-        java.util.ArrayList<Integer> open = scanLocalPorts(30000, 50000);
-        lastScanInfo = "30000-50000 开放端口 " + open;
-        android.util.Log.i("LocalAdb", "port scan open=" + open.size());
-        for (int p : open) {
-            if (isConnected()) return 0;
-            try {
-                if (connect("127.0.0.1", p)) {
-                    android.util.Log.i("LocalAdb", "port scan connected " + p);
-                    return p;
-                }
-            } catch (Throwable ignored) {}
+        java.util.ArrayList<String> hosts = new java.util.ArrayList<>();
+        if (hostIp != null && !hostIp.isEmpty() && !"127.0.0.1".equals(hostIp)) {
+            hosts.add(hostIp);
         }
+        hosts.add("127.0.0.1");
+        StringBuilder info = new StringBuilder();
+        for (String h : hosts) {
+            java.util.ArrayList<Integer> open = scanLocalPorts(h, 30000, 50000);
+            if (info.length() > 0) info.append("; ");
+            info.append(h).append(" 开放端口 ").append(open);
+            android.util.Log.i("LocalAdb", "port scan " + h + " open=" + open.size());
+            for (int p : open) {
+                if (isConnected()) return 0;
+                try {
+                    if (connect(h, p)) {
+                        lastScanInfo = info.toString();
+                        android.util.Log.i("LocalAdb", "port scan connected " + h + ":" + p);
+                        return p;
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        lastScanInfo = "30000-50000 " + info;
         return 0;
     }
 
-    private static java.util.ArrayList<Integer> scanLocalPorts(int from, int to) {
+    private static java.util.ArrayList<Integer> scanLocalPorts(String host, int from, int to) {
         final java.util.ArrayList<Integer> open = new java.util.ArrayList<>();
         final int batch = 512;
         for (int start = from; start <= to; start += batch) {
@@ -268,7 +283,7 @@ public final class LocalAdb {
                         java.nio.channels.SocketChannel ch =
                                 java.nio.channels.SocketChannel.open();
                         ch.configureBlocking(false);
-                        ch.connect(new java.net.InetSocketAddress("127.0.0.1", p));
+                        ch.connect(new java.net.InetSocketAddress(host, p));
                         ch.register(sel, java.nio.channels.SelectionKey.OP_CONNECT);
                         chans.add(ch);
                     } catch (Throwable ignored) {}

@@ -423,7 +423,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
                     // Last resort: the page often hides the TLS port and mDNS
                     // is blocked on some Wi-Fi networks; find adbd's listening
                     // port locally (throttled inside findAndConnectWireless).
-                    int scanned = LocalAdb.findAndConnectWireless();
+                    int scanned = LocalAdb.findAndConnectWireless(host);
                     A11yLog.log(getApplicationContext(),
                             "本机端口扫描结果: " + LocalAdb.lastScanInfo
                                     + (scanned > 0 ? " -> 连接 " + scanned : " -> 未找到可连的无线调试端口"));
