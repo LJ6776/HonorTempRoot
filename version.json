@@ -1,6 +1,6 @@
 {
-  "version": "2.74",
-  "tag": "v2.74",
-  "name": "HonorTempRoot v2.74",
-  "note": "修复适配结果弹窗“开始提权”按钮点不动：按钮回调里的 run() 误调到外层 Runnable，改为 MainActivity.this.run()"
+  "version": "2.75",
+  "tag": "v2.75",
+  "name": "HonorTempRoot v2.75",
+  "note": "重建 vmlinux / 生成 profile 与 ko-syms 阶段也显示进度条（0/100% → 100/100%）"
 }

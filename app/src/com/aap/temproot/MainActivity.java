@@ -465,6 +465,7 @@ public class MainActivity extends Activity {
     private LinearLayout adaptProgressBox;
     private ProgressBar adaptProgressBar;
     private TextView adaptProgressPercent;
+    private volatile boolean genProgressStop;
     private TextView managerPill, managerStatusView, managerActionView;
     private LinearLayout infoExtra;
     private TextView infoToggle;
@@ -3960,6 +3961,28 @@ public class MainActivity extends Activity {
             return result;
         }
         Shell.exec("rm -f '" + base + "/profile.json' '" + base + "/ko-syms.txt' 2>/dev/null");
+        genProgressStop = false;
+        setAdaptProgressPercent(0);
+        Thread genProgress = new Thread(new Runnable() {
+            public void run() {
+                long start = SystemClock.elapsedRealtime();
+                int last = -1;
+                while (!genProgressStop) {
+                    long el = SystemClock.elapsedRealtime() - start;
+                    int pct = (int) Math.min(95, el * 95 / 110000L);
+                    if (pct != last) {
+                        last = pct;
+                        setAdaptProgressPercent(pct);
+                    }
+                    try {
+                        Thread.sleep(500);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                }
+            }
+        });
+        genProgress.start();
         String py = ADAPT_RUNTIME_DIR + "/usr/bin/python3.14";
         String sp = ADAPT_RUNTIME_DIR + "/usr/lib/python3.14/site-packages";
         String cmd = "P=" + ADAPT_RUNTIME_DIR + "/usr;"
@@ -3972,6 +3995,7 @@ public class MainActivity extends Activity {
                 + " --release '" + currentKernel() + "'"
                 + " --out '" + base + "' 2>&1";
         String log = Shell.exec(cmd);
+        genProgressStop = true;
         append(tail(log, 3000));
         if (!Shell.exec("test -s '" + base + "/profile.json' && echo __PROFILE_OK__")
                 .contains("__PROFILE_OK__")) {
@@ -3985,6 +4009,7 @@ public class MainActivity extends Activity {
         }
         result[0] = base + "/profile.json";
         result[1] = base + "/ko-syms.txt";
+        setAdaptProgressPercent(100);
         updateAdaptProgress(status, tr("适配资料生成完成",
                 "Adaptation files generated"));
         return result;
