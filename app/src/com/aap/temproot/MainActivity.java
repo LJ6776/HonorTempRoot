@@ -9548,20 +9548,6 @@ public class MainActivity extends Activity {
                                 handled = true;
                                 return;
                             }
-                            String bootNow = firstLine(Shell.exec(
-                                    "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
-                            if (!bootNow.isEmpty()) {
-                                String mark = Shell.exec("mkdir -p " + WORK
-                                        + " && printf '%s\\n' '" + bootNow + "' > "
-                                        + WORK + "/exp.bootid 2>&1");
-                                if (mark.contains("Permission denied")
-                                        || mark.contains("__ERR__")) {
-                                    append(mark);
-                                    setStatus("状态：写入本次开机标记失败", "#D88F8F");
-                                    handled = true;
-                                    return;
-                                }
-                            }
                             String rel143204 = currentKernel();
                             String prof143204 = null;
                             if ("6.12.81-android16-6-g890797cbdad4-abogki586174351-4k"
@@ -9578,15 +9564,15 @@ public class MainActivity extends Activity {
                                 return;
                             }
                             append("[*] 执行 CVE-2026-143204（实验，profile="
-                                    + prof143204 + "）…\n");
+                                    + prof143204 + "，最多运行 300 秒；失败属正常）…\n");
                             ui.post(new Runnable() {
                                 public void run() { showExecDialog(); }
                             });
                             attempted = true;
-                            String cmd143204 = "timeout 600 /data/local/tmp/cve143204/uar"
+                            String cmd143204 = "timeout 300 /data/local/tmp/cve143204/uar"
                                     + " --profile /data/local/tmp/cve143204/" + prof143204
                                     + " 2>&1";
-                            String out143204 = Shell.exec(cmd143204, 660000L);
+                            String out143204 = Shell.exec(cmd143204, 360000L);
                             append(out143204);
                             setExecStage(4);
                             String su143204 = Shell.exec("su -c id 2>&1");
