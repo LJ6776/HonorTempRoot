@@ -4211,7 +4211,7 @@ public class MainActivity extends Activity {
                                                     try { holder[0].dismiss(); }
                                                     catch (Throwable ignored) {}
                                                 }
-                                                run();
+                                                MainActivity.this.run();
                                             }
                                         });
                                         content.addView(rootNow, dialogButtonParams());
@@ -4476,7 +4476,7 @@ public class MainActivity extends Activity {
                                                     try { holder[0].dismiss(); }
                                                     catch (Throwable ignored) {}
                                                 }
-                                                run();
+                                                MainActivity.this.run();
                                             }
                                         });
                                         content.addView(rootNow, dialogButtonParams());
