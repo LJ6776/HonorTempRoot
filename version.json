@@ -1,6 +1,6 @@
 {
-  "version": "2.64",
-  "tag": "v2.64",
-  "name": "HonorTempRoot v2.64",
-  "note": "关于本软件新增码云 Gitee 更新方式与 Gitee 最新发行版入口"
+  "version": "2.65",
+  "tag": "v2.65",
+  "name": "HonorTempRoot v2.65",
+  "note": "修复 6.1/5.15/6.6/6.18 内核自助适配的 gen_syms 符号表（按 KMI 选择模板）；README 去掉版本更新历史"
 }

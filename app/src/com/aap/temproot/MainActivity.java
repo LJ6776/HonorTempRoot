@@ -261,12 +261,14 @@ public class MainActivity extends Activity {
             "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-6.12.81/";
     private static final String DEVICE_FILES_FINGERPRINT =
             "HONOR/AAP-AN00/HNAAP:17/HONORAAP-AN00/11DLDLD125C00E125:user/release-keys";
-    private static final String ADAPT_RUNTIME_VERSION = "1";
+    private static final String ADAPT_RUNTIME_VERSION = "2";
+    private static final String ADAPT_RUNTIME_TAG = "adapt-runtime-v2";
+    private static final String ADAPT_RUNTIME_ASSET = "adapt-runtime-arm64-v2.tar.gz";
     private static final String ADAPT_RUNTIME_URL =
             "https://github.com/LJ6776/HonorTempRoot/releases/download/"
-                    + "adapt-runtime-v1/adapt-runtime-arm64-v1.tar.gz";
+                    + ADAPT_RUNTIME_TAG + "/" + ADAPT_RUNTIME_ASSET;
     private static final String ADAPT_RUNTIME_SHA =
-            "5d5831d47e3548d2fec8cef636a61080f5061a1d02963f37517361e9b944f9c8";
+            "cf915ef29670b56566cfee83adcf45a4e16ed471e95093e2eb738280853b25cd";
     private static final String ADAPT_RUNTIME_DIR = "/data/local/tmp/adaptenv";
     private static final String[][] DEVICE_IMAGE_FILES = {
             {"boot_a.img", "A", "96 MB", "boot",
@@ -3649,7 +3651,7 @@ public class MainActivity extends Activity {
         try {
             int code = -1;
             for (String candidate : Sources.releaseAssetCandidates(this,
-                    "adapt-runtime-v1", "adapt-runtime-arm64-v1.tar.gz")) {
+                    ADAPT_RUNTIME_TAG, ADAPT_RUNTIME_ASSET)) {
                 try {
                     conn = (HttpURLConnection) new URL(candidate).openConnection();
                     conn.setInstanceFollowRedirects(true);
@@ -3719,7 +3721,7 @@ public class MainActivity extends Activity {
         if (dir == null) return "无法获取外部文件目录";
         dir = new File(dir, "adapt-runtime");
         if (!dir.exists() && !dir.mkdirs()) return "无法创建环境缓存目录";
-        File tar = new File(dir, "adapt-runtime-arm64-v1.tar.gz");
+        File tar = new File(dir, ADAPT_RUNTIME_ASSET);
         String err = downloadAdaptRuntimeTar(tar, status);
         if (err != null) return err;
         updateAdaptProgress(status, tr("正在解压适配环境…", "Extracting adaptation runtime…"));
@@ -8890,7 +8892,9 @@ public class MainActivity extends Activity {
             setStatus("状态：当前内核未匹配内置载荷", "#D88F8F");
             showDialog("当前内核未适配",
                     "当前漏洞链只支持以下内核：\n\n" + supported
-                    + "\n\n所选内核：\n" + targetKernelRelease);
+                    + "\n\n所选内核：\n" + targetKernelRelease
+                    + "\n\n新内核可先用「适配手机」生成本机 profile / ko-syms"
+                    + "（支持 5.15 / 6.1 / 6.6 / 6.12 / 6.18 内核），生成后 99491 链会自动使用。");
             return;
         }
         if (!CHAIN_99491.equals(selectedChain) && !isKernelSuReady()) {
