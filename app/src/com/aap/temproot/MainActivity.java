@@ -9641,7 +9641,8 @@ public class MainActivity extends Activity {
         int ppad = dp(16);
         pc.setPadding(ppad, dp(8), ppad, dp(8));
         final TextView pt = new TextView(this);
-        pt.setText(tr("正在打包并上传到 GitHub / Gitee…", "Packing and uploading to GitHub / Gitee…"));
+        pt.setText(tr("正在分别上传 profile.json、ko-syms.txt、adapt-info.json 到 GitHub / Gitee…",
+                "Uploading profile.json, ko-syms.txt and adapt-info.json to GitHub / Gitee…"));
         pt.setTextColor(C_ACCENT);
         pt.setTextSize(11);
         pc.addView(pt);
@@ -9649,12 +9650,14 @@ public class MainActivity extends Activity {
                 tr("帮助更多用户", "Help other users"), pc, "", null, prog, null, 0.45f);
         new Thread(new Runnable() {
             public void run() {
-                String b64 = Shell.exec("cd '" + genDir
-                        + "' && tar czf - profile.json ko-syms.txt adapt-info.json"
-                        + " 2>/dev/null | base64 -w0 2>/dev/null");
-                if (b64 == null) b64 = "";
-                b64 = b64.replaceAll("\\s+", "");
-                if (b64.isEmpty()) {
+                final String[] names = {"profile.json", "ko-syms.txt", "adapt-info.json"};
+                String[] texts = new String[3];
+                for (int i = 0; i < 3; i++) {
+                    String t = Shell.exec("cat '" + genDir + "/" + names[i] + "' 2>/dev/null");
+                    texts[i] = t == null ? "" : t;
+                }
+                if (texts[0].trim().isEmpty() || texts[1].trim().isEmpty()
+                        || texts[2].trim().isEmpty()) {
                     ui.post(new Runnable() { public void run() {
                         if (prog[0] != null) { try { prog[0].dismiss(); } catch (Throwable ignored) {} }
                         showMessageCard("SHARE", tr("生成贡献包失败", "Bundle failed"),
@@ -9669,33 +9672,24 @@ public class MainActivity extends Activity {
                 String safeModel = Build.MODEL == null ? "device"
                         : Build.MODEL.replaceAll("[^A-Za-z0-9._-]", "_");
                 String safeKernel = kernel.replaceAll("[^A-Za-z0-9._-]", "_");
-                final String fileName = safeModel + "-" + safeKernel + "-" + stamp + ".txt";
-                final String payload = "适配贡献（HonorTempRoot）\n"
-                        + "机型: " + Build.MODEL + " / " + deviceName() + "\n"
-                        + "内核: " + kernel + "\n"
-                        + "安全补丁: " + patch + "\n"
-                        + "应用版本: " + appVersionLabel() + "\n"
-                        + "时间: " + stamp + "\n\n"
-                        + "文件：base64(gzip(tar))，内含 profile.json、ko-syms.txt、adapt-info.json。\n"
-                        + "维护者解码：保存为 bundle.b64 后执行 base64 -d bundle.b64 | tar xz\n\n"
-                        + b64 + "\n";
-                String dir = "/sdcard/Download/DSH-Go/适配贡献";
-                Shell.exec("mkdir -p '" + dir + "'");
-                writeShellFile(dir + "/" + fileName, payload);
+                final String base = safeModel + "-" + safeKernel + "-" + stamp;
+                String dir = "/sdcard/Download/DSH-Go/适配贡献/" + base;
+                Shell.exec("mkdir -p '" + dir + "' && cd '" + genDir
+                        + "' && cp profile.json ko-syms.txt adapt-info.json '" + dir + "/'");
                 final String ghTok = UploadTokens.GITHUB_TOKEN == null
                         ? "" : UploadTokens.GITHUB_TOKEN.trim();
                 final String gyTok = UploadTokens.GITEE_TOKEN == null
                         ? "" : UploadTokens.GITEE_TOKEN.trim();
                 final String ghRes = ghTok.isEmpty()
                         ? tr("未配置上传令牌", "No upload token")
-                        : uploadAdaptToGitHub(ghTok, fileName, payload);
+                        : uploadAdaptFilesToGitHub(ghTok, base, names, texts);
                 final String gyRes = gyTok.isEmpty()
                         ? tr("未配置上传令牌", "No upload token")
-                        : uploadAdaptToGitee(gyTok, fileName, payload);
+                        : uploadAdaptFilesToGitee(gyTok, base, names, texts);
                 ui.post(new Runnable() {
                     public void run() {
                         if (prog[0] != null) { try { prog[0].dismiss(); } catch (Throwable ignored) {} }
-                        showAdaptShareResult(payload, fileName, ghRes, gyRes);
+                        showAdaptShareResult(base, ghRes, gyRes);
                     }
                 });
             }
@@ -9757,6 +9751,24 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String uploadAdaptFilesToGitHub(String token, String base, String[] names,
+                                            String[] texts) {
+        for (int i = 0; i < names.length; i++) {
+            String res = uploadAdaptToGitHub(token, base + "-" + names[i], texts[i]);
+            if (!"OK".equals(res)) return names[i] + ": " + res;
+        }
+        return "OK";
+    }
+
+    private String uploadAdaptFilesToGitee(String token, String base, String[] names,
+                                           String[] texts) {
+        for (int i = 0; i < names.length; i++) {
+            String res = uploadAdaptToGitee(token, base + "-" + names[i], texts[i]);
+            if (!"OK".equals(res)) return names[i] + ": " + res;
+        }
+        return "OK";
+    }
+
     private static String readHttpError(HttpURLConnection c) {
         try {
             InputStream es = c.getErrorStream();
@@ -9772,7 +9784,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void showAdaptShareResult(final String payload, final String fileName,
+    private void showAdaptShareResult(final String fileName,
                                       final String ghRes, final String gyRes) {
         final Dialog[] holder = new Dialog[1];
         LinearLayout content = new LinearLayout(this);
@@ -9787,34 +9799,23 @@ public class MainActivity extends Activity {
                 gyOk ? C_ACCENT : C_RED);
         if (ghOk) {
             addCallout(content, "https://github.com/" + UploadTokens.GITHUB_REPO
-                    + "/blob/main/community/adapt/" + fileName, C_MUTED);
+                    + "/tree/main/community/adapt", C_MUTED);
         }
         if (gyOk) {
             addCallout(content, "https://gitee.com/" + UploadTokens.GITEE_REPO
-                    + "/blob/main/community/adapt/" + fileName, C_MUTED);
+                    + "/tree/main/community/adapt", C_MUTED);
         }
         if (!ghOk && !gyOk) {
-            addCallout(content, tr("自动上传未成功；可点“改用提交页”把内容复制到剪贴板并手动提交。",
-                    "Automatic upload failed; use the fallback to copy the payload and submit manually."),
+            addCallout(content, tr("自动上传未成功，3 个适配文件未上传；请检查网络或稍后重试。",
+                    "Automatic upload failed; the three adaptation files were not uploaded. "
+                            + "Check the network and try again later."),
                     C_WARN);
-            Button fb = makeButton(tr("改用提交页", "Use manual submit page"), C_BTN, C_TEXT);
-            content.addView(fb, dialogButtonParams());
-            fb.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (cm != null) {
-                        cm.setPrimaryClip(ClipData.newPlainText("HonorTempRoot 适配贡献", payload));
-                    }
-                    if (holder[0] != null) { try { holder[0].dismiss(); } catch (Throwable ignored) {} }
-                    openDownloadUrl(Sources.githubRepoUrl() + "/issues/new", "GitHub 适配贡献");
-                }
-            });
         } else {
-            addCallout(content, tr("已提交到仓库 community/adapt/ 目录。",
-                    "Submitted to the repository community/adapt/ directory."), C_MUTED);
+            addCallout(content, tr("3 个文件已上传到仓库 community/adapt/ 目录（文件名前缀见上）。",
+                    "Three files uploaded to the repository community/adapt/ directory."), C_MUTED);
         }
         showCardDialog("SHARE", tr("上传结果", "Upload result"),
-                tr("文件名：", "File: ") + fileName, content, "", tr("关闭", "Close"),
+                tr("文件名前缀：", "File prefix: ") + fileName, content, "", tr("关闭", "Close"),
                 holder, null, 0.52f);
     }
 

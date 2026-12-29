@@ -1,6 +1,6 @@
 {
-  "version": "2.68",
-  "tag": "v2.68",
-  "name": "HonorTempRoot v2.68",
-  "note": "关于本软件精简为：检查更新、换源、项目主页（GitHub）、项目主页（Gitee）"
+  "version": "2.69",
+  "tag": "v2.69",
+  "name": "HonorTempRoot v2.69",
+  "note": "适配资料改为分别上传 profile.json、ko-syms.txt、adapt-info.json 三个文件（不再打包 tar.gz）"
 }
