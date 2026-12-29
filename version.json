@@ -1,6 +1,6 @@
 {
-  "version": "2.70",
-  "tag": "v2.70",
-  "name": "HonorTempRoot v2.70",
-  "note": "适配提取失败时按内核是否有内置链支持给出引导：可先临时 root 再适配，或选择本地 boot.img"
+  "version": "2.71",
+  "tag": "v2.71",
+  "name": "HonorTempRoot v2.71",
+  "note": "修复主页“01 机型 / 内核”卡片文字底部被截断：文字变化后重新等高测量"
 }

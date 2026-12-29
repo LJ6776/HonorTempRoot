@@ -458,6 +458,7 @@ public class MainActivity extends Activity {
     private TextView kernelValue, uptimeValue, bootloaderValue, rootStatusValue;
     private TextView quickModelValue;
     private TextView quickModelCaption;
+    private LinearLayout quickModelCard, quickManagerCard;
     private TextView managerPill, managerStatusView, managerActionView;
     private LinearLayout infoExtra;
     private TextView infoToggle;
@@ -1499,6 +1500,37 @@ public class MainActivity extends Activity {
         }
         refreshQuickRate();
         refreshRootStatsCard();
+        equalizeQuickCards();
+    }
+
+    private void equalizeQuickCards() {
+        if (quickModelCard == null || quickManagerCard == null) return;
+        final LinearLayout[] cards = {quickModelCard, quickManagerCard};
+        for (LinearLayout card : cards) {
+            LinearLayout.LayoutParams lp =
+                    (LinearLayout.LayoutParams) card.getLayoutParams();
+            if (lp != null && lp.height != LinearLayout.LayoutParams.WRAP_CONTENT) {
+                lp.height = LinearLayout.LayoutParams.WRAP_CONTENT;
+                card.setLayoutParams(lp);
+            }
+        }
+        quickModelCard.post(new Runnable() {
+            public void run() {
+                int height = 0;
+                for (LinearLayout card : cards) {
+                    height = Math.max(height, card.getHeight());
+                }
+                if (height <= 0) return;
+                for (LinearLayout card : cards) {
+                    LinearLayout.LayoutParams lp =
+                            (LinearLayout.LayoutParams) card.getLayoutParams();
+                    if (lp.height != height) {
+                        lp.height = height;
+                        card.setLayoutParams(lp);
+                    }
+                }
+            }
+        });
     }
 
     private void addQuickRow(LinearLayout root) {
@@ -1508,6 +1540,7 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.TOP);
 
         LinearLayout model = makeQuickCardBase();
+        quickModelCard = model;
         TextView ml = quickText(tr("01 机型 / 内核", "01 MODEL / KERNEL"), C_MUTED, 9);
         ml.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         model.addView(ml);
@@ -1532,6 +1565,7 @@ public class MainActivity extends Activity {
         row.addView(model, l1);
 
         LinearLayout manager = makeQuickCardBase();
+        quickManagerCard = manager;
         LinearLayout managerHead = new LinearLayout(this);
         managerHead.setOrientation(LinearLayout.HORIZONTAL);
         managerHead.setGravity(Gravity.CENTER_VERTICAL);
@@ -1571,24 +1605,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = dp(14);
         root.addView(row, rlp);
-        final LinearLayout[] quickCards = {model, manager};
-        row.post(new Runnable() {
-            public void run() {
-                int height = 0;
-                for (LinearLayout card : quickCards) {
-                    height = Math.max(height, card.getHeight());
-                }
-                if (height <= 0) return;
-                for (LinearLayout card : quickCards) {
-                    LinearLayout.LayoutParams lp =
-                            (LinearLayout.LayoutParams) card.getLayoutParams();
-                    if (lp.height != height) {
-                        lp.height = height;
-                        card.setLayoutParams(lp);
-                    }
-                }
-            }
-        });
         updateQuickModel();
     }
 
@@ -1899,6 +1915,7 @@ public class MainActivity extends Activity {
         }
         quickModelRate.setText(tr("成功率：" + rate + "%",
                 "Success rate: " + rate + "%"));
+        equalizeQuickCards();
     }
 
     private void refreshRootStatsCard() {
@@ -5160,6 +5177,7 @@ public class MainActivity extends Activity {
             managerActionView.setText(tr("点击安装 ›", "Tap to install ›"));
             managerActionView.setTextColor(C_ACCENT);
         }
+        equalizeQuickCards();
     }
 
     private void showManagerChooser() {
