@@ -1,6 +1,6 @@
 {
-  "version": "2.75",
-  "tag": "v2.75",
-  "name": "HonorTempRoot v2.75",
-  "note": "重建 vmlinux / 生成 profile 与 ko-syms 阶段也显示进度条（0/100% → 100/100%）"
+  "version": "2.76",
+  "tag": "v2.76",
+  "name": "HonorTempRoot v2.76",
+  "note": "无线调试配对取消“通知栏输入配对码”形式，仅保留无障碍自动配对与 APP 内手动输入配对信息"
 }

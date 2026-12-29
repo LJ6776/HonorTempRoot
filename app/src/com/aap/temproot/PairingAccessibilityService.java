@@ -47,7 +47,6 @@ public final class PairingAccessibilityService extends AccessibilityService {
             else if (connectArmed) scanConnectionPort(sp);
             // Always keep the loop scheduled. The armed flags are written by
             // the APP process (armA11yConnect after a network change,
-            // PairReplyReceiver after notification pairing, etc.), and nothing
             // else wakes this service when no accessibility event happens to
             // be delivered. With the old "stop when idle" behaviour the
             // service only scanned after an external UI event (opening the
@@ -259,8 +258,6 @@ public final class PairingAccessibilityService extends AccessibilityService {
                                     System.currentTimeMillis()).apply();
                     startLoop();
                 }
-                try { PairNotifier.cancelPairing(getApplicationContext()); } catch (Throwable ignored) {}
-                try { PairNotifier.postResult(getApplicationContext(), ok, err); } catch (Throwable ignored) {}
                 A11yLog.log(getApplicationContext(), ok
                         ? "配对成功，开始读取连接端口"
                         : "配对失败: " + err);
