@@ -4,6 +4,8 @@ import android.Manifest;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Dialog;
+import android.app.NotificationManager;
+import android.app.NotificationChannel;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
@@ -87,6 +89,7 @@ import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
     private static final int REQ = 1001;
+    private static final int REQ_NOTIF = 1002;
     private static final int REQ_LOG_DIR = 1003;
     private static final int REQ_BOOT_IMG = 1004;
     private static final String NSD_PAIR_TYPE = "_adb-tls-pairing._tcp.";
@@ -483,6 +486,7 @@ public class MainActivity extends Activity {
     private String selectedChain = CHAIN_99491;
     private Button runBtn, checkBtn, permBtn, cleanBtn;
     private WifiManager.MulticastLock multicastLock;
+    private boolean pendingStartPair;
     private Shizuku.OnRequestPermissionResultListener shizukuPermissionListener;
     private String pendingPowerCmd, pendingPowerTitle;
     private volatile boolean rootProbeRunning;
@@ -622,6 +626,7 @@ public class MainActivity extends Activity {
                     .remove("pair_result_time")
                     .putInt("adb_cleanup_v13", 1)
                     .apply();
+            PairNotifier.cancelAll(this);
         }
         if (bootPrefs.contains("github_token") || bootPrefs.contains("cloud_device_id")) {
             bootPrefs.edit()
@@ -629,6 +634,7 @@ public class MainActivity extends Activity {
                     .remove("cloud_device_id")
                     .apply();
         }
+        PairNotifier.ensureChannel(this);
         lastPairResultTime = bootPrefs.getLong("pair_result_seen_time", 0);
         loadManagers();
         buildUi();
@@ -5487,6 +5493,7 @@ public class MainActivity extends Activity {
         if (mode != Shell.MODE_ADB) {
             stopPairDiscovery();
             stopConnectDiscovery();
+            PairNotifier.cancelPairing(MainActivity.this);
         }
         Shell.setMode(mode);
         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
@@ -5613,11 +5620,14 @@ public class MainActivity extends Activity {
         addCallout(content, tr(
                 "先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
                         + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
-                        + "配对完成后，连接端口在无线调试主页，再点「连接无线调试」。",
+                        + "配对完成后，连接端口在无线调试主页，再点「连接无线调试」。\n"
+                        + "注意：切回 APP 可能让系统配对服务关闭；可优先保持系统配对页面在前台，"
+                        + "展开通知点「输入配对码」直接输入。",
                 "Open Settings → Developer options → Wireless debugging → "
                         + "Pair device with pairing code, then enter its IP, pairing port, "
                         + "and 6-digit code. The connection port is on the wireless debugging "
-                        + "screen; use step 2 to connect after pairing."),
+                        + "screen; use step 2 to connect after pairing. Leaving the system "
+                        + "pairing page may close its service; prefer the notification reply."),
                 C_MUTED);
         final EditText host = addDialogField(content,
                 tr("IP 地址 / 主机", "IP address / host"),
@@ -7256,15 +7266,15 @@ public class MainActivity extends Activity {
                     }
                 });
         addSelectorRow(content, false,
-                tr("2. 手动输入配对信息（APP 内）", "2. Enter pairing info in app"),
-                tr("在系统配对弹窗查看 IP、端口与 6 位配对码，自己在 APP 内填写",
-                        "Read the IP, port and 6-digit code from the system pairing dialog "
-                                + "and enter them in the app"),
+                tr("2. 通知栏输入配对码", "2. Enter code from notification"),
+                tr("自动发现配对服务，在通知栏输入 6 位配对码",
+                        "Discover the pairing service, then enter the 6-digit code "
+                                + "from the notification"),
                 C_MUTED, null, C_MUTED, "",
                 new View.OnClickListener() {
                     public void onClick(View v) {
                         if (holder[0] != null) holder[0].dismiss();
-                        showPairDialog();
+                        startNotificationPairing();
                     }
                 });
         addNote(content, tr(
@@ -7343,6 +7353,108 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void startNotificationPairing() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingStartPair = true;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            return;
+        }
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) {
+            NotificationChannel ch = nm.getNotificationChannel(PairNotifier.channelId());
+            boolean blocked = !nm.areNotificationsEnabled()
+                    || (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE);
+            if (blocked) {
+                append("[!] 通知或通知渠道被关闭，通知栏不会显示配对码输入\n");
+                showNotificationSettingsDialog();
+                return;
+            }
+        }
+        // A pairing port from an earlier dialog is dead once that dialog
+        // closed; clear it so pairing waits for a freshly discovered port.
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        sp.edit()
+                .remove("adb_pair_port")
+                .putString("adb_host", "")
+                .putBoolean("pair_prompt_pending", false)
+                .putBoolean("pair_auto_armed", false)
+                // Let the accessibility service navigate: developer options →
+                // Wireless debugging → "使用配对码配对设备" dialog, but do NOT
+                // auto-read/auto-pair (the user types the code in the notification).
+                .putBoolean("pair_manual_nav", true)
+                .putLong("pair_manual_nav_time", System.currentTimeMillis())
+                .apply();
+        append("[*] 通知栏配对：正在打开无线调试页面并自动点开“使用配对码配对设备”\n");
+        append("[*] 配对码页面出现后，展开通知点「输入配对码」，填入 6 位配对码即可\n");
+        // Post the code-input notification and open the system page; discovery
+        // fills in the pairing port while the dialog is being opened.
+        beginPairDiscovery();
+        PairNotifier.postCodeRequest(this);
+        openDeveloperOptions();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_NOTIF || !pendingStartPair) return;
+        pendingStartPair = false;
+        if (grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startNotificationPairing();
+        } else {
+            append("[-] 没有通知权限，无法在通知栏显示配对码输入\n");
+            showNotificationSettingsDialog();
+        }
+    }
+
+    private void showNotificationSettingsDialog() {
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "通知栏输入配对码需要允许本 APP 发送通知，并保持“无线调试配对”通知渠道开启。",
+                "Entering the code from the notification needs notifications and the "
+                        + "\"无线调试配对\" channel enabled for this app."), C_WARN);
+        addSelectorRow(content, false,
+                tr("打开通知设置", "Open notification settings"),
+                tr("允许通知后重新选择自动发现", "Allow notifications, then retry"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        try {
+                            Intent settings = new Intent(
+                                    Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                            settings.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(settings);
+                        } catch (Throwable t) {
+                            append("[-] 无法打开通知设置: " + t + "\n");
+                        }
+                    }
+                });
+        addSelectorRow(content, false,
+                tr("改用 APP 内输入", "Use in-app input instead"),
+                tr("会离开系统配对页面，配对端口可能失效",
+                        "Leaving the system pairing page may close its port"),
+                C_WARN, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showPairDialog();
+                    }
+                });
+        showChoiceDialog("WIRELESS", tr("通知未开启", "Notifications unavailable"),
+                tr("通知栏输入配对码", "Pairing code from notification"),
+                content, tr("取消", "Cancel"), holder, null);
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_BOOT_IMG) {
@@ -7365,6 +7477,109 @@ public class MainActivity extends Activity {
                 .apply();
         updateSettingsLogPath();
         saveLogFile("custom");
+    }
+
+    private void beginPairDiscovery() {
+        if (!LocalAdb.init(this)) {
+            append("[-] ADB 组件初始化失败\n");
+            setStatus("状态：ADB 组件初始化失败", "#D88F8F");
+            return;
+        }
+        if (nsdManager == null) {
+            nsdManager = (NsdManager) getSystemService(Context.NSD_SERVICE);
+        }
+        if (nsdManager == null) {
+            append("[-] 系统不支持 mDNS 服务发现\n");
+            setStatus("状态：系统不支持自动发现，请使用手动配对", "#D88F8F");
+            return;
+        }
+        stopPairDiscovery();
+        stopConnectDiscovery();
+        acquireMulticastLock();
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .remove("adb_host")
+                .remove("adb_pair_port")
+                .apply();
+        PairNotifier.cancelAll(this);
+        append("[*] 正在搜索无线调试配对服务…\n");
+        setStatus("状态：正在打开无线调试页面，配对码页面出现后在通知栏输入", "#D8B36C");
+        Toast.makeText(this,
+                "配对码页面出现后，在通知栏点「输入配对码」填入 6 位配对码",
+                Toast.LENGTH_LONG).show();
+
+        pairDiscovery = new NsdManager.DiscoveryListener() {
+            public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+                append("[-] 启动 mDNS 失败: " + errorCode + "\n");
+                setStatus("状态：配对服务搜索失败，请使用手动配对", "#D88F8F");
+                pairDiscovery = null;
+                pairDiscoveryRunning = false;
+            }
+
+            public void onStopDiscoveryFailed(String serviceType, int errorCode) {
+                append("[-] 停止 mDNS 失败: " + errorCode + "\n");
+            }
+
+            public void onDiscoveryStarted(String serviceType) {
+                pairDiscoveryRunning = true;
+            }
+
+            public void onDiscoveryStopped(String serviceType) {
+                pairDiscoveryRunning = false;
+            }
+
+            public void onServiceFound(NsdServiceInfo serviceInfo) {
+                if (!pairDiscoveryRunning) return;
+                try {
+                    nsdManager.resolveService(serviceInfo, new NsdManager.ResolveListener() {
+                        public void onResolveFailed(NsdServiceInfo info, int errorCode) {
+                            append("[-] 解析配对服务失败: " + errorCode + "\n");
+                        }
+
+                        public void onServiceResolved(NsdServiceInfo info) {
+                            if (!pairDiscoveryRunning) return;
+                            String host = "";
+                            try {
+                                if (info.getHost() != null) host = info.getHost().getHostAddress();
+                            } catch (Throwable ignored) {}
+                            int port = info.getPort();
+                            if (host == null || host.isEmpty() || port <= 0) return;
+                            String reachableHost = firstReachableHost(host, port);
+                            if (reachableHost == null) {
+                                append("[-] 忽略不可达的配对服务 " + host + ":" + port + "\n");
+                                return;
+                            }
+                            pairDiscoveryRunning = false;
+                            stopPairDiscovery();
+                            handlePairingService(info, reachableHost);
+                        }
+                    });
+                } catch (Throwable t) {
+                    append("[-] 解析配对服务异常: " + t + "\n");
+                }
+            }
+
+            public void onServiceLost(NsdServiceInfo serviceInfo) {
+            }
+        };
+        pairDiscoveryRunning = true;
+        try {
+            nsdManager.discoverServices(NSD_PAIR_TYPE, NsdManager.PROTOCOL_DNS_SD, pairDiscovery);
+        } catch (Throwable t) {
+            append("[-] 启动 mDNS 异常: " + t + "\n");
+            setStatus("状态：配对服务搜索失败，请使用手动配对", "#D88F8F");
+            stopPairDiscovery();
+            return;
+        }
+        pairDiscoveryTimeout = new Runnable() {
+            public void run() {
+                if (pairDiscoveryRunning) {
+                    stopPairDiscovery();
+                    append("[-] 等待配对服务超时\n");
+                    setStatus("状态：等待配对服务超时，请重试", "#D88F8F");
+                }
+            }
+        };
+        ui.postDelayed(pairDiscoveryTimeout, 120000L);
     }
 
     private static boolean tcpReachable(String host, int port) {
@@ -7401,6 +7616,25 @@ public class MainActivity extends Activity {
         }
         pairDiscovery = null;
         pairDiscoveryRunning = false;
+    }
+
+    private void handlePairingService(NsdServiceInfo info, String host) {
+        int port = info.getPort();
+        if (host == null || host.isEmpty() || port <= 0) {
+            append("[-] 配对服务地址无效\n");
+            setStatus("状态：配对服务地址无效，请重试", "#D88F8F");
+            return;
+        }
+        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                .putString("adb_host", host)
+                .putString("adb_pair_port", String.valueOf(port))
+                .putBoolean("pair_prompt_pending", true).apply();
+        append("[*] 找到配对服务 " + host + ":" + port + "，等待通知栏输入配对码\n");
+        setStatus("状态：找到配对服务，请在通知栏输入配对码", "#D8B36C");
+        Toast.makeText(getApplicationContext(),
+                "已找到配对服务，请在通知栏点「输入配对码」",
+                Toast.LENGTH_LONG).show();
+        PairNotifier.postCodeRequest(this);
     }
 
     private void showConnectMethodDialog() {
@@ -7852,6 +8086,7 @@ public class MainActivity extends Activity {
                     if (ok) {
                         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                                 .putBoolean("connect_port_auto_armed", false).apply();
+                        PairNotifier.cancelAll(MainActivity.this);
                         append("[*] 无线调试已连接（上次连接端口）\n");
                         setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
                     } else if (!LocalAdb.isConnected()) {
@@ -8011,6 +8246,7 @@ public class MainActivity extends Activity {
                                     .putString("adb_host", "127.0.0.1")
                                     .putString("adb_connect_port", String.valueOf(scanned))
                                     .putBoolean("connect_port_auto_armed", false).apply();
+                            PairNotifier.cancelAll(MainActivity.this);
                             append("[*] 通过本机端口扫描找到无线调试端口 " + scanned + "\n");
                             setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
                             return;
@@ -8106,6 +8342,7 @@ public class MainActivity extends Activity {
                             .putString("adb_host", usedHost)
                             .putString("adb_connect_port", String.valueOf(usedPort))
                             .putBoolean("connect_port_auto_armed", false).apply();
+                    PairNotifier.cancelAll(MainActivity.this);
                     append("[*] 无线调试已连接\n");
                     setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
                 } else {

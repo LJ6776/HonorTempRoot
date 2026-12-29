@@ -1,6 +1,6 @@
 {
-  "version": "2.76",
-  "tag": "v2.76",
-  "name": "HonorTempRoot v2.76",
-  "note": "无线调试配对取消“通知栏输入配对码”形式，仅保留无障碍自动配对与 APP 内手动输入配对信息"
+  "version": "2.77",
+  "tag": "v2.77",
+  "name": "HonorTempRoot v2.77",
+  "note": "恢复无线调试“通知栏输入配对码”方式（保留自动配对与 APP 内手动输入）"
 }
