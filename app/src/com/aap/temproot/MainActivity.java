@@ -9136,6 +9136,7 @@ public class MainActivity extends Activity {
                 boolean already = false;
                 boolean handled = false;
                 boolean attempted = false;
+                final boolean[] generatedUsed = {false};
                 try {
                     append("\n=== 开始 ===\n");
                     if (Shell.isAdb() && !ensureWirelessAliveForRun()) {
@@ -9437,6 +9438,7 @@ public class MainActivity extends Activity {
                     final boolean useGeneratedAdapt = !REL.equals(currentKernel())
                             && generatedAdaptKernel.equals(currentKernel())
                             && genDir != null && !genDir.isEmpty();
+                    if (useGeneratedAdapt) generatedUsed[0] = true;
 
                     // A previous run may have left root-owned ksud/patched LKM files in
                     // WORK. The ADB shell (uid 2000) cannot overwrite them via cp, so
@@ -9558,10 +9560,20 @@ public class MainActivity extends Activity {
                                             showRootResultCard(false, chosen.pkg, chosen.name);
                                         }
                                     }, 1600L);
+                                    ui.postDelayed(new Runnable() {
+                                        public void run() {
+                                            maybePromptAdaptShare(generatedUsed[0]);
+                                        }
+                                    }, 4200L);
                                 } else {
                                     setStatus("状态：ROOT 成功，本次开机有效", "#A8D5BA");
                                     showRootSuccessHero();
                                     showRootResultCard(wasAlready, chosen.pkg, chosen.name);
+                                    ui.postDelayed(new Runnable() {
+                                        public void run() {
+                                            maybePromptAdaptShare(generatedUsed[0]);
+                                        }
+                                    }, 4200L);
                                 }
                             } else if (!wasHandled) {
                                 setStatus("状态：提权失败", "#D88F8F");
@@ -9577,6 +9589,142 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
+            }
+        }).start();
+    }
+
+
+    private void maybePromptAdaptShare(final boolean usedGenerated) {
+        if (!usedGenerated) return;
+        if (generatedAdaptDir == null || generatedAdaptDir.isEmpty()) return;
+        final String kernel = currentKernel();
+        SharedPreferences sp = getSharedPreferences("temp_root", MODE_PRIVATE);
+        String key = "adapt_share_" + Integer.toHexString(kernel.hashCode());
+        if (sp.getBoolean(key, false)) return;
+        sp.edit().putBoolean(key, true).apply();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "本次使用本机生成的适配文件（profile.json / ko-syms.txt）提权成功。\n"
+                        + "愿意把这份适配资料上传到项目的 GitHub / Gitee，帮助更多相同内核的用户吗？\n"
+                        + "每个内核版本只会询问一次；上传内容不含个人数据。",
+                "Rooting succeeded using locally generated adaptation files "
+                        + "(profile.json / ko-syms.txt). Would you like to upload them to the "
+                        + "project's GitHub / Gitee to help other users with the same kernel?\n"
+                        + "You will be asked only once per kernel version; no personal data is included."),
+                C_MUTED);
+        addPair(content, tr("内核", "Kernel"), kernel, C_TEXT);
+        Button yes = makeButton(tr("愿意，上传", "Yes, upload"), C_ACCENT, C_ACCENT_FG);
+        content.addView(yes, dialogButtonParams());
+        yes.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                showAdaptShareUploadDialog();
+            }
+        });
+        Button no = makeButton(tr("不用了", "No thanks"), C_BTN, C_TEXT);
+        content.addView(no, dialogButtonParams());
+        no.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+            }
+        });
+        showCardDialog("SHARE", tr("帮助更多用户？", "Help other users?"),
+                tr("共用 ", "Share ") + kernel, content, "", tr("关闭", "Close"),
+                holder, null, 0.5f);
+    }
+
+    private void showAdaptShareUploadDialog() {
+        final String genDir = generatedAdaptDir;
+        final String kernel = currentKernel();
+        if (genDir == null || genDir.isEmpty()) {
+            showMessageCard("SHARE", tr("没有可上传的适配文件", "No adaptation files"),
+                    tr("当前内核没有本机生成的 profile.json / ko-syms.txt。",
+                            "No locally generated profile.json / ko-syms.txt for this kernel."));
+            return;
+        }
+        append("[*] 正在准备适配贡献包…\n");
+        new Thread(new Runnable() {
+            public void run() {
+                String b64 = Shell.exec("cd '" + genDir
+                        + "' && tar czf - profile.json ko-syms.txt adapt-info.json"
+                        + " 2>/dev/null | base64 -w0 2>/dev/null");
+                if (b64 == null) b64 = "";
+                b64 = b64.replaceAll("\\s+", "");
+                if (b64.isEmpty()) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            showMessageCard("SHARE", tr("生成贡献包失败", "Bundle failed"),
+                                    tr("请确认适配目录中仍有 profile.json、ko-syms.txt、adapt-info.json。",
+                                            "Make sure profile.json, ko-syms.txt and adapt-info.json "
+                                                    + "still exist in the adaptation directory."));
+                        }
+                    });
+                    return;
+                }
+                String patch = Build.VERSION.SECURITY_PATCH;
+                if (patch == null) patch = "";
+                String title = "适配贡献：" + Build.MODEL + " " + kernel;
+                final String body = "适配贡献（HonorTempRoot）\n"
+                        + "标题建议：" + title + "\n"
+                        + "机型: " + Build.MODEL + " / " + deviceName() + "\n"
+                        + "内核: " + kernel + "\n"
+                        + "安全补丁: " + patch + "\n"
+                        + "应用版本: " + appVersionLabel() + "\n\n"
+                        + "压缩包为 base64(gzip(tar))，内含 profile.json、ko-syms.txt、adapt-info.json。\n"
+                        + "维护者解码：把下面代码块保存为 bundle.b64，然后执行 base64 -d bundle.b64 | tar xz\n\n"
+                        + b64 + "\n";
+                String dir = "/sdcard/Download/DSH-Go/适配贡献";
+                Shell.exec("mkdir -p '" + dir + "'");
+                final String file = dir + "/adapt-" + Build.MODEL + "-" + kernel + ".txt";
+                writeShellFile(file, body);
+                ui.post(new Runnable() {
+                    public void run() {
+                        ClipboardManager cm = (ClipboardManager)
+                                getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(ClipData.newPlainText(
+                                    "HonorTempRoot 适配贡献", body));
+                        }
+                        final Dialog[] holder = new Dialog[1];
+                        LinearLayout content = new LinearLayout(MainActivity.this);
+                        content.setOrientation(LinearLayout.VERTICAL);
+                        int p = dp(16);
+                        content.setPadding(p, dp(4), p, dp(8));
+                        addCallout(content, tr(
+                                "适配资料已复制到剪贴板，并保存到：\n" + file
+                                        + "\n\n点下面按钮打开提交页，在正文里粘贴后提交即可。\n"
+                                        + "如果页面无法登录，也可以把保存的文件直接发给维护者。",
+                                "The adaptation data was copied to the clipboard and saved to:\n"
+                                        + file + "\n\nOpen the submission page below, paste into "
+                                        + "the body and submit. If login fails, send the saved "
+                                        + "file to the maintainer."), C_MUTED);
+                        Button gh = makeButton(tr("GitHub 提交页", "GitHub new issue"),
+                                C_BTN, C_TEXT);
+                        content.addView(gh, dialogButtonParams());
+                        gh.setOnClickListener(new View.OnClickListener() {
+                            public void onClick(View v) {
+                                openDownloadUrl(Sources.githubRepoUrl() + "/issues/new",
+                                        "GitHub 适配贡献");
+                            }
+                        });
+                        Button gy = makeButton(tr("Gitee 提交页", "Gitee new issue"),
+                                C_BTN, C_TEXT);
+                        content.addView(gy, dialogButtonParams());
+                        gy.setOnClickListener(new View.OnClickListener() {
+                            public void onClick(View v) {
+                                openDownloadUrl(Sources.giteeRepoUrl(MainActivity.this)
+                                        + "/issues/new", "Gitee 适配贡献");
+                            }
+                        });
+                        showCardDialog("SHARE", tr("上传适配资料", "Upload adaptation data"),
+                                tr("内容已复制到剪贴板", "Copied to clipboard"), content, "",
+                                tr("关闭", "Close"), holder, null, 0.58f);
+                    }
+                });
             }
         }).start();
     }

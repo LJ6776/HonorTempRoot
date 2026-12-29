@@ -1,6 +1,6 @@
 {
-  "version": "2.65",
-  "tag": "v2.65",
-  "name": "HonorTempRoot v2.65",
-  "note": "修复 6.1/5.15/6.6/6.18 内核自助适配的 gen_syms 符号表（按 KMI 选择模板）；README 去掉版本更新历史"
+  "version": "2.66",
+  "tag": "v2.66",
+  "name": "HonorTempRoot v2.66",
+  "note": "自助适配提权成功后首次询问是否上传适配资料帮助更多用户（按内核仅询问一次）"
 }

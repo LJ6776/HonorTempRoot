@@ -47,6 +47,7 @@
 - “适配手机”定位为未适配机型采集入口：先采集当前槽位镜像、`vmlinux.btf`、`kernel-config.gz` 与设备/内核资料，再按需下载 Android Python 运行时生成本机 `profile.json` 与 `ko-syms.txt`；仍需接入对应漏洞链才能提权。
 - 适配运行时（v2：按内核 KMI 选择 5.15/6.1/6.6/6.12/6.18 的 ko-syms 符号模板）单独托管在 [adapt-runtime-v2](https://github.com/LJ6776/HonorTempRoot/releases/tag/adapt-runtime-v2)（约 26 MB，Android arm64）；首次生成时自动下载、校验 SHA-256、解压到 `/data/local/tmp/adaptenv`，之后复用，不随 APK 分发。
 - 生成成功后自动记录当前内核的 profile / ko-syms；若该内核没有内置 99491 载荷，99491 链会自动使用生成文件，并从已选管理器安装包按当前内核 KMI 动态提取 ksud / LKM。界面会标记“本机生成”，不会冒充已验证。
+- 用本机生成的适配文件提权成功后，每个内核版本首次会弹出“是否愿意上传当前适配文件帮助更多用户”；只有提权成功才询问，失败不询问；升级系统后内核版本变化并再次提权成功，会针对新内核再询问一次。同意后 APP 会把 `profile.json`、`ko-syms.txt`、`adapt-info.json` 打包（base64(gzip(tar))）复制到剪贴板并保存到 `/sdcard/Download/DSH-Go/适配贡献/adapt-<机型>-<内核>.txt`，再打开 GitHub / Gitee 的 New Issue 页面，粘贴正文提交即可（APP 不保存任何 GitHub/Gitee 令牌）。维护者可把 issue 内容存为 `bundle.b64` 后执行 `base64 -d bundle.b64 | tar xz` 解出适配文件，用于继续“适配更多机型”。
 - 已有本机适配文件时，打开“适配手机”会直接显示临时 root 和管理器状态；未 root 显示“开始提权”，已 root 直接提供“打开 root 管理器”按钮，不再自动弹窗。
 - “适配手机”新增“选择本地 boot.img”入口：未 root 或分区读取失败时，可选择当前设备对应的本地 boot.img，配合当前 BTF/内核配置生成 profile / ko-syms；本地导入适配成功后的结果卡片会显示“开始提权”按钮，点击后关闭结果并直接调用 99491 提权流程。
 - 普通“开始提取”读取分区需要临时 root，成功时设备已经处于 root 状态，因此该结果卡片不再显示“开始提权”按钮，避免无效操作；生成的适配文件会保留，重启后仍可在主界面开始提权。
