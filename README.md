@@ -9,16 +9,6 @@
 
 > 仅用于本人设备或已获得明确授权的设备上的安全研究与学习。使用本工具可能触发内核崩溃或重启，请自行评估风险。
 
-## 码云（Gitee）镜像
-
-1. 在 Gitee 新建仓库（建议同名 `HonorTempRoot`，或使用 Gitee「从 GitHub 导入」直接导入 `LJ6776/HonorTempRoot`；当前镜像为 `LJ67/HonorTempRoot`）。
-2. 自动同步（任选）：
-   - Gitee 仓库里开启“从 GitHub 导入/镜像”；
-   - 或在 GitHub 仓库 Settings → Secrets 添加 `GITEE_TOKEN`（Gitee 私人令牌）和 `GITEE_REPO`（如 `LJ67/HonorTempRoot`），之后 push main / 发布 Release 会自动同步代码和发行版附件。
-3. 手动同步：`GITEE_TOKEN=xxx python3 tools/gitee-sync.py --code --release v2.65`（代码与发行版附件都走 Gitee 私人令牌；本机令牌保存在 `~/.config/gitee/token`，不要再使用 SSH 公钥）
-4. APP 内：关于 → 换源 → 码云 Gitee，并把 Gitee 仓库路径改成你的 `用户名/HonorTempRoot`。
-5. 设备镜像文件（`boot_a.img`、`boot_b.img`、`init_boot_a/b.img`、`vendor_boot_a/b.img`、`vmlinux.btf`、`kernel-config.gz` 等）已同时上传到 Gitee 的 `device-resources-6.12.81` 与 `device-resources-v1` 发行版，可单个下载；Gitee 仓库附件配额为 1 GB，旧版 APK 在 Gitee 只保留最近两个版本（v2.58–v2.66 仍保留在 GitHub）。
-
 ## 功能
 
 - 运行通道：
