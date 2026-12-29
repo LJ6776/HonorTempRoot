@@ -28,6 +28,10 @@ public final class Assets {
         "ko-syms-6.12.58-android16-6-g142ddad31e60-abogki576095858-4k.txt",
         "ko-syms-6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k.txt"
     };
+    private static final String[] FILES_143204 = {
+        "uar", "profile-aap-6.12.81.json", "profile-g142-6.12.58.json",
+        "LICENSE", "NOTICE"
+    };
     private static final String[] FILES_HONEY125 = {
         "ko_patch", "ksu_grant", "ksu_grant.sh",
         "ksud", "root_stage.sh"
@@ -80,6 +84,15 @@ public final class Assets {
         File d = binDir(ctx, "bin98260");
         for (String n : FILES_98260) {
             copy(ctx, "cve98260/" + n, new File(d, n));
+        }
+        return d.getAbsolutePath();
+    }
+
+    /** Extract the experimental CVE-2026-143204 chain (Honor 6.12.81 / g142). */
+    public static String extract143204(Context ctx) throws IOException {
+        File d = binDir(ctx, "bin143204");
+        for (String n : FILES_143204) {
+            copy(ctx, "cve143204/" + n, new File(d, n));
         }
         return d.getAbsolutePath();
     }

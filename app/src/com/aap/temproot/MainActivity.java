@@ -252,9 +252,11 @@ public class MainActivity extends Activity {
     private static final String CHAIN_99491 = "cve99491";
     private static final String CHAIN_53361 = "cve53361";
     private static final String CHAIN_98260 = "cve98260";
+    private static final String CHAIN_143204 = "cve143204";
     private static final String CVE_DATE_99491 = "2026-11-19";
     private static final String CVE_DATE_98260 = "2026-10-06";
     private static final String CVE_DATE_53361 = "2026-07-04";
+    private static final String CVE_DATE_143204 = "2026-12-28";
     private static final String UPDATE_REPO = "LJ6776/HonorTempRoot";
     private static final String GITHUB_URL = "https://github.com/LJ6776/HonorTempRoot";
     private static final String DEVICE_FILES_PAGE =
@@ -299,6 +301,10 @@ public class MainActivity extends Activity {
             REL,
             "6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k",
             "6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k"
+    };
+    private static final String[] KERNELS_143204 = {
+            "6.12.81-android16-6-g890797cbdad4-abogki586174351-4k",
+            "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k"
     };
     // HOneClick 2.1 Beta 2 kernels that route through the 99491 exp125 chain.
     // Each label maps to exp/<label>, lkm/<label>.ko and syms/<label>.txt.
@@ -605,7 +611,8 @@ public class MainActivity extends Activity {
                 .getInt("channel", Shell.MODE_SHIZUKU));
         selectedChain = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
                 .getString("chain", CHAIN_99491);
-        if (!CHAIN_53361.equals(selectedChain) && !CHAIN_98260.equals(selectedChain)) {
+        if (!CHAIN_53361.equals(selectedChain) && !CHAIN_98260.equals(selectedChain)
+                && !CHAIN_143204.equals(selectedChain)) {
             selectedChain = CHAIN_99491;
         }
         loadTargetSelection();
@@ -2206,6 +2213,7 @@ public class MainActivity extends Activity {
                         supportsKernel(CHAIN_99491, release)
                                 || supportsKernel(CHAIN_98260, release)
                                 || supportsKernel(CHAIN_53361, release)
+                                || supportsKernel(CHAIN_143204, release)
                                 ? C_ACCENT : C_RED,
                         release, C_MUTED, "",
                         new View.OnClickListener() {
@@ -2297,7 +2305,7 @@ public class MainActivity extends Activity {
                     ? selectedChain : vulnerabilityViewChain;
             LinearLayout cveTabs = new LinearLayout(this);
             cveTabs.setOrientation(LinearLayout.HORIZONTAL);
-            String[] chains = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
+            String[] chains = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204};
             for (int i = 0; i < chains.length; i++) {
                 final String chain = chains[i];
                 boolean active = chain.equals(viewChain);
@@ -2768,6 +2776,7 @@ public class MainActivity extends Activity {
         if (supportsKernel(CHAIN_98260, release)) return CHAIN_98260;
         if (supportsKernel(CHAIN_53361, release)) return CHAIN_53361;
         if (supportsKernel(CHAIN_99491, release)) return CHAIN_99491;
+        if (supportsKernel(CHAIN_143204, release)) return CHAIN_143204;
         return null;
     }
 
@@ -2776,6 +2785,7 @@ public class MainActivity extends Activity {
         if (supportsKernel(CHAIN_99491, release)) appendChainName(sb, "99491");
         if (supportsKernel(CHAIN_98260, release)) appendChainName(sb, "98260");
         if (supportsKernel(CHAIN_53361, release)) appendChainName(sb, "53361");
+        if (supportsKernel(CHAIN_143204, release)) appendChainName(sb, "143204(实验)");
         return sb.toString();
     }
 
@@ -4800,10 +4810,12 @@ public class MainActivity extends Activity {
         boolean mainVuln = supportsKernel(CHAIN_99491, actualKernel);
         boolean vuln98260 = supportsKernel(CHAIN_98260, actualKernel);
         boolean vuln53361 = supportsKernel(CHAIN_53361, actualKernel);
-        boolean anyVuln = mainVuln || vuln98260 || vuln53361;
+        boolean vuln143204 = supportsKernel(CHAIN_143204, actualKernel);
+        boolean anyVuln = mainVuln || vuln98260 || vuln53361 || vuln143204;
         if (mainVuln) addVulnLine(payloadBox, "CVE-2026-99491", C_ACCENT);
         if (vuln98260) addVulnLine(payloadBox, "CVE-2026-98260", C_WARN);
         if (vuln53361) addVulnLine(payloadBox, "CVE-2026-53361", C_WARN);
+        if (vuln143204) addVulnLine(payloadBox, "CVE-2026-143204（实验）", C_WARN);
         if (!anyVuln) {
             addNote(payloadBox, tr("当前内核暂无已适配漏洞",
                     "No adapted vulnerability for the current kernel"));
@@ -4979,12 +4991,15 @@ public class MainActivity extends Activity {
             return;
         }
         chainList.removeAllViews();
-        final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361};
-        final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361"};
+        final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204};
+        final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361",
+                "CVE-2026-143204"};
         final String[] subtitles = {
                 tr("主链 · 公开 2026-11-19", "Main · published 2026-11-19"),
                 tr("备用 · 公开 2026-10-06", "Fallback · published 2026-10-06"),
-                tr("备用 · 公开 2026-07-04", "Fallback · published 2026-07-04")
+                tr("备用 · 公开 2026-07-04", "Fallback · published 2026-07-04"),
+                tr("实验 · 荣耀 6.12.81 / g142（研究中，尚未打通）",
+                        "Experimental · Honor 6.12.81 / g142 (research, not working yet)")
         };
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
@@ -5099,12 +5114,14 @@ public class MainActivity extends Activity {
     private static String cveIdForChain(String chain) {
         if (CHAIN_98260.equals(chain)) return "CVE-2026-98260";
         if (CHAIN_53361.equals(chain)) return "CVE-2026-53361";
+        if (CHAIN_143204.equals(chain)) return "CVE-2026-143204";
         return "CVE-2026-99491";
     }
 
     private static String cveDateForChain(String chain) {
         if (CHAIN_98260.equals(chain)) return CVE_DATE_98260;
         if (CHAIN_53361.equals(chain)) return CVE_DATE_53361;
+        if (CHAIN_143204.equals(chain)) return CVE_DATE_143204;
         return CVE_DATE_99491;
     }
 
@@ -5203,7 +5220,14 @@ public class MainActivity extends Activity {
             kernelValue.setTextColor(matched ? C_ACCENT : C_RED);
         }
         if (vulnValue != null) {
-            if (CHAIN_53361.equals(selectedChain)) {
+            if (CHAIN_143204.equals(selectedChain)) {
+                vulnValue.setText(matched
+                        ? tr("CVE-2026-143204（实验，尚未打通）",
+                                "CVE-2026-143204 (experimental, not working yet)")
+                        : tr("当前内核未匹配 143204 支持的版本",
+                                "Current kernel is not supported by 143204"));
+                vulnValue.setTextColor(matched ? C_WARN : C_RED);
+            } else if (CHAIN_53361.equals(selectedChain)) {
                 vulnValue.setText(matched
                         ? tr("CVE-2026-53361（实验备用）", "CVE-2026-53361 (experimental fallback)")
                         : tr("当前内核未匹配 53361 支持的 g142",
@@ -5224,7 +5248,11 @@ public class MainActivity extends Activity {
             }
         }
         if (modeValue != null) {
-            if (CHAIN_53361.equals(selectedChain)) {
+            if (CHAIN_143204.equals(selectedChain)) {
+                modeValue.setText(tr("TCP OOO UAF → cred（实验，验证中）",
+                        "TCP OOO UAF → cred (experimental, under verification)"));
+                modeValue.setTextColor(C_WARN);
+            } else if (CHAIN_53361.equals(selectedChain)) {
                 modeValue.setText(tr("AF_UNIX GC → cred → LKM（实验）",
                         "AF_UNIX GC → cred → LKM (experimental)"));
                 modeValue.setTextColor(C_WARN);
@@ -5258,6 +5286,12 @@ public class MainActivity extends Activity {
     }
 
     private static boolean supportsKernel(String chain, String kernel) {
+        if (CHAIN_143204.equals(chain)) {
+            for (String k : KERNELS_143204) {
+                if (k.equals(kernel)) return true;
+            }
+            return false;
+        }
         if (CHAIN_98260.equals(chain)) {
             for (String k : KERNELS_98260) {
                 if (k.equals(kernel)) return true;
@@ -5273,6 +5307,14 @@ public class MainActivity extends Activity {
     }
 
     private void selectChain(final String key) {
+        if (CHAIN_143204.equals(key)) {
+            confirmChain(key, "启用 CVE-2026-143204 实验链",
+                    "这是一条新增的实验链（TCP OOO 队列 UAF），只在 vivo / OnePlus 上验证过。\n\n"
+                            + "荣耀 6.12.81 / 6.12.58 (g142) 的适配仍在研究中，目前 KASLR 泄漏阶段"
+                            + "尚未通过，运行会失败，并可能触发内核 panic 或重启，失败后必须完整重启手机。\n\n"
+                            + "仅用于测试；正常提权请使用 CVE-2026-99491 主链。\n\n确认启用？");
+            return;
+        }
         if (CHAIN_53361.equals(key)) {
             confirmChain(key, "启用 CVE-2026-53361 备用链",
                     "这是一条实验备用链，当前仅支持 g142 内核 + KernelSU 官方管理器。\n\n"
@@ -5312,12 +5354,15 @@ public class MainActivity extends Activity {
 
     private void applyChain(String key) {
         if (!CHAIN_99491.equals(key) && !CHAIN_53361.equals(key)
-                && !CHAIN_98260.equals(key)) return;
+                && !CHAIN_98260.equals(key) && !CHAIN_143204.equals(key)) return;
         selectedChain = key;
         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                 .putString("chain", key).apply();
         refreshChainRows();
-        if (CHAIN_53361.equals(key)) {
+        if (CHAIN_143204.equals(key)) {
+            setStatus("状态：CVE-2026-143204 实验链已启用（尚未打通）", "#D8B36C");
+            append("[*] 漏洞链: CVE-2026-143204（实验，研究中）\n");
+        } else if (CHAIN_53361.equals(key)) {
             setStatus("状态：CVE-2026-53361 备用链已启用（实验）", "#D8B36C");
             append("[*] 漏洞链: CVE-2026-53361（实验备用）\n");
         } else if (CHAIN_98260.equals(key)) {
@@ -5759,10 +5804,12 @@ public class MainActivity extends Activity {
     private String pcChainToken() {
         if (CHAIN_98260.equals(selectedChain)) return "98260";
         if (CHAIN_53361.equals(selectedChain)) return "53361";
+        if (CHAIN_143204.equals(selectedChain)) return "143204";
         return "99491";
     }
 
     private static String supportedKernelVersionsForChain(String chain) {
+        if (CHAIN_143204.equals(chain)) return "6.12.81 / 6.12.58 (g142)";
         if (CHAIN_98260.equals(chain)) return "6.12.58 / 6.12.38";
         return "6.12.58";
     }
@@ -9147,7 +9194,8 @@ public class MainActivity extends Activity {
                     + "（支持 5.15 / 6.1 / 6.6 / 6.12 / 6.18 内核），生成后 99491 链会自动使用。");
             return;
         }
-        if (!CHAIN_99491.equals(selectedChain) && !isKernelSuReady()) {
+        if ((CHAIN_98260.equals(selectedChain) || CHAIN_53361.equals(selectedChain))
+                && !isKernelSuReady()) {
             String chainName = CHAIN_98260.equals(selectedChain)
                     ? "CVE-2026-98260" : "CVE-2026-53361";
             setStatus("状态：" + chainName + " 备用链需要 KernelSU 官方管理器", "#D88F8F");
@@ -9490,6 +9538,75 @@ public class MainActivity extends Activity {
                     } else if (up >= MIN_UPTIME_SEC) {
                         setStatus("状态：已开机 " + formatDuration(up) + "，立即开始提权…",
                                 "#D8B36C");
+                    }
+
+                    // Experimental: CVE-2026-143204 (Honor 6.12.81 / g142, under research).
+                    if (CHAIN_143204.equals(selectedChain)) {
+                        append("[*] 使用 CVE-2026-143204 实验链（尚未打通）\n");
+                        setStatus("状态：正在运行 CVE-2026-143204 实验链…", "#D8B36C");
+                        try {
+                            String src143204 = Assets.extract143204(MainActivity.this);
+                            String prep143204 = "rm -rf /data/local/tmp/cve143204"
+                                    + " && mkdir -p /data/local/tmp/cve143204"
+                                    + " && cp " + src143204 + "/* /data/local/tmp/cve143204/"
+                                    + " && chmod 755 /data/local/tmp/cve143204/uar 2>&1";
+                            String prep143204Out = Shell.exec(prep143204);
+                            if (prep143204Out.contains("Permission denied")
+                                    || prep143204Out.contains("__ERR__")) {
+                                append(prep143204Out);
+                                setStatus("状态：143204 资源部署失败", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
+                            String bootNow = firstLine(Shell.exec(
+                                    "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
+                            if (!bootNow.isEmpty()) {
+                                String mark = Shell.exec("mkdir -p " + WORK
+                                        + " && printf '%s\\n' '" + bootNow + "' > "
+                                        + WORK + "/exp.bootid 2>&1");
+                                if (mark.contains("Permission denied")
+                                        || mark.contains("__ERR__")) {
+                                    append(mark);
+                                    setStatus("状态：写入本次开机标记失败", "#D88F8F");
+                                    handled = true;
+                                    return;
+                                }
+                            }
+                            String rel143204 = currentKernel();
+                            String prof143204 = null;
+                            if ("6.12.81-android16-6-g890797cbdad4-abogki586174351-4k"
+                                    .equals(rel143204)) {
+                                prof143204 = "profile-aap-6.12.81.json";
+                            } else if ("6.12.58-android16-6-g142ddad31e60-abogki576095858-4k"
+                                    .equals(rel143204)) {
+                                prof143204 = "profile-g142-6.12.58.json";
+                            }
+                            if (prof143204 == null) {
+                                append("[-] 143204 未适配当前内核: " + rel143204 + "\n");
+                                setStatus("状态：143204 未适配当前内核", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
+                            append("[*] 执行 CVE-2026-143204（实验，profile="
+                                    + prof143204 + "）…\n");
+                            ui.post(new Runnable() {
+                                public void run() { showExecDialog(); }
+                            });
+                            attempted = true;
+                            String cmd143204 = "timeout 600 /data/local/tmp/cve143204/uar"
+                                    + " --profile /data/local/tmp/cve143204/" + prof143204
+                                    + " 2>&1";
+                            String out143204 = Shell.exec(cmd143204, 660000L);
+                            append(out143204);
+                            setExecStage(4);
+                            String su143204 = Shell.exec("su -c id 2>&1");
+                            append("[*] su 检测: " + firstLine(su143204) + "\n");
+                            ok = su143204.contains("uid=0");
+                        } catch (Throwable t) {
+                            append("[-] 143204 运行异常: " + t + "\n");
+                            setStatus("状态：143204 运行异常", "#D88F8F");
+                        }
+                        return;
                     }
 
                     // Experimental fallback: CVE-2026-98260 (g142/g3a7ac/gfde + KernelSU).
