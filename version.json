@@ -1,6 +1,6 @@
 {
-  "version": "2.83",
-  "tag": "v2.83",
-  "name": "HonorTempRoot v2.83",
-  "note": "CVE-2026-143204 实验链接入 timerfd storm 时序（KASLR/cred/uid=0 已在荣耀 6.12.81 打通）与跳过 vivo gate；APP 运行分支传入所选管理器 UAR_MANAGER 并防重复运行；SukiSU Nova late-load 收尾待验证"
+  "version": "2.84",
+  "tag": "v2.84",
+  "name": "HonorTempRoot v2.84",
+  "note": "143204 实验链：预置荣耀 6.12.81/g142 完整 ksyms_raw.txt；APP 改为后台运行并轮询日志（检测 LATE_LOAD_END/失败标记），避免链 pause 导致 APP 无限等待；修复 VIEW_FAIL ksyms raw 卡住"
 }
