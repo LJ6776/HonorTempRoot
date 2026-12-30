@@ -1,6 +1,6 @@
 {
-  "version": "2.86",
-  "tag": "v2.86",
-  "name": "HonorTempRoot v2.86",
-  "note": "143204 Stage A 泄漏回收优化：启动时预排空 kmalloc-2k（2048 个 128KiB pipe ring 保持持有），泄漏管道扩到 1536；提高荣耀上被释放 B 页被 pipe ring 回收的概率，减少 candidate 0x4242/0 未泄漏滑过导致 LEAK_FAIL"
+  "version": "2.87",
+  "tag": "v2.87",
+  "name": "HonorTempRoot v2.87",
+  "note": "修复 v2.86 的 pipe-user-pages-soft 问题：泄漏管道回到 448，kmalloc-2k 预排空改用 2048 个持有 IPV6_2292PKTOPTIONS(1984B) 的 socket，不再占用 pipe 页预算"
 }
