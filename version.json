@@ -1,6 +1,6 @@
 {
-  "version": "2.85",
-  "tag": "v2.85",
-  "name": "HonorTempRoot v2.85",
-  "note": "修复 143204 启动命令：UAR_MANAGER 环境变量放到 nohup 前面（上次 nohup 把 UAR_MANAGER=... 当命令，链未启动导致 APP 空等）；启动失败检测并回滚本次开机标记；启动成功后才写标记"
+  "version": "2.86",
+  "tag": "v2.86",
+  "name": "HonorTempRoot v2.86",
+  "note": "143204 Stage A 泄漏回收优化：启动时预排空 kmalloc-2k（2048 个 128KiB pipe ring 保持持有），泄漏管道扩到 1536；提高荣耀上被释放 B 页被 pipe ring 回收的概率，减少 candidate 0x4242/0 未泄漏滑过导致 LEAK_FAIL"
 }
