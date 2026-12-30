@@ -4988,8 +4988,8 @@ public class MainActivity extends Activity {
                 tr("主链 · 公开 2026-11-19", "Main · published 2026-11-19"),
                 tr("备用 · 公开 2026-10-06", "Fallback · published 2026-10-06"),
                 tr("备用 · 公开 2026-07-04", "Fallback · published 2026-07-04"),
-                tr("实验 · 荣耀 6.12.81 / g142（研究中，尚未打通）",
-                        "Experimental · Honor 6.12.81 / g142 (research, not working yet)")
+                tr("实验 · 荣耀 6.12.81 已到 uid=0（收尾验证中）/ g142 未测",
+                        "Experimental · Honor 6.12.81 reached uid=0 (tail under test) / g142 untested")
         };
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
@@ -5212,8 +5212,8 @@ public class MainActivity extends Activity {
         if (vulnValue != null) {
             if (CHAIN_143204.equals(selectedChain)) {
                 vulnValue.setText(matched
-                        ? tr("CVE-2026-143204（实验，尚未打通）",
-                                "CVE-2026-143204 (experimental, not working yet)")
+                        ? tr("CVE-2026-143204（实验，Stage A/uid0 已通）",
+                                "CVE-2026-143204 (experimental, Stage A/uid0 works)")
                         : tr("当前内核未匹配 143204 支持的版本",
                                 "Current kernel is not supported by 143204"));
                 vulnValue.setTextColor(matched ? C_WARN : C_RED);
@@ -5239,8 +5239,8 @@ public class MainActivity extends Activity {
         }
         if (modeValue != null) {
             if (CHAIN_143204.equals(selectedChain)) {
-                modeValue.setText(tr("TCP OOO UAF → cred（实验，验证中）",
-                        "TCP OOO UAF → cred (experimental, under verification)"));
+                modeValue.setText(tr("TCP OOO UAF → cred → ksud late-load（实验）",
+                        "TCP OOO UAF → cred → ksud late-load (experimental)"));
                 modeValue.setTextColor(C_WARN);
             } else if (CHAIN_53361.equals(selectedChain)) {
                 modeValue.setText(tr("AF_UNIX GC → cred → LKM（实验）",
@@ -5299,10 +5299,11 @@ public class MainActivity extends Activity {
     private void selectChain(final String key) {
         if (CHAIN_143204.equals(key)) {
             confirmChain(key, "启用 CVE-2026-143204 实验链",
-                    "这是一条新增的实验链（TCP OOO 队列 UAF），只在 vivo / OnePlus 上验证过。\n\n"
-                            + "荣耀 6.12.81 / 6.12.58 (g142) 的适配仍在研究中，目前 KASLR 泄漏阶段"
-                            + "尚未通过，运行会失败，并可能触发内核 panic 或重启，失败后必须完整重启手机。\n\n"
-                            + "仅用于测试；正常提权请使用 CVE-2026-99491 主链。\n\n确认启用？");
+                    "这是一条实验链（TCP OOO 队列 UAF）。\n\n"
+                            + "荣耀 AAP-AN00 6.12.81 已通过 timerfd storm 打通 KASLR 泄漏、cred 写入并达到 uid=0；"
+                            + "SukiSU Nova 的 ksud late-load 收尾仍在验证中。g142 未实测。\n\n"
+                            + "运行时可能触发内核 panic 或重启，失败后必须完整重启手机；每次开机只能运行一次。\n\n"
+                            + "正常提权请使用 CVE-2026-99491 主链。\n\n确认启用？");
             return;
         }
         if (CHAIN_53361.equals(key)) {
@@ -5350,8 +5351,8 @@ public class MainActivity extends Activity {
                 .putString("chain", key).apply();
         refreshChainRows();
         if (CHAIN_143204.equals(key)) {
-            setStatus("状态：CVE-2026-143204 实验链已启用（尚未打通）", "#D8B36C");
-            append("[*] 漏洞链: CVE-2026-143204（实验，研究中）\n");
+            setStatus("状态：CVE-2026-143204 实验链已启用（收尾验证中）", "#D8B36C");
+            append("[*] 漏洞链: CVE-2026-143204（实验，Stage A/uid0 已通）\n");
         } else if (CHAIN_53361.equals(key)) {
             setStatus("状态：CVE-2026-53361 备用链已启用（实验）", "#D8B36C");
             append("[*] 漏洞链: CVE-2026-53361（实验备用）\n");
@@ -9532,9 +9533,19 @@ public class MainActivity extends Activity {
 
                     // Experimental: CVE-2026-143204 (Honor 6.12.81 / g142, under research).
                     if (CHAIN_143204.equals(selectedChain)) {
-                        append("[*] 使用 CVE-2026-143204 实验链（尚未打通）\n");
+                        append("[*] 使用 CVE-2026-143204 实验链（Stage A 已打通，收尾验证中）\n");
                         setStatus("状态：正在运行 CVE-2026-143204 实验链…", "#D8B36C");
                         try {
+                            String boot143204 = firstLine(Shell.exec(
+                                    "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
+                            String prev143204 = firstLine(Shell.exec(
+                                    "cat /data/local/tmp/cve143204/exp.bootid 2>/dev/null"));
+                            if (!boot143204.isEmpty() && boot143204.equals(prev143204)) {
+                                append("[-] 143204 实验链本次开机已经运行过一次\n");
+                                setStatus("状态：143204 本次开机已运行过，需要重启后再试", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
                             String src143204 = Assets.extract143204(MainActivity.this);
                             String prep143204 = "rm -rf /data/local/tmp/cve143204"
                                     + " && mkdir -p /data/local/tmp/cve143204"
@@ -9547,6 +9558,17 @@ public class MainActivity extends Activity {
                                 setStatus("状态：143204 资源部署失败", "#D88F8F");
                                 handled = true;
                                 return;
+                            }
+                            if (!boot143204.isEmpty()) {
+                                String mark143204 = Shell.exec("printf '%s\\n' '"
+                                        + boot143204 + "' > /data/local/tmp/cve143204/exp.bootid 2>&1");
+                                if (mark143204.contains("Permission denied")
+                                        || mark143204.contains("__ERR__")) {
+                                    append(mark143204);
+                                    setStatus("状态：143204 写入开机标记失败", "#D88F8F");
+                                    handled = true;
+                                    return;
+                                }
                             }
                             String rel143204 = currentKernel();
                             String prof143204 = null;
@@ -9563,13 +9585,18 @@ public class MainActivity extends Activity {
                                 handled = true;
                                 return;
                             }
+                            String mgr143204 = chosen != null ? chosen.pkg : "";
                             append("[*] 执行 CVE-2026-143204（实验，profile="
-                                    + prof143204 + "，最多运行 300 秒；失败属正常）…\n");
+                                    + prof143204 + "，manager=" + mgr143204
+                                    + "，最多运行 300 秒）…\n");
                             ui.post(new Runnable() {
                                 public void run() { showExecDialog(); }
                             });
                             attempted = true;
-                            String cmd143204 = "timeout 300 /data/local/tmp/cve143204/uar"
+                            String env143204 = (mgr143204 != null && !mgr143204.isEmpty())
+                                    ? "UAR_MANAGER=" + mgr143204 + " " : "";
+                            String cmd143204 = env143204
+                                    + "timeout 300 /data/local/tmp/cve143204/uar"
                                     + " --profile /data/local/tmp/cve143204/" + prof143204
                                     + " 2>&1";
                             String out143204 = Shell.exec(cmd143204, 360000L);
