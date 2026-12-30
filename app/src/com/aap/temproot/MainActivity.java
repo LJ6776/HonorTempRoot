@@ -9559,17 +9559,6 @@ public class MainActivity extends Activity {
                                 handled = true;
                                 return;
                             }
-                            if (!boot143204.isEmpty()) {
-                                String mark143204 = Shell.exec("printf '%s\\n' '"
-                                        + boot143204 + "' > /data/local/tmp/cve143204/exp.bootid 2>&1");
-                                if (mark143204.contains("Permission denied")
-                                        || mark143204.contains("__ERR__")) {
-                                    append(mark143204);
-                                    setStatus("状态：143204 写入开机标记失败", "#D88F8F");
-                                    handled = true;
-                                    return;
-                                }
-                            }
                             String rel143204 = currentKernel();
                             String prof143204 = null;
                             if ("6.12.81-android16-6-g890797cbdad4-abogki586174351-4k"
@@ -9609,9 +9598,41 @@ public class MainActivity extends Activity {
                             String env143204 = (mgr143204 != null && !mgr143204.isEmpty())
                                     ? "UAR_MANAGER=" + mgr143204 + " " : "";
                             Shell.exec("cd /data/local/tmp/cve143204 && rm -f run.log"
-                                    + " && (nohup " + env143204 + "./uar --profile ./"
+                                    + " && (" + env143204 + "nohup ./uar --profile ./"
                                     + prof143204 + " < /dev/null > run.log 2>&1 &)");
                             String out143204 = "";
+                            boolean started143204 = false;
+                            for (int k = 0; k < 12; k++) {
+                                try { Thread.sleep(700L); } catch (Throwable ignored) {}
+                                out143204 = Shell.exec(
+                                        "cat /data/local/tmp/cve143204/run.log 2>/dev/null");
+                                if (out143204 == null) out143204 = "";
+                                if (out143204.contains("profile=")) {
+                                    started143204 = true;
+                                    break;
+                                }
+                                if (out143204.contains("nohup:") || out143204.contains("No such file")
+                                        || out143204.contains("not found")
+                                        || out143204.contains("Permission denied")) {
+                                    break;
+                                }
+                            }
+                            if (!started143204) {
+                                append(out143204);
+                                append("[-] 143204 启动失败，已清除本次开机标记\n");
+                                Shell.exec("rm -f /data/local/tmp/cve143204/exp.bootid");
+                                setStatus("状态：143204 启动失败", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
+                            if (!boot143204.isEmpty()) {
+                                String mark143204 = Shell.exec("printf '%s\\n' '"
+                                        + boot143204 + "' > /data/local/tmp/cve143204/exp.bootid 2>&1");
+                                if (mark143204.contains("Permission denied")
+                                        || mark143204.contains("__ERR__")) {
+                                    append(mark143204);
+                                }
+                            }
                             boolean done143204 = false;
                             long t143204 = SystemClock.elapsedRealtime();
                             while (SystemClock.elapsedRealtime() - t143204 < 420000L) {

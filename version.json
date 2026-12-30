@@ -1,6 +1,6 @@
 {
-  "version": "2.84",
-  "tag": "v2.84",
-  "name": "HonorTempRoot v2.84",
-  "note": "143204 实验链：预置荣耀 6.12.81/g142 完整 ksyms_raw.txt；APP 改为后台运行并轮询日志（检测 LATE_LOAD_END/失败标记），避免链 pause 导致 APP 无限等待；修复 VIEW_FAIL ksyms raw 卡住"
+  "version": "2.85",
+  "tag": "v2.85",
+  "name": "HonorTempRoot v2.85",
+  "note": "修复 143204 启动命令：UAR_MANAGER 环境变量放到 nohup 前面（上次 nohup 把 UAR_MANAGER=... 当命令，链未启动导致 APP 空等）；启动失败检测并回滚本次开机标记；启动成功后才写标记"
 }
