@@ -473,8 +473,10 @@ public class MainActivity extends Activity {
     private static final String KERNELSU_PKG = "me.weishu.kernelsu";
 
     private static final class ManagerInfo {
-        final String name, pkg, flavor, version, url;
-        final boolean installed;
+        final String name, pkg, flavor, url;
+        String version;
+        boolean installed;
+        int versionCode;
         ManagerInfo(String name, String pkg, String flavor, String version, boolean installed,
                     String url) {
             this.name = name;
@@ -839,6 +841,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (!managers.isEmpty()) refreshInstalledManagers();
         a11yReopenCount = 0;
         lastA11yReopenElapsed = SystemClock.elapsedRealtime();
         syncA11yLogs();
@@ -985,14 +988,18 @@ public class MainActivity extends Activity {
         for (String[] c : MANAGER_CANDIDATES) {
             boolean installed = false;
             String version = "";
+            int versionCode = 0;
             try {
                 PackageInfo pi = getPackageManager().getPackageInfo(c[1], 0);
                 installed = true;
                 version = pi.versionName;
+                versionCode = pi.versionCode;
             } catch (Throwable ignored) {
                 // Kept in the list as "未安装" so supported managers stay visible.
             }
-            managers.add(new ManagerInfo(c[0], c[1], c[2], version, installed, c[3]));
+            ManagerInfo mi = new ManagerInfo(c[0], c[1], c[2], version, installed, c[3]);
+            mi.versionCode = versionCode;
+            managers.add(mi);
         }
         selectedManager = -1;
         String saved = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
@@ -5806,6 +5813,115 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void refreshInstalledManagers() {
+        for (ManagerInfo m : managers) {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(m.pkg, 0);
+                m.installed = true;
+                m.version = pi.versionName == null ? "" : pi.versionName;
+                m.versionCode = pi.versionCode;
+            } catch (Throwable t) {
+                m.installed = false;
+                m.version = "";
+                m.versionCode = 0;
+            }
+        }
+        refreshManagerRows();
+    }
+
+    private String[] bundledManagerInfo(String pkg) {
+        java.io.InputStream in = null;
+        try {
+            in = getAssets().open("manager-apks/versions.txt");
+            java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(in, "UTF-8"));
+            String line;
+            while ((line = br.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] p = line.split("\\s+");
+                if (p.length >= 3 && p[0].equals(pkg)) return new String[]{p[1], p[2]};
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) {}
+        }
+        return new String[]{"0", ""};
+    }
+
+    private int managerUapiFromKsud(String ksudPath, String mgrPkg) {
+        int fallback = KERNELSU_PKG.equals(mgrPkg) ? 5 : 6;
+        try {
+            String out = Shell.exec("'" + ksudPath + "' --version 2>&1");
+            java.util.regex.Matcher mm = java.util.regex.Pattern
+                    .compile("(?i)uapi\\s*[:=]\\s*(\\d+)")
+                    .matcher(out == null ? "" : out);
+            if (mm.find()) return Integer.parseInt(mm.group(1));
+        } catch (Throwable ignored) {}
+        return fallback;
+    }
+
+    private void showManagerUpdateDialog() {
+        refreshInstalledManagers();
+        final Dialog[] holder = new Dialog[1];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        content.setPadding(p, dp(4), p, dp(8));
+        addCallout(content, tr(
+                "管理器按包名识别，更新后仍能识别。143204 / 125 流程会优先从已安装管理器提取 ksud，"
+                        + "LKO 的 UAPI 也按 ksud 版本动态选择，不再固定旧版本；"
+                        + "内置 APK 只作安装/更新兜底。",
+                "Managers are identified by package name and stay recognized after updates. "
+                        + "The 143204 / 125 flows extract ksud from the installed manager first, "
+                        + "and the LKO UAPI is read dynamically from ksud instead of a fixed value. "
+                        + "Bundled APKs are only a fallback for installing or updating."),
+                C_MUTED);
+        for (final ManagerInfo m : managers) {
+            String[] b = bundledManagerInfo(m.pkg);
+            int bcode = 0;
+            try { bcode = Integer.parseInt(b[0]); } catch (Throwable ignored) {}
+            String status = m.installed
+                    ? tr("已安装 " + m.version + " (" + m.versionCode + ")",
+                            "Installed " + m.version + " (" + m.versionCode + ")")
+                    : tr("未安装", "Not installed");
+            addNote(content, m.name + "：" + status + " · " + tr("内置 ", "bundled ")
+                    + b[1] + " (" + bcode + ")");
+            boolean bundledNewer = bcode > m.versionCode;
+            final String[] bb = b;
+            Button btn;
+            if (!m.installed || bundledNewer) {
+                btn = makeButton(!m.installed
+                                ? tr("安装内置 " + bb[1], "Install bundled " + bb[1])
+                                : tr("更新到内置 " + bb[1], "Update to bundled " + bb[1]),
+                        C_ACCENT, C_ACCENT_FG);
+                btn.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) {
+                            try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                        }
+                        installManager(m);
+                    }
+                });
+            } else {
+                btn = makeButton(tr("打开官方更新页", "Open official updates"),
+                        C_BTN, C_TEXT);
+                btn.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) {
+                            try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                        }
+                        openManagerDownload(m);
+                    }
+                });
+            }
+            content.addView(btn, dialogButtonParams());
+        }
+        showCardDialog("MANAGER UPDATE", tr("管理器更新与同步", "Manager update & sync"),
+                tr("按包名识别 · 使用已安装版本的 ksud", "Package-name detection · uses installed ksud"),
+                content, "", tr("关闭", "Close"), holder, null, 0.68f);
+    }
+
     private void refreshManagerRows() {
         if (managerPill == null || managerStatusView == null || managerActionView == null) return;
         if (selectedManager < 0 || selectedManager >= managers.size()) {
@@ -5843,6 +5959,7 @@ public class MainActivity extends Activity {
     }
 
     private void showManagerChooser() {
+        refreshInstalledManagers();
         final Dialog[] holder = new Dialog[1];
         LinearLayout rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -5851,8 +5968,14 @@ public class MainActivity extends Activity {
         for (int i = 0; i < managers.size(); i++) {
             final int idx = i;
             ManagerInfo m = managers.get(i);
+            String[] bb = bundledManagerInfo(m.pkg);
+            int bcode = 0;
+            try { bcode = Integer.parseInt(bb[0]); } catch (Throwable ignored) {}
             String subtitle = m.pkg + " · "
-                    + (m.installed ? m.version : tr("未安装", "not installed"));
+                    + (m.installed ? m.version : tr("未安装", "not installed"))
+                    + (m.installed && bcode > m.versionCode
+                            ? tr(" · 内置 " + bb[1] + " 可更新", " · bundled " + bb[1] + " available")
+                            : "");
             addSelectorRow(rows, i == selectedManager, m.name, subtitle,
                     C_TEXT, null, C_MUTED, "",
                     new View.OnClickListener() {
@@ -5862,6 +5985,17 @@ public class MainActivity extends Activity {
                         }
                     });
         }
+        Button upd = makeButton(tr("管理器更新 / 已安装版本同步", "Manager update & sync"),
+                C_BTN, C_TEXT);
+        upd.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) {
+                    try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+                showManagerUpdateDialog();
+            }
+        });
+        rows.addView(upd, dialogButtonParams());
         showChoiceDialog("MANAGER", tr("选择 root 管理器", "Choose root manager"),
                 tr("当前管理器", "Current manager"), rows,
                 tr("取消", "Cancel"), holder, null);
@@ -10149,6 +10283,14 @@ public class MainActivity extends Activity {
                                     setStatus("状态：143204 root socket 未取得 root", "#D88F8F");
                                     return;
                                 }
+                                String mgrKsudPgs = Shell.exec("cd /data/local/tmp/cve143204 && sh extract_manager_ksud.sh '" + mgrPgs + "' /data/local/tmp/cve143204/manager-ksud 2>&1");
+                                if (mgrKsudPgs != null && mgrKsudPgs.contains("KSUD_OK")) {
+                                    Shell.exec("cp /data/local/tmp/cve143204/manager-ksud /data/local/tmp/cve143204/ksud && chmod 755 /data/local/tmp/cve143204/ksud 2>&1");
+                                    append("[*] 已从已安装管理器提取 ksud（" + firstLine(mgrKsudPgs) + "）\n");
+                                } else {
+                                    append("[!] 已安装管理器 ksud 提取失败，回退内置 ksud（"
+                                            + firstLine(mgrKsudPgs) + "）\n");
+                                }
                                 String dumpCmd = "echo 0 > /proc/sys/kernel/kptr_restrict; cat /proc/kallsyms > /data/local/tmp/hc_ks_live.txt; chmod 666 /data/local/tmp/hc_ks_live.txt; echo KSMEM_LINES=$(wc -l < /data/local/tmp/hc_ks_live.txt)";
                                 String dumpOut = Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' '"
                                         + dumpCmd + "' | ./root_socket_client 2>&1");
@@ -10158,9 +10300,10 @@ public class MainActivity extends Activity {
                                     return;
                                 }
                                 append("[*] " + firstLine(dumpOut) + "\n");
-                                // Empirically SukiSU Ultra v4.3.0-r2 (41150-6) and SukiSU Nova
-                                // v3.0.0 (35000-6) both use UAPI 6; official KernelSU uses 5.
-                                int uapiPgs = KERNELSU_PKG.equals(mgrPgs) ? 5 : 6;
+                                int uapiPgs = managerUapiFromKsud(
+                                        "/data/local/tmp/cve143204/ksud", mgrPgs);
+                                append("[*] 管理器 ksud UAPI=" + uapiPgs
+                                        + "（按已安装管理器动态读取）\n");
                                 String patCmd = "cd /data/local/tmp/cve143204; ./ko_patch ksu-uar.ko ksu-uar-patched.ko /data/local/tmp/hc_ks_live.txt \"5.15.194-android13-8-gd1cdcc28f0f7 SMP preempt mod_unload modversions aarch64\" "
                                         + uapiPgs + "; echo __RC=$?";
                                 String patOut = Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' '"
@@ -10504,6 +10647,18 @@ public class MainActivity extends Activity {
                             setStatus("状态：125 载荷部署失败", "#D88F8F");
                             handled = true;
                             return;
+                        }
+                        String mgrKsudHoney = Shell.exec("sh " + srcHoney
+                                + "/extract_manager_ksud.sh com.sukisu.nova " + HONEY_WORK
+                                + "/ksud 2>&1");
+                        if (mgrKsudHoney != null && mgrKsudHoney.contains("KSUD_OK")) {
+                            Shell.exec("chmod 755 " + HONEY_WORK + "/ksud && cp " + HONEY_WORK
+                                    + "/ksud /data/local/tmp/ksud && chmod 755 /data/local/tmp/ksud 2>&1");
+                            append("[*] 已从已安装 SukiSU Nova 提取 ksud（"
+                                    + firstLine(mgrKsudHoney) + "）\n");
+                        } else {
+                            append("[!] SukiSU Nova ksud 提取失败，回退内置 ksud（"
+                                    + firstLine(mgrKsudHoney) + "）\n");
                         }
                         String bootNow = firstLine(Shell.exec(
                                 "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));

@@ -1,0 +1,5 @@
+# package versionCode versionName  (bundled manager APKs; update when replacing APKs)
+me.weishu.kernelsu 32767 v3.3.2
+com.rifsxd.ksunext 33442 v3.4.2-87-gda0b3f37
+com.sukisu.ultra 41150 v4.3.0-r2
+com.sukisu.nova 35000 v3.0.0

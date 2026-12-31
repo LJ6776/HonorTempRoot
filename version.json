@@ -1,6 +1,6 @@
 {
-  "version": "3.04",
-  "tag": "v3.04",
-  "name": "HonorTempRoot v3.04",
-  "note": "修复适配手机提取：Shizuku/ADB 通道未连接但 APP 已获 su 授权时，改用本地 /system/bin/sh + su 兜底，仍可读取 boot/init_boot/vendor_boot 并收集 BTF/config；错误提示按真实原因区分（ADB/Shizuku 未连接 vs 已 root 但 APP 未授权 vs 真未 root）；内置链判断加入 CVE-2026-143204（荣耀 90 GT 5.15.194 gd1cdcc）。"
+  "version": "3.05",
+  "tag": "v3.05",
+  "name": "HonorTempRoot v3.05",
+  "note": "管理器更新与同步：管理器按包名识别并刷新版本，管理器选择器新增“管理器更新/已安装版本同步”，可更新内置 APK 或打开官方更新页；143204（含 90 GT）与 HOneClick125 优先从已安装管理器提取 ksud，LKO UAPI 按 ksud --version 动态读取，失败回退内置；保留 v3.04 的适配提取修复。"
 }

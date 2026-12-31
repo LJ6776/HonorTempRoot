@@ -33,6 +33,7 @@ public final class Assets {
         "ksyms_raw-aap-6.12.81.txt", "ksyms_raw-g142-6.12.58.txt",
         "pwn_stage", "root_payload", "root_socket_client", "ko_patch",
         "ksu-uar.ko", "ksud", "root_stage.sh", "ksu_grant", "ksu_grant.sh",
+        "extract_manager_ksud.sh",
         "LICENSE", "NOTICE", "LICENSE-HOneClick", "HONECLICK-NOTICE.txt"
     };
     private static final String[] FILES_HAPT = {
@@ -48,7 +49,7 @@ public final class Assets {
     };
     private static final String[] FILES_HONEY125 = {
         "ko_patch", "ksu_grant", "ksu_grant.sh",
-        "ksud", "root_stage.sh"
+        "ksud", "root_stage.sh", "extract_manager_ksud.sh"
     };
 
     private static File binDir(Context ctx, String name) throws IOException {
