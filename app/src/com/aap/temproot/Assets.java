@@ -36,7 +36,7 @@ public final class Assets {
     private static final String[] FILES_HAPT = {
         "exp99491", "LICENSE", "SOURCE-OFFER.txt"
     };
-    private static final String[] FILES_G12EC = {
+    private static final String[] FILES_BUILTIN = {
         "profile.json", "syms.txt", "LICENSE", "README.txt"
     };
     private static final String[] FILES_HONEY125 = {
@@ -123,11 +123,11 @@ public final class Assets {
         return d.getAbsolutePath();
     }
 
-    /** Extract the built-in 6.1.157-g12ec profile and ko-syms table. */
-    public static String extractBuiltinG12ec(Context ctx) throws IOException {
-        File d = binDir(ctx, "builtin99491g12ec");
-        for (String n : FILES_G12EC) {
-            copy(ctx, "cve99491g12ec/" + n, new File(d, n));
+    /** Extract a built-in JSON-profile kernel (profile + ko-syms) by name. */
+    public static String extractBuiltin99491(Context ctx, String name) throws IOException {
+        File d = binDir(ctx, "builtin99491_" + name);
+        for (String n : FILES_BUILTIN) {
+            copy(ctx, "cve99491builtin/" + name + "/" + n, new File(d, n));
         }
         return d.getAbsolutePath();
     }

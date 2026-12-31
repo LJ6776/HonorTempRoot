@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.96 (188)`
+当前版本：`v2.97 (189)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -16,7 +16,7 @@
   - 无线调试（免 Shizuku）
   - USB 调试（电脑命令，支持 CVE-2026-99491 / 98260 / 53361）
 - 漏洞：
-  - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：g142 tracefs 主链；14 个 HOneClick 125 内核使用 exp125；另有 8 个 HAPT 内置 profile/syms 内核（6.18.21 gfee/g928、6.12.38 g4b36/gfde、6.12.23 gcd、6.6.89 g082e5、6.1.157 g19a/g264）与 6.1.157 g12ec（ExtractKit 内置 JSON profile + 379 符号表）。
+  - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：g142 tracefs 主链；14 个 HOneClick 125 内核使用 exp125；另有 8 个 HAPT 内置 profile/syms 内核（6.18.21 gfee/g928、6.12.38 g4b36/gfde、6.12.23 gcd、6.6.89 g082e5、6.1.157 g19a/g264）与 6.1.157 g12ec（ExtractKit 内置 JSON profile + 379 符号表）；另扩展荣耀 600 / LYN / GT Pro / 200 Pro / 400 Pro / Magic V3 / Magic6 / GT / X70 / X70 Pro Max / WIN RT 等多机型内核。
   - **CVE-2026-98260**（实验备用，NVD 公开日期 2026-10-06）：支持 g142 / g3a7ac / gfde。
   - **CVE-2026-53361**（实验备用，NVD 公开日期 2026-07-04）：当前仅 g142。
   - **CVE-2026-143204**（2026-12-28）：TCP OOO 队列 UAF 提权链；荣耀 6.12.81（AAP-AN00 g890797）已验证可用（SukiSU Nova）：timerfd storm → KASLR/cred → uid=0 → SukiSU Nova ksud late-load + 管理器用户态初始化。KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择（SukiSU Nova 已实测）；g142 未实测。每次开机只能运行一次，失败可能触发内核 panic/重启。目前只在 APP 内提供。
@@ -142,10 +142,22 @@
 | 荣耀 GT | AMG-AN00 | 6.1.157-android14-11-g2646292297b1 | g2646292297b1 |
 | 荣耀 X70 | MTN-AN00 | 6.1.157-android14-11-g19a495a97bff | g19a495a97bff |
 
-另：`6.1.157-android14-11-g12ec16899c1d`（荣耀 X70 MTN）内置的是
-ExtractKit 的 `ek99491tracefs` JSON profile 与 379 符号 ko-syms 表
-（MIT License，见 `assets/cve99491g12ec/`），走现有 99491 JSON 引擎；
-同样为静态 profile，未在本机实机验证。
+另：以下内核内置 ExtractKit 的 `ek99491tracefs` JSON profile 与
+ko-syms 表（MIT License，见 `assets/cve99491builtin/`），走现有 99491 JSON
+引擎；均为静态 profile，未在本机实机验证：
+- `6.1.157-android14-11-g12ec16899c1d`（荣耀 X70 MTN）
+- `6.1.157-android14-11-g8ad5c88ab453`（荣耀 X70 MTN）
+- `6.6.118-android15-8-ga812a1946391-abogki576098434-4k`（荣耀 WIN RT / X70 Pro Max）
+
+本次另外扩展的 HAPT 内置内核（静态、未实机验证）：
+- 荣耀 600（MEY/MEP/AAK）：`6.6.118-g554929766a0d`
+- 荣耀 LYN-AN00：`6.6.118-g893e848657cc`
+- 荣耀 GT Pro（VKJ-AN90）：`6.6.118-gf17133276a57`
+- 荣耀 200 Pro：`6.1.157-g8d63307071ad`、`6.1.157-g7d3922fade43`
+- 荣耀 400 Pro（DNP）：`6.1.157-g3306a328b7be`、`6.1.99-g54d40b4fb287`
+- 荣耀 Magic V3（FCP）：`6.1.157-g77f76e323a02`
+- 荣耀 Magic6（BVL）：`6.1.157-g84ffa64b710b`、`6.1.99-gce84935796c9`
+- 荣耀 GT（AMG）：`6.1.157-g08de1e2b38ba`、`6.1.99-g5859fbdbad8c`
 
 当前内核列表内的所有内核都已有内置载荷；新的内核仍可用「适配手机」生成
 `profile.json` / `ko-syms.txt` 后走 99491 链。

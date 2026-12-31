@@ -97,8 +97,6 @@ public class MainActivity extends Activity {
     private static final String WORK = "/data/local/tmp/cve99491";
     private static final String REL =
             "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k";
-    private static final String KERNEL_G12EC =
-            "6.1.157-android14-11-g12ec16899c1d";
     private static final String HONEY_REL =
             "6.12.81-android16-6-g890797cbdad4-abogki586174351-4k";
     private static final String HONEY_WORK = "/data/local/tmp/honor125";
@@ -191,7 +189,35 @@ public class MainActivity extends Activity {
             {"6.6.118-android15-8-gc901ea41aa32-ab15981388-4k",
                     "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.6.139-android15-8-g51a21ba1eeac-abogki583315530-4k",
-                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"}
+                    "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
+            {"6.6.118-android15-8-g554929766a0d-abogki544555896-4k",
+                    "荣耀 600 / MEY-AN00 / MEP-AN00 / AAK-AN00", "实验适配", "0"},
+            {"6.6.118-android15-8-g893e848657cc-4k",
+                    "荣耀 LYN-AN00", "实验适配", "0"},
+            {"6.6.118-android15-8-gf17133276a57-abogki518694926-4k",
+                    "荣耀 GT Pro / VKJ-AN90", "实验适配", "0"},
+            {"6.6.118-android15-8-ga812a1946391-abogki576098434-4k",
+                    "荣耀 WIN RT / X70 Pro Max", "实验适配", "0"},
+            {"6.1.157-android14-11-g8d63307071ad",
+                    "荣耀 200 Pro", "实验适配", "0"},
+            {"6.1.157-android14-11-g7d3922fade43",
+                    "荣耀 200 Pro", "实验适配", "0"},
+            {"6.1.157-android14-11-g3306a328b7be",
+                    "荣耀 400 Pro / DNP-AN00", "实验适配", "0"},
+            {"6.1.157-android14-11-g77f76e323a02",
+                    "荣耀 Magic V3 / FCP-AN00", "实验适配", "0"},
+            {"6.1.157-android14-11-g84ffa64b710b",
+                    "荣耀 Magic6 / BVL-AN00", "实验适配", "0"},
+            {"6.1.157-android14-11-g08de1e2b38ba",
+                    "荣耀 GT / AMG-AN00", "实验适配", "0"},
+            {"6.1.157-android14-11-g8ad5c88ab453",
+                    "荣耀 X70 / MTN-AN00", "实验适配", "0"},
+            {"6.1.99-android14-11-g54d40b4fb287",
+                    "荣耀 400 Pro / DNP-AN00", "实验适配", "0"},
+            {"6.1.99-android14-11-g5859fbdbad8c",
+                    "荣耀 GT / AMG-AN00", "实验适配", "0"},
+            {"6.1.99-android14-11-gce84935796c9",
+                    "荣耀 Magic6 / BVL-AN00", "实验适配", "0"}
     };
 
     // device name, model code, verification note, kernel short build
@@ -248,7 +274,22 @@ public class MainActivity extends Activity {
             {"荣耀 Magic9 超能版", "MLM-AN00", "g52d15"},
             {"荣耀 WIN2", "BRM-AN00", "gd8d5f"},
             {"荣耀 600 Super", "VKJ-AN00 / AN90", "gc901e"},
-            {"荣耀 WIN Turbo2", "BRS-AN00", "g51a21"}
+            {"荣耀 WIN Turbo2", "BRS-AN00", "g51a21"},
+            {"荣耀 600", "MEY-AN00 / MEP-AN00 / AAK-AN00", "g554929"},
+            {"荣耀 LYN-AN00", "LYN-AN00", "g893e848"},
+            {"荣耀 GT Pro", "VKJ-AN90", "gf171"},
+            {"荣耀 200 Pro", "—", "g8d633"},
+            {"荣耀 200 Pro", "—", "g7d392"},
+            {"荣耀 400 Pro", "DNP-AN00 / N09 / N39", "g3306"},
+            {"荣耀 400 Pro", "DNP-AN00 / N09 / N39", "g54d40"},
+            {"荣耀 Magic V3", "FCP-AN10 / AN20 / N49", "g77f76"},
+            {"荣耀 Magic6", "BVL-AN00 / AN16 / AN20 / N19 / N49 / N59", "g84ffa"},
+            {"荣耀 Magic6", "BVL-AN00 / AN16 / AN20 / N19 / N49 / N59", "gce849"},
+            {"荣耀 GT", "AMG-AN00", "g08de"},
+            {"荣耀 GT", "AMG-AN00", "g5859"},
+            {"荣耀 WIN RT", "AAK-AN00", "ga812"},
+            {"荣耀 X70 Pro Max", "PPG-AN00", "ga812"},
+            {"荣耀 X70", "MTN-AN00", "g8ad5"}
     };
     private static final String AAP_MODEL = "AAP-AN00";
     private static final String CHAIN_99491 = "cve99491";
@@ -338,7 +379,27 @@ public class MainActivity extends Activity {
             {"6.12.23-android16-5-gcd85666d7884-abogki452537391-4k", "gcd85666d7884"},
             {"6.6.89-android15-8-g082e5a98dac1-abogki463734347-4k", "g082e5a98dac1"},
             {"6.1.157-android14-11-g19a495a97bff", "g19a495a97bff"},
-            {"6.1.157-android14-11-g2646292297b1", "g2646292297b1"}
+            {"6.1.157-android14-11-g2646292297b1", "g2646292297b1"},
+            {"6.6.118-android15-8-g554929766a0d-abogki544555896-4k", "g554929766a0d"},
+            {"6.6.118-android15-8-g893e848657cc-4k", "g893e848657cc"},
+            {"6.6.118-android15-8-gf17133276a57-abogki518694926-4k", "gf17133276a57"},
+            {"6.1.157-android14-11-g8d63307071ad", "g8d63307071ad"},
+            {"6.1.157-android14-11-g7d3922fade43", "g7d3922fade43"},
+            {"6.1.157-android14-11-g3306a328b7be", "g3306a328b7be"},
+            {"6.1.157-android14-11-g77f76e323a02", "g77f76e323a02"},
+            {"6.1.157-android14-11-g84ffa64b710b", "g84ffa64b710b"},
+            {"6.1.157-android14-11-g08de1e2b38ba", "g08de1e2b38ba"},
+            {"6.1.99-android14-11-g54d40b4fb287", "g54d40b4fb287"},
+            {"6.1.99-android14-11-g5859fbdbad8c", "g5859fbdbad8c"},
+            {"6.1.99-android14-11-gce84935796c9", "gce84935796c9"}
+    };
+
+    // Kernels that use the built-in JSON profile + ko-syms path
+    // (ExtractKit ek99491tracefs profiles; MIT License).
+    private static final String[][] BUILTIN_JSON_KERNELS = {
+            {"6.1.157-android14-11-g12ec16899c1d", "g12ec"},
+            {"6.1.157-android14-11-g8ad5c88ab453", "g8ad5"},
+            {"6.6.118-android15-8-ga812a1946391-abogki576098434-4k", "ga812"}
     };
 
     // name, package, engine flavor, official download page
@@ -5327,6 +5388,14 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    private static String builtinJsonNameForKernel(String kernel) {
+        if (kernel == null) return null;
+        for (String[] h : BUILTIN_JSON_KERNELS) {
+            if (h[0].equals(kernel)) return h[1];
+        }
+        return null;
+    }
+
     private static boolean supportsKernel(String chain, String kernel) {
         if (CHAIN_143204.equals(chain)) {
             for (String k : KERNELS_143204) {
@@ -5341,7 +5410,7 @@ public class MainActivity extends Activity {
             return false;
         }
         if (CHAIN_99491.equals(chain)) {
-            if (REL.equals(kernel) || KERNEL_G12EC.equals(kernel)
+            if (REL.equals(kernel) || builtinJsonNameForKernel(kernel) != null
                     || honeyLabelForKernel(kernel) != null
                     || haptTokenForKernel(kernel) != null) return true;
             return generatedAdaptKernel.equals(kernel)
@@ -10060,24 +10129,26 @@ public class MainActivity extends Activity {
                         }
                     }
 
-                    final boolean useBuiltinG12ec =
-                            !useGeneratedAdapt && KERNEL_G12EC.equals(currentKernel());
-                    if (useBuiltinG12ec) {
-                        String srcG12 = Assets.extractBuiltinG12ec(MainActivity.this);
-                        String copyG12 = "cp '" + srcG12 + "/profile.json' " + WORK
-                                + "/profile.json && cp '" + srcG12 + "/syms.txt' " + WORK
+                    final String builtinJson = builtinJsonNameForKernel(currentKernel());
+                    final boolean useBuiltinJson =
+                            !useGeneratedAdapt && builtinJson != null;
+                    if (useBuiltinJson) {
+                        String srcJson = Assets.extractBuiltin99491(MainActivity.this,
+                                builtinJson);
+                        String copyJson = "cp '" + srcJson + "/profile.json' " + WORK
+                                + "/profile.json && cp '" + srcJson + "/syms.txt' " + WORK
                                 + "/ko-syms-" + REL + ".txt"
                                 + " && chmod 644 " + WORK + "/profile.json " + WORK
                                 + "/ko-syms-" + REL + ".txt"
-                                + " && echo __G12_PROFILE_OK__";
-                        String copyG12Out = Shell.exec(copyG12);
-                        if (!copyG12Out.contains("__G12_PROFILE_OK__")) {
-                            append("[-] 内置 g12ec profile / 符号表复制失败\n");
-                            setStatus("状态：内置 g12ec 载荷不可用", "#D88F8F");
+                                + " && echo __BUILTIN_PROFILE_OK__";
+                        String copyJsonOut = Shell.exec(copyJson);
+                        if (!copyJsonOut.contains("__BUILTIN_PROFILE_OK__")) {
+                            append("[-] 内置 " + builtinJson + " profile / 符号表复制失败\n");
+                            setStatus("状态：内置 99491 载荷不可用", "#D88F8F");
                             handled = true;
                             return;
                         }
-                        append("[*] 使用内置 g12ec profile / 符号表\n");
+                        append("[*] 使用内置 " + builtinJson + " profile / 符号表\n");
                     }
 
                     // 5) Resolve the selected root manager's ksud/LKM.
