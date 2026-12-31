@@ -106,6 +106,7 @@ public class MainActivity extends Activity {
     private static final String SUKISU_NOVA_PKG = "com.sukisu.nova";
     private static final int MIN_UPTIME_SEC = 300;
     private static final long MAX_ROOT_UPTIME_SEC = 15 * 60;
+    private static final long HONOR90GT_BEST_UPTIME_SEC = 10 * 60;
 
     private static int C_BG = Color.parseColor("#090B0D");
     private static int C_CARD = Color.parseColor("#101316");
@@ -1534,8 +1535,12 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 final String bootloader = detectBootloaderStatus();
-                final String uptime = formatUptimeHuman(
-                        SystemClock.elapsedRealtime() / 1000);
+                final long uptimeSecNow = SystemClock.elapsedRealtime() / 1000;
+                String uptimeText = formatUptimeHuman(uptimeSecNow);
+                if (isHonor90GtBestUptime(uptimeSecNow)) {
+                    uptimeText += tr(" · 这个时间最合适", " · this is the ideal time");
+                }
+                final String uptime = uptimeText;
                 ui.post(new Runnable() {
                     public void run() {
                         if (bootloaderValue != null) {
@@ -3438,6 +3443,11 @@ public class MainActivity extends Activity {
 
     private boolean isHonor90Gt143204Kernel() {
         return "5.15.194-android13-8-gd1cdcc28f0f7".equals(currentKernel());
+    }
+
+    private boolean isHonor90GtBestUptime(long uptimeSec) {
+        return isHonor90Gt143204Kernel() && uptimeSec >= MIN_UPTIME_SEC
+                && uptimeSec <= HONOR90GT_BEST_UPTIME_SEC;
     }
 
     private static int deviceImageFileCount(String[][] files) {
@@ -10129,6 +10139,13 @@ public class MainActivity extends Activity {
                     status.setBackground(rounded(C_ROW, C_STROKE, 14));
                     status.setText(countdownMessage(uptimeSec, remainingSec));
                     content.addView(status);
+                    if (isHonor90Gt143204Kernel()) {
+                        addCallout(content, tr(
+                                "荣耀 90 GT 最佳提权时间：开机后 5～10 分钟；到 5 分钟后这个时间最合适。",
+                                "Honor 90 GT best rooting window: 5–10 minutes after boot; "
+                                        + "once 5 minutes have passed, this is the ideal time."),
+                                C_MUTED);
+                    }
                     addCallout(content, tr(
                             "倒计时结束后会自动开始提权；也可以点「取消」停止。",
                             "Rooting starts automatically when the countdown ends; "
@@ -10215,7 +10232,10 @@ public class MainActivity extends Activity {
                         + "开机 15 分钟后内核内存状态更复杂，一次性 UAF 的成功率会下降；"
                         + "失败还可能留下内核异常，导致相机黑屏/闪退等问题。\n\n"
                         + "必须先重启手机。重启后等待至少 5 分钟，"
-                        + "并建议在开机 15 分钟内完成提权。",
+                        + "并建议在开机 15 分钟内完成提权。"
+                        + (isHonor90Gt143204Kernel()
+                                ? "\n\n荣耀 90 GT 最佳窗口是开机后 5～10 分钟，这个时间最合适。"
+                                : ""),
                 "This boot has been running for " + formatDuration(up)
                         + ", over 15 minutes.\n\n"
                         + "After 15 minutes the kernel heap state is more complex, "
@@ -10425,10 +10445,26 @@ public class MainActivity extends Activity {
                             handled = true;
                             return;
                         }
-                        append("[*] 开机时间已满 5 分钟，继续提权\n");
+                        if (isHonor90Gt143204Kernel()) {
+                            append("[*] 这个时间最合适。\n");
+                            setStatus("状态：已开机约 5 分钟，这个时间最合适。继续提权…",
+                                    "#D8B36C");
+                        } else {
+                            append("[*] 开机时间已满 5 分钟，继续提权\n");
+                        }
                     } else if (up >= MIN_UPTIME_SEC) {
-                        setStatus("状态：已开机 " + formatDuration(up) + "，立即开始提权…",
-                                "#D8B36C");
+                        if (isHonor90GtBestUptime(up)) {
+                            append("[*] 这个时间最合适。\n");
+                            setStatus("状态：已开机 " + formatDuration(up)
+                                    + "，这个时间最合适。立即开始提权…", "#D8B36C");
+                        } else if (isHonor90Gt143204Kernel()) {
+                            setStatus("状态：已开机 " + formatDuration(up)
+                                    + "，已过最佳 5～10 分钟窗口，仍在 15 分钟内，立即提权…",
+                                    "#D8B36C");
+                        } else {
+                            setStatus("状态：已开机 " + formatDuration(up) + "，立即开始提权…",
+                                    "#D8B36C");
+                        }
                     }
 
                     // Experimental: CVE-2026-143204 (Honor 6.12.81 / g142, under research).
