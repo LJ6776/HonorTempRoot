@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.89 (181)`
+当前版本：`v2.90 (182)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -19,7 +19,7 @@
   - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：g142 tracefs 主链；14 个 HOneClick 125 内核使用 exp125。
   - **CVE-2026-98260**（实验备用，NVD 公开日期 2026-10-06）：支持 g142 / g3a7ac / gfde。
   - **CVE-2026-53361**（实验备用，NVD 公开日期 2026-07-04）：当前仅 g142。
-  - **CVE-2026-143204**（实验，2026-12-28）：TCP OOO 队列 UAF 提权链；荣耀 6.12.81（AAP-AN00 g890797）已验证可用（SukiSU Nova）：timerfd storm → KASLR/cred → uid=0 → SukiSU Nova ksud late-load + 管理器用户态初始化。g142 未实测，其他管理器未实测。每次开机只能运行一次，失败可能触发内核 panic/重启。目前只在 APP 内提供。
+  - **CVE-2026-143204**（实验，2026-12-28）：TCP OOO 队列 UAF 提权链；荣耀 6.12.81（AAP-AN00 g890797）已验证可用（SukiSU Nova）：timerfd storm → KASLR/cred → uid=0 → SukiSU Nova ksud late-load + 管理器用户态初始化。KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择（SukiSU Nova 已实测）；g142 未实测。每次开机只能运行一次，失败可能触发内核 panic/重启。目前只在 APP 内提供。
 - 漏洞按“公开日期从新到旧”排列；点击当前漏洞可查看它支持的内核。
 - 支持 KernelSU、KernelSU Next、SukiSU Ultra、SukiSU Nova。
 - 提权过程中显示居中的代码执行弹窗；成功后向下滑出并回到主页面。
@@ -73,7 +73,7 @@
 - 关于页面内包含检查更新和 GitHub 项目按钮。
 - 顶部卡片横排：01 机型 / 内核、02 管理器；管理器右侧标签可切换；下方“适配手机”弹窗内提供本机镜像文件按钮。
 - 品牌型号视图点击机型后查看该机型支持的内核；内核视图直接列出全部支持内核；选择后自动执行 Shizuku 状态检查。
-- 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125；提权前校验所选版本是否等于当前设备实际内核。CVE-2026-143204 作为第四条实验链可手动选择，支持 6.12.81（g890797，SukiSU Nova 已验证成功）与 6.12.58（g142，未测），不会自动成为首选链；运行时会按当前所选管理器传入 UAR_MANAGER，且每次开机只允许运行一次。
+- 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125；提权前校验所选版本是否等于当前设备实际内核。CVE-2026-143204 作为第四条实验链可手动选择，支持 6.12.81（g890797，SukiSU Nova 已验证成功）与 6.12.58（g142，未测），不会自动成为首选链；143204 链下不再限制管理器选择（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选），运行时会按当前所选管理器传入 UAR_MANAGER，且每次开机只允许运行一次。
 - HOneClick 125 内核自动选择 SukiSU Nova；其余未内置载荷的内核仍可通过“适配手机”尝试本机适配。
 - 顶部“02 管理器”卡片右侧标签可切换管理器；已安装时点击卡片直接打开管理器，未安装时点击卡片调用内置管理器 APK 并打开系统安装页。
 - 运行软件下载页可下载 Shizuku、Shizuku-Next 及 KernelSU 系管理器。

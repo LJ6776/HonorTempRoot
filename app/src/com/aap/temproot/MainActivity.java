@@ -5300,9 +5300,10 @@ public class MainActivity extends Activity {
         if (CHAIN_143204.equals(key)) {
             confirmChain(key, "启用 CVE-2026-143204 实验链",
                     "这是一条实验链（TCP OOO 队列 UAF）。\n\n"
-                            + "荣耀 AAP-AN00 6.12.81 已验证可用（SukiSU Nova）：timerfd storm → "
-                            + "KASLR 泄漏/cred 写入 → uid=0 → SukiSU Nova ksud late-load + 管理器用户态初始化 → su 可用。"
-                            + "g142 未实测；其他管理器未实测。\n\n"
+                            + "荣耀 AAP-AN00 6.12.81 已验证可用：timerfd storm → "
+                            + "KASLR 泄漏/cred 写入 → uid=0 → 所选管理器 ksud late-load + 用户态初始化 → su 可用。"
+                            + "KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择（SukiSU Nova 已实测）。"
+                            + "g142 未实测。\n\n"
                             + "每个开机只能运行一次；失败可能触发内核 panic 或重启，需完整重启手机后再试。\n\n"
                             + "确认启用？");
             return;
@@ -5431,6 +5432,7 @@ public class MainActivity extends Activity {
         if (idx < 0 || idx >= managers.size()) return;
         ManagerInfo m = managers.get(idx);
         if (honeyLabelForKernel(currentKernel()) != null
+                && CHAIN_99491.equals(selectedChain)
                 && !SUKISU_NOVA_PKG.equals(m.pkg)) {
             append("[!] 当前 HOneClick 125 内核需要 SukiSU Nova 管理器\n");
             Toast.makeText(this,

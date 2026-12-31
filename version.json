@@ -1,6 +1,6 @@
 {
-  "version": "2.89",
-  "tag": "v2.89",
-  "name": "HonorTempRoot v2.89",
-  "note": "CVE-2026-143204 + SukiSU Nova 在荣耀 AAP-AN00 6.12.81 上实测临时 root 成功；更新为“已验证”文案，保留 g142/其他管理器未测说明"
+  "version": "2.90",
+  "tag": "v2.90",
+  "name": "HonorTempRoot v2.90",
+  "note": "CVE-2026-143204 链下不再限制管理器选择：KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择；SukiSU Nova 专属限制仅保留在 99491（HOneClick 125）主链；更新 143204 提示文案"
 }
