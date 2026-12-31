@@ -8271,8 +8271,8 @@ public class MainActivity extends Activity {
                     }
                 });
         addSelectorRow(content, false,
-                tr("3. 手动输入 IP / 端口 / 配对码（保底）",
-                        "3. Enter IP / port / code manually (fallback)"),
+                tr("3. 手动输入 IP / 端口 / 配对码",
+                        "3. Enter IP / port / code manually"),
                 tr("在系统配对弹窗查看 IP、配对端口和 6 位配对码，自己在 APP 内填写；"
                         + "已配对时配对码可留空，端口填连接端口",
                         "Enter IP, pairing port and 6-digit code from the system pairing dialog; "
@@ -8283,18 +8283,6 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         if (holder[0] != null) holder[0].dismiss();
                         showPairDialog();
-                    }
-                });
-        addSelectorRow(content, false,
-                tr("4. 通知栏输入配对码（备用）", "4. Enter code from notification (backup)"),
-                tr("自动发现配对服务，在通知栏输入 6 位配对码",
-                        "Discover the pairing service, then enter the 6-digit code "
-                                + "from the notification"),
-                C_MUTED, null, C_MUTED, "",
-                new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (holder[0] != null) holder[0].dismiss();
-                        startNotificationPairing();
                     }
                 });
         addNote(content, tr(
