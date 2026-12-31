@@ -138,7 +138,20 @@ public final class PairingAccessibilityService extends AccessibilityService {
         if (text == null) return;
         // Pairing dialog already open: leave it to the user (notification input).
         PairingCodeParser.Info info = PairingCodeParser.parse(text);
-        if (info != null && info.code != null) return;
+        if (info != null && info.code != null) {
+            // The user may tap "配对码生成/使用配对码配对设备" again after an
+            // earlier record exists; Android can rotate the pairing port/IP.
+            // Always publish the CURRENT pairing page address/port so the
+            // notification reply pairs with the code shown on THIS page.
+            if (info.host != null && !info.host.isEmpty() && info.port > 0) {
+                sp.edit()
+                        .putString("adb_host", info.host)
+                        .putString("adb_pair_port", String.valueOf(info.port))
+                        .putLong("pair_page_time", System.currentTimeMillis())
+                        .apply();
+            }
+            return;
+        }
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         String page = pageTextLower(root);

@@ -8337,6 +8337,7 @@ public class MainActivity extends Activity {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         sp.edit()
                 .remove("adb_pair_port")
+                .remove("pair_page_time")
                 .putString("adb_host", "")
                 .putBoolean("pair_prompt_pending", false)
                 .putBoolean("pair_auto_armed", false)
@@ -8459,6 +8460,7 @@ public class MainActivity extends Activity {
         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                 .remove("adb_host")
                 .remove("adb_pair_port")
+                .remove("pair_page_time")
                 .apply();
         PairNotifier.cancelAll(this);
         append("[*] 正在搜索无线调试配对服务…\n");
@@ -8585,11 +8587,23 @@ public class MainActivity extends Activity {
             setStatus("状态：配对服务地址无效，请重试", "#D88F8F");
             return;
         }
-        getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
-                .putString("adb_host", host)
-                .putString("adb_pair_port", String.valueOf(port))
-                .putBoolean("pair_prompt_pending", true).apply();
-        append("[*] 找到配对服务 " + host + ":" + port + "，等待通知栏输入配对码\n");
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        boolean manualPage = sp.getBoolean("pair_manual_nav", false) && isPairingA11yBound();
+        if (manualPage) {
+            // With an existing paired-device record, tapping "配对码生成"
+            // may rotate the pairing IP/port.  The page shown by the system
+            // is authoritative; do not let an older mDNS resolve win.
+            sp.edit().remove("adb_host").remove("adb_pair_port")
+                    .remove("pair_page_time").apply();
+            append("[*] 找到配对服务 " + host + ":" + port
+                    + "；通知栏配对将以当前系统配对码页面显示的 IP/端口为准\n");
+        } else {
+            sp.edit()
+                    .putString("adb_host", host)
+                    .putString("adb_pair_port", String.valueOf(port))
+                    .putBoolean("pair_prompt_pending", true).apply();
+            append("[*] 找到配对服务 " + host + ":" + port + "，等待通知栏输入配对码\n");
+        }
         setStatus("状态：找到配对服务，请在通知栏输入配对码", "#D8B36C");
         Toast.makeText(getApplicationContext(),
                 "已找到配对服务，请在通知栏点「输入配对码」",
@@ -10178,6 +10192,10 @@ public class MainActivity extends Activity {
                                 }
                             }, 0.58f);
                     final Dialog dialog = holder[0];
+                    if (dialog != null && dialog.getWindow() != null) {
+                        dialog.getWindow().addFlags(
+                                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    }
                     if (dialog == null) {
                         proceed[0] = false;
                         latch.countDown();
@@ -10356,7 +10374,11 @@ public class MainActivity extends Activity {
         if (maybeWarnLongUptime()) return;
         final ManagerInfo chosen = managers.get(selectedManager);
         runBtn.setEnabled(false);
-        setStatus("状态：正在提权，请勿退出…", "#D8B36C");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Do not show "正在提权" before the uptime check: on 90 GT the
+        // 5-minute countdown may still be running. The real "正在提权"
+        // status is set only after the wait/check passes.
+        setStatus("状态：正在检查提权条件…", "#D8B36C");
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = false;
@@ -10456,6 +10478,13 @@ public class MainActivity extends Activity {
                         append("[*] 开机时间不足 5 分钟，倒计时 "
                                 + formatDuration(remain) + " 后自动开始…\n");
                         setStatus("状态：开机时间不足 5 分钟，等待倒计时", "#D8B36C");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                Toast.makeText(MainActivity.this,
+                                        "开机不足 5 分钟，正在等待倒计时，请保持屏幕开启",
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        });
                         boolean cont = waitForUptime(up, remain);
                         if (!cont) {
                             append("[*] 已取消等待\n");
@@ -10527,6 +10556,16 @@ public class MainActivity extends Activity {
                                 append("[*] 143204 荣耀 90 GT (5.15.194 gd1cdcc) PGS 流程\n");
                                 setStatus("状态：正在运行 143204 荣耀 90 GT PGS 流程…", "#D8B36C");
                                 String mgrPgs = chosen != null ? chosen.pkg : "";
+                                // If a previous attempt (e.g. the 5-minute auto-start)
+                                // is still running, do NOT delete pwn_auto.log and do NOT
+                                // start a second pwn_stage. Wait for the existing task.
+                                if (!firstLine(Shell.exec("pidof pwn_stage 2>/dev/null")).isEmpty()) {
+                                    append("[!] 检测到当前开机的提权任务（pwn_stage）仍在运行。\n");
+                                    append("[!] 请等待它完成，不要重复点击；如果已超时/失败，请完整重启后再试。\n");
+                                    setStatus("状态：提权任务仍在运行，请等待（不要重复点击）", "#D8B36C");
+                                    handled = true;
+                                    return;
+                                }
                                 ui.post(new Runnable() {
                                     public void run() { showExecDialog(); }
                                 });
@@ -10540,12 +10579,6 @@ public class MainActivity extends Activity {
                                 if (pgsPrep.contains("Permission denied") || pgsPrep.contains("__ERR__")) {
                                     append(pgsPrep);
                                     setStatus("状态：143204 荣耀 90 GT 准备失败", "#D88F8F");
-                                    handled = true;
-                                    return;
-                                }
-                                if (!firstLine(Shell.exec("pidof pwn_stage 2>/dev/null")).isEmpty()) {
-                                    append("[-] 已有 pwn_stage 在运行，请重启后再试\n");
-                                    setStatus("状态：143204 荣耀 90 GT 已有进程在运行", "#D88F8F");
                                     handled = true;
                                     return;
                                 }
@@ -11238,6 +11271,7 @@ public class MainActivity extends Activity {
                     ui.post(new Runnable() {
                         public void run() {
                             runBtn.setEnabled(true);
+                            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                             if (wasAttempted && !wasAlready) {
                                 recordRootAttempt(success);
                                 if (success) {
