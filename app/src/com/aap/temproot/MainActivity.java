@@ -147,11 +147,11 @@ public class MainActivity extends Activity {
             {"6.12.81-android16-6-g52d15df5db87-abogki576042287-4k",
                     "HOneClick 125 / SukiSU Nova", "实验适配", "0"},
             {"6.12.38-android16-5-g4b3671e1f5b7-abogki460618149-4k",
-                    "上游实验适配", "实验适配", "0"},
+                    "荣耀 Magic8 Pro Air / LDY-AN00", "实验适配", "0"},
             {"6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k",
-                    "上游实验适配", "实验适配", "0"},
+                    "荣耀 X70i / ABR-AN00", "实验适配", "0"},
             {"6.12.23-android16-5-gcd85666d7884-abogki452537391-4k",
-                    "上游实验适配", "实验适配", "0"},
+                    "荣耀 Magic9 / MLY-AN00", "实验适配", "0"},
             {"6.18.21-android17-5-gfee2325de189-abogki572422516-4k",
                     "上游实验适配", "实验适配", "0"},
             {"6.18.21-android17-5-g928d1bb4f1d7-abogki542339678-4k",
@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
             {"6.6.89-android15-8-g082e5a98dac1-abogki463734347-4k",
                     "上游实验适配", "实验适配", "0"},
             {"6.1.157-android14-11-g12ec16899c1d",
-                    "上游实验适配", "实验适配", "0"},
+                    "荣耀 X70 / MTN-AN00", "实验适配", "0"},
             {"6.1.157-android14-11-g19a495a97bff",
                     "上游实验适配", "实验适配", "0"},
             {"6.1.157-android14-11-g2646292297b1",
@@ -268,7 +268,7 @@ public class MainActivity extends Activity {
             {"荣耀 MagicPad 2 12.3 / 平板 GT Pro 12.3",
                     "ROD2-W09 / W69", "gce4c6"},
             {"荣耀 400 Pro", "DNP-AN00 / N09 / N39", "ge27fb1"},
-            {"荣耀 Magic6", "BVL-AN00 / AN16 / AN20 / N19 / N49 / N59", "gea2a1"},
+            {"荣耀 Magic6", "BVL-AN00 / AN16 / AN20 / N19 / N49 / N59", "geea2a15bc40e"},
             {"荣耀平板 10 Pro 11.5 / V9 11.5 / GT 11.5",
                     "ROL-W00 / W10 / W60", "gff6ee0"},
             {"荣耀 Magic9 超能版", "MLM-AN00", "g52d15"},
@@ -289,7 +289,10 @@ public class MainActivity extends Activity {
             {"荣耀 GT", "AMG-AN00", "g5859"},
             {"荣耀 WIN RT", "AAK-AN00", "ga812"},
             {"荣耀 X70 Pro Max", "PPG-AN00", "ga812"},
-            {"荣耀 X70", "MTN-AN00", "g8ad5"}
+            {"荣耀 X70", "MTN-AN00", "g8ad5"},
+            {"荣耀 X70", "MTN-AN00", "g12ec16899c1d"},
+            {"荣耀 Magic9", "MLY-AN00", "gcd85666d7884"},
+            {"荣耀 X70i", "ABR-AN00", "gfde7767f6ef6"}
     };
     private static final String AAP_MODEL = "AAP-AN00";
     private static final String CHAIN_99491 = "cve99491";
@@ -2181,6 +2184,40 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final String[] MODEL_SERIES_ORDER = {
+            "WIN", "V Purse", "Magic", "数字", "Play", "畅玩", "X", "GT", "Power", "其他"
+    };
+
+    private static String seriesKeyForModel(String name) {
+        if (name == null) return "其他";
+        String n = name.trim();
+        if (n.startsWith("荣耀平板")) return "其他";
+        if (n.contains("WIN")) return "WIN";
+        String lower = n.toLowerCase();
+        if (lower.contains("v purse") || lower.contains("vpurse")) return "V Purse";
+        if (n.contains("Magic")) return "Magic";
+        if (n.contains("Play")) return "Play";
+        if (n.contains("畅玩")) return "畅玩";
+        if (n.matches("荣耀\\s*X.*")) return "X";
+        if (n.contains("GT")) return "GT";
+        if (n.contains("Power")) return "Power";
+        if (n.matches("荣耀\\s*[0-9].*")) return "数字";
+        return "其他";
+    }
+
+    private static String seriesLabel(String key) {
+        if ("WIN".equals(key)) return "WIN 系列";
+        if ("V Purse".equals(key)) return "V Purse 系列";
+        if ("Magic".equals(key)) return "Magic 系列";
+        if ("数字".equals(key)) return "数字系列";
+        if ("Play".equals(key)) return "Play 系列";
+        if ("畅玩".equals(key)) return "畅玩系列";
+        if ("X".equals(key)) return "X 系列";
+        if ("GT".equals(key)) return "GT 系列";
+        if ("Power".equals(key)) return "Power 系列";
+        return "其他";
+    }
+
     private void showModelChooser() {
         showModelChooser(false);
     }
@@ -2326,35 +2363,43 @@ public class MainActivity extends Activity {
                             }
                         });
             }
-            for (String name : names) {
-                final String modelName = name;
-                boolean selected = name.equals(targetModelName);
-                String code = "";
-                int count = 0;
-                for (String[] r : MODEL_VERSIONS) {
-                    if (!r[0].equals(name)) continue;
-                    if (code.isEmpty()) code = r[1];
-                    count++;
+            for (String series : MODEL_SERIES_ORDER) {
+                final List<String> group = new ArrayList<>();
+                for (String name : names) {
+                    if (series.equals(seriesKeyForModel(name))) group.add(name);
                 }
-                String modelSubtitle = code + " · " + count + " "
-                        + tr("个内核版本", "kernel versions");
-                int[] stats = null;
-                if (name.equals(targetModelName)) {
-                    int[] local = loadRootStats();
-                    if (local[0] > 0) stats = local;
+                if (group.isEmpty()) continue;
+                addSection(rows, seriesLabel(series));
+                for (String name : group) {
+                    final String modelName = name;
+                    boolean selected = name.equals(targetModelName);
+                    String code = "";
+                    int count = 0;
+                    for (String[] r : MODEL_VERSIONS) {
+                        if (!r[0].equals(name)) continue;
+                        if (code.isEmpty()) code = r[1];
+                        count++;
+                    }
+                    String modelSubtitle = code + " · " + count + " "
+                            + tr("个内核版本", "kernel versions");
+                    int[] stats = null;
+                    if (name.equals(targetModelName)) {
+                        int[] local = loadRootStats();
+                        if (local[0] > 0) stats = local;
+                    }
+                    modelSubtitle += "\n" + tr("成功率：", "Success rate: ")
+                            + ((stats != null && stats.length >= 2 && stats[0] > 0)
+                            ? rateShort(stats) : "—");
+                    addSelectorRow(rows, selected, name, modelSubtitle,
+                            C_TEXT, null, C_MUTED,
+                            selected ? tr("当前目标", "Selected") : "",
+                            new View.OnClickListener() {
+                                public void onClick(View v) {
+                                    if (holder[0] != null) holder[0].dismiss();
+                                    showKernelChooser(modelName);
+                                }
+                            });
                 }
-                modelSubtitle += "\n" + tr("成功率：", "Success rate: ")
-                        + ((stats != null && stats.length >= 2 && stats[0] > 0)
-                        ? rateShort(stats) : "—");
-                addSelectorRow(rows, selected, name, modelSubtitle,
-                        C_TEXT, null, C_MUTED,
-                        selected ? tr("当前目标", "Selected") : "",
-                        new View.OnClickListener() {
-                            public void onClick(View v) {
-                                if (holder[0] != null) holder[0].dismiss();
-                                showKernelChooser(modelName);
-                            }
-                        });
             }
         } else if (!vulnerabilityView) {
             String actual = currentKernel();

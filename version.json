@@ -1,6 +1,6 @@
 {
-  "version": "2.97",
-  "tag": "v2.97",
-  "name": "HonorTempRoot v2.97",
-  "note": "加入更多荣耀机型：HAPT 新增 12 个内核（荣耀600/LYN/GT Pro/200 Pro/400 Pro/Magic V3/Magic6/GT），ExtractKit 内置 JSON 新增 g8ad5(X70) 与 ga812(WIN RT/X70 Pro Max)；模型/内核列表与映射同步扩展"
+  "version": "2.98",
+  "tag": "v2.98",
+  "name": "HonorTempRoot v2.98",
+  "note": "品牌型号列表按荣耀系列分大类（WIN 最上，依次 V Purse/Magic/数字/Play/畅玩/X/GT/Power/其他）再列机型；补齐 Magic9→gcd、X70→g12ec、X70i→gfde，修复 Magic6 short code，39 个内置载荷内核全部映射到机型"
 }
