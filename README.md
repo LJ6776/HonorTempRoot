@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.95 (187)`
+当前版本：`v2.96 (188)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -16,7 +16,7 @@
   - 无线调试（免 Shizuku）
   - USB 调试（电脑命令，支持 CVE-2026-99491 / 98260 / 53361）
 - 漏洞：
-  - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：g142 tracefs 主链；14 个 HOneClick 125 内核使用 exp125；另有 8 个 HAPT 内置 profile/syms 内核（6.18.21 gfee/g928、6.12.38 g4b36/gfde、6.12.23 gcd、6.6.89 g082e5、6.1.157 g19a/g264）。
+  - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：g142 tracefs 主链；14 个 HOneClick 125 内核使用 exp125；另有 8 个 HAPT 内置 profile/syms 内核（6.18.21 gfee/g928、6.12.38 g4b36/gfde、6.12.23 gcd、6.6.89 g082e5、6.1.157 g19a/g264）与 6.1.157 g12ec（ExtractKit 内置 JSON profile + 379 符号表）。
   - **CVE-2026-98260**（实验备用，NVD 公开日期 2026-10-06）：支持 g142 / g3a7ac / gfde。
   - **CVE-2026-53361**（实验备用，NVD 公开日期 2026-07-04）：当前仅 g142。
   - **CVE-2026-143204**（2026-12-28）：TCP OOO 队列 UAF 提权链；荣耀 6.12.81（AAP-AN00 g890797）已验证可用（SukiSU Nova）：timerfd storm → KASLR/cred → uid=0 → SukiSU Nova ksud late-load + 管理器用户态初始化。KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择（SukiSU Nova 已实测）；g142 未实测。每次开机只能运行一次，失败可能触发内核 panic/重启。目前只在 APP 内提供。
@@ -73,7 +73,7 @@
 - 关于页面内包含检查更新和 GitHub 项目按钮。
 - 顶部卡片横排：01 机型 / 内核、02 管理器；管理器右侧标签可切换；下方“适配手机”弹窗内提供本机镜像文件按钮。
 - 品牌型号视图点击机型后查看该机型支持的内核；内核视图直接列出全部支持内核；选择后自动执行 Shizuku 状态检查。
-- 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125，8 个 HAPT 内核使用 99491 HAPT 引擎（key=value profile + 226 符号表）；提权前校验所选版本是否等于当前设备实际内核。CVE-2026-143204 作为第四条漏洞链可手动选择，支持 6.12.81（g890797，SukiSU Nova 已验证成功）与 6.12.58（g142，未测），不会自动成为首选链；143204 链下不再限制管理器选择（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选），运行时会按当前所选管理器传入 UAR_MANAGER，且每次开机只允许运行一次。
+- 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125，8 个 HAPT 内核使用 99491 HAPT 引擎（key=value profile + 226 符号表），6.1.157 g12ec 使用 99491 JSON 引擎（ExtractKit profile + 379 符号表）；提权前校验所选版本是否等于当前设备实际内核。CVE-2026-143204 作为第四条漏洞链可手动选择，支持 6.12.81（g890797，SukiSU Nova 已验证成功）与 6.12.58（g142，未测），不会自动成为首选链；143204 链下不再限制管理器选择（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选），运行时会按当前所选管理器传入 UAR_MANAGER，且每次开机只允许运行一次。
 - HOneClick 125 内核自动选择 SukiSU Nova；HAPT 内核使用所选管理器（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选，静态 profile，未实机验证）；其余未内置载荷的内核仍可通过“适配手机”尝试本机适配。
 - 顶部“02 管理器”卡片右侧标签可切换管理器；已安装时点击卡片直接打开管理器，未安装时点击卡片调用内置管理器 APK 并打开系统安装页。
 - 运行软件下载页可下载 Shizuku、Shizuku-Next 及 KernelSU 系管理器。
@@ -142,11 +142,13 @@
 | 荣耀 GT | AMG-AN00 | 6.1.157-android14-11-g2646292297b1 | g2646292297b1 |
 | 荣耀 X70 | MTN-AN00 | 6.1.157-android14-11-g19a495a97bff | g19a495a97bff |
 
-### 需自助适配的内核
+另：`6.1.157-android14-11-g12ec16899c1d`（荣耀 X70 MTN）内置的是
+ExtractKit 的 `ek99491tracefs` JSON profile 与 379 符号 ko-syms 表
+（MIT License，见 `assets/cve99491g12ec/`），走现有 99491 JSON 引擎；
+同样为静态 profile，未在本机实机验证。
 
-| 机型 | 型号 | 内核版本 | 说明 |
-|---|---|---|---|
-| 荣耀 X70 | MTN-AN00 | 6.1.157-android14-11-g12ec16899c1d | HAPT v2.1.2 未提供该构建 profile/syms，需先用「适配手机」生成 profile / ko-syms |
+当前内核列表内的所有内核都已有内置载荷；新的内核仍可用「适配手机」生成
+`profile.json` / `ko-syms.txt` 后走 99491 链。
 
 - 新内核（如 6.1.157-android14-11-gc7dd3fa941b3-ab15371444，HONOR CGA-W00 / MagicPad 3 13.3）可先用「适配手机」生成 `profile.json` / `ko-syms.txt`，再走 CVE-2026-99491 链（实验，未实机验证）。
 - 适配运行时 v2 支持 5.15 / 6.1 / 6.6 / 6.12 / 6.18 内核的符号模板（按 KMI 自动选择）。

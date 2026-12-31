@@ -36,6 +36,9 @@ public final class Assets {
     private static final String[] FILES_HAPT = {
         "exp99491", "LICENSE", "SOURCE-OFFER.txt"
     };
+    private static final String[] FILES_G12EC = {
+        "profile.json", "syms.txt", "LICENSE", "README.txt"
+    };
     private static final String[] FILES_HONEY125 = {
         "ko_patch", "ksu_grant", "ksu_grant.sh",
         "ksud", "root_stage.sh"
@@ -117,6 +120,15 @@ public final class Assets {
                 new File(d, "ksu-template-125.ko"));
         copy(ctx, "honeclick125/syms/" + label + ".txt",
                 new File(d, "ko_syms-125.txt"));
+        return d.getAbsolutePath();
+    }
+
+    /** Extract the built-in 6.1.157-g12ec profile and ko-syms table. */
+    public static String extractBuiltinG12ec(Context ctx) throws IOException {
+        File d = binDir(ctx, "builtin99491g12ec");
+        for (String n : FILES_G12EC) {
+            copy(ctx, "cve99491g12ec/" + n, new File(d, n));
+        }
         return d.getAbsolutePath();
     }
 

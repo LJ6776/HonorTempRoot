@@ -97,6 +97,8 @@ public class MainActivity extends Activity {
     private static final String WORK = "/data/local/tmp/cve99491";
     private static final String REL =
             "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k";
+    private static final String KERNEL_G12EC =
+            "6.1.157-android14-11-g12ec16899c1d";
     private static final String HONEY_REL =
             "6.12.81-android16-6-g890797cbdad4-abogki586174351-4k";
     private static final String HONEY_WORK = "/data/local/tmp/honor125";
@@ -5339,7 +5341,8 @@ public class MainActivity extends Activity {
             return false;
         }
         if (CHAIN_99491.equals(chain)) {
-            if (REL.equals(kernel) || honeyLabelForKernel(kernel) != null
+            if (REL.equals(kernel) || KERNEL_G12EC.equals(kernel)
+                    || honeyLabelForKernel(kernel) != null
                     || haptTokenForKernel(kernel) != null) return true;
             return generatedAdaptKernel.equals(kernel)
                     && !generatedAdaptDir.isEmpty();
@@ -10055,6 +10058,26 @@ public class MainActivity extends Activity {
                             handled = true;
                             return;
                         }
+                    }
+
+                    final boolean useBuiltinG12ec =
+                            !useGeneratedAdapt && KERNEL_G12EC.equals(currentKernel());
+                    if (useBuiltinG12ec) {
+                        String srcG12 = Assets.extractBuiltinG12ec(MainActivity.this);
+                        String copyG12 = "cp '" + srcG12 + "/profile.json' " + WORK
+                                + "/profile.json && cp '" + srcG12 + "/syms.txt' " + WORK
+                                + "/ko-syms-" + REL + ".txt"
+                                + " && chmod 644 " + WORK + "/profile.json " + WORK
+                                + "/ko-syms-" + REL + ".txt"
+                                + " && echo __G12_PROFILE_OK__";
+                        String copyG12Out = Shell.exec(copyG12);
+                        if (!copyG12Out.contains("__G12_PROFILE_OK__")) {
+                            append("[-] 内置 g12ec profile / 符号表复制失败\n");
+                            setStatus("状态：内置 g12ec 载荷不可用", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        append("[*] 使用内置 g12ec profile / 符号表\n");
                     }
 
                     // 5) Resolve the selected root manager's ksud/LKM.

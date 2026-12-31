@@ -1,6 +1,6 @@
 {
-  "version": "2.95",
-  "tag": "v2.95",
-  "name": "HonorTempRoot v2.95",
-  "note": "99491 内置 HAPT 载荷：新增 6.18.21 gfee/g928、6.12.38 g4b36/gfde、6.12.23 gcd、6.6.89 g082e5、6.1.157 g19a/g264 的 profile+符号表（静态、未实机验证），支持所选管理器；6.1.157 g12ec 仍缺 profile/syms"
+  "version": "2.96",
+  "tag": "v2.96",
+  "name": "HonorTempRoot v2.96",
+  "note": "补齐最后一个未适配内核 6.1.157-android14-11-g12ec16899c1d（荣耀 X70 MTN）：内置 ExtractKit ek99491tracefs JSON profile + 379 符号表，走现有 99491 引擎（MIT，静态未实机验证）；内核列表全部内核都有内置载荷"
 }
