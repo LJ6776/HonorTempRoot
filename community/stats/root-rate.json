@@ -3,5 +3,10 @@
     "attempts": 12,
     "successes": 2,
     "rate": 17
+  },
+  "AAK-AN00|6.6.139-android15-8-g160d27909d27-abogki586174352-4k": {
+    "attempts": 1,
+    "successes": 1,
+    "rate": 100
   }
 }
