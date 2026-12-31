@@ -1,6 +1,6 @@
 {
-  "version": "3.01",
-  "tag": "v3.01",
-  "name": "HonorTempRoot v3.01",
-  "note": "USB 调试电脑版更新：新增 CVE-2026-143204 与 CVE-2026-43499 链；支持 5 条链与更多内核/机型；脚本先检测设备与内核，提供当前可用漏洞链与管理器菜单；PcToolkit 打包 143204/43499 资产"
+  "version": "3.02",
+  "tag": "v3.02",
+  "name": "HonorTempRoot v3.02",
+  "note": "新增荣耀 90 GT（MAG-AN00 / 11.0.0.125 / SP1C00E125R8P2，内核 5.15.194 gd1cdcc）本机镜像文件：检测到机型+系统指纹匹配时在“适配手机”里显示“本机镜像文件（本机镜像参考）”，含 A/B 槽 boot/init_boot/vendor_boot/dtbo/vbmeta/vbmeta_system/vbmeta_vendor 共 14 个镜像 + vmlinux.btf + kernel-config.gz，下载指向 GitHub release device-resources-90gt-11.0.0.125"
 }

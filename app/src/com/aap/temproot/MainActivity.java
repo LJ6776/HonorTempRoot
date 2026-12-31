@@ -319,6 +319,10 @@ public class MainActivity extends Activity {
             "https://github.com/LJ6776/HonorTempRoot/releases/download/device-resources-6.12.81/";
     private static final String DEVICE_FILES_FINGERPRINT =
             "HONOR/AAP-AN00/HNAAP:17/HONORAAP-AN00/11DLDLD125C00E125:user/release-keys";
+    private static final String DEVICE_FILES_TAG = "device-resources-6.12.81";
+    private static final String DEVICE_FILES_TAG_90GT = "device-resources-90gt-11.0.0.125";
+    private static final String DEVICE_FILES_FINGERPRINT_90GT =
+            "HONOR/MAG-AN00/HNMAG:17/HONORMAG-AN00/11DLDLD125SP1C00E125:user/release-keys";
     private static final String ADAPT_RUNTIME_VERSION = "2";
     private static final String ADAPT_RUNTIME_TAG = "adapt-runtime-v2";
     private static final String ADAPT_RUNTIME_ASSET = "adapt-runtime-arm64-v2.tar.gz";
@@ -346,6 +350,41 @@ public class MainActivity extends Activity {
                     "a041ccb6e901a45e12f6b928d8b452333312784b6b2e9563e188e2768e8c81e4"},
             {"kernel-config.gz", "通用", "48 KB", "内核配置",
                     "ae88c5277b1a64afa7724ff8da0a1dca77f055d1b39f6b480e24e83b6e54674b"}
+    };
+    // HONOR 90 GT (MAG-AN00) 11.0.0.125 (SP1C00E125R8P2), kernel 5.15.194 gd1cdcc28f0f7.
+    private static final String[][] DEVICE_IMAGE_FILES_90GT = {
+            {"boot_a.img", "A", "96 MB", "boot",
+                    "62e778d4d1b35fab4ea0eecdbcfa0567b4dd560ecb594a60b878ec320a761657"},
+            {"init_boot_a.img", "A", "8.0 MB", "init_boot",
+                    "829564fea530d3b15c239bbde1fd446614695112c67750b0d1567764c884cb0a"},
+            {"vendor_boot_a.img", "A", "96 MB", "vendor_boot",
+                    "545a70bccd51c74973c8ca91e754d02a8348cfa102ce697b558fa31032e4a270"},
+            {"dtbo_a.img", "A", "48 MB", "dtbo",
+                    "00e9b8d669cbf72b2486cfe96264f5072d851935e37a369c9ba3e004116c9119"},
+            {"vbmeta_a.img", "A", "1.0 MB", "vbmeta",
+                    "61f1e4db973bbe4d4d4c3f1cecc7cdb03ff99428a7e0fb5bff569ed6a8000dfa"},
+            {"vbmeta_system_a.img", "A", "1.0 MB", "vbmeta_system",
+                    "f75e3521c4317194a7d5f276a1316754acc987626e9d0c62ccd24d6219f09689"},
+            {"vbmeta_vendor_a.img", "A", "1.0 MB", "vbmeta_vendor",
+                    "cfe4484f0e6930f64f98d5176364115c15e5cd434b8269477583f596ab647cc4"},
+            {"boot_b.img", "B", "96 MB", "boot",
+                    "62e778d4d1b35fab4ea0eecdbcfa0567b4dd560ecb594a60b878ec320a761657"},
+            {"init_boot_b.img", "B", "8.0 MB", "init_boot",
+                    "829564fea530d3b15c239bbde1fd446614695112c67750b0d1567764c884cb0a"},
+            {"vendor_boot_b.img", "B", "96 MB", "vendor_boot",
+                    "545a70bccd51c74973c8ca91e754d02a8348cfa102ce697b558fa31032e4a270"},
+            {"dtbo_b.img", "B", "48 MB", "dtbo",
+                    "00e9b8d669cbf72b2486cfe96264f5072d851935e37a369c9ba3e004116c9119"},
+            {"vbmeta_b.img", "B", "1.0 MB", "vbmeta",
+                    "61f1e4db973bbe4d4d4c3f1cecc7cdb03ff99428a7e0fb5bff569ed6a8000dfa"},
+            {"vbmeta_system_b.img", "B", "1.0 MB", "vbmeta_system",
+                    "f75e3521c4317194a7d5f276a1316754acc987626e9d0c62ccd24d6219f09689"},
+            {"vbmeta_vendor_b.img", "B", "1.0 MB", "vbmeta_vendor",
+                    "cfe4484f0e6930f64f98d5176364115c15e5cd434b8269477583f596ab647cc4"},
+            {"vmlinux.btf", "通用", "6.0 MB", "内核 BTF",
+                    "a8a30c7e97b07d895836fcebb7d8151506efcea464977395aa20906e7566844a"},
+            {"kernel-config.gz", "通用", "43 KB", "内核配置",
+                    "f09fc96a1e0796cf4ed0a70455b7c18aeae948f5ebd2689e9f28210b6c9060f0"}
     };
     private static final String SHIZUKU_URL =
             "https://github.com/RikkaApps/Shizuku/releases/latest";
@@ -3008,15 +3047,31 @@ public class MainActivity extends Activity {
         addLegendItem(legend, tr("实验适配", "Experimental"), C_WARN);
         content.addView(legend);
 
-        if (hasAapAn00Files()) {
+        if (hasAapAn00Files() || hasHonor90GtFiles()) {
+            boolean is90gt = hasHonor90GtFiles();
+            String[][] files = is90gt ? DEVICE_IMAGE_FILES_90GT : DEVICE_IMAGE_FILES;
+            int imageCount = deviceImageFileCount(files);
             String fileSlot = currentBootSlotLabel();
             if (fileSlot.isEmpty()) fileSlot = "—";
+            String subtitle;
+            if (is90gt) {
+                subtitle = tr("荣耀 90 GT (MAG-AN00) · 当前启动：" + fileSlot
+                                + " 槽 · 本机镜像参考 · A/B 共 " + imageCount
+                                + " 个镜像 + 2 个内核适配资料",
+                        "Honor 90 GT (MAG-AN00) · Current slot: " + fileSlot
+                                + " · local image reference · " + imageCount
+                                + " images across A/B + 2 kernel adaptation files");
+            } else {
+                subtitle = tr("荣耀 WIN (AAP-AN00) · 当前启动：" + fileSlot
+                                + " 槽 · A/B 共 " + imageCount
+                                + " 个镜像 + 2 个内核适配资料",
+                        "Honor WIN (AAP-AN00) · Current slot: " + fileSlot
+                                + " · " + imageCount
+                                + " images across A/B + 2 kernel adaptation files");
+            }
             addSelectorRow(content, false,
                     tr("本机镜像文件", "Device image files"),
-                    tr("荣耀 WIN (AAP-AN00) · 当前启动：" + fileSlot
-                                    + " 槽 · A/B 共 6 个镜像 + 2 个内核适配资料",
-                            "Honor WIN (AAP-AN00) · Current slot: " + fileSlot
-                                    + " · 6 images across A/B + 2 kernel adaptation files"),
+                    subtitle,
                     C_MUTED, null, C_MUTED, "",
                     new View.OnClickListener() {
                         public void onClick(View v) {
@@ -3116,6 +3171,36 @@ public class MainActivity extends Activity {
         return "AAP-AN00".equalsIgnoreCase(Build.MODEL);
     }
 
+    private boolean hasHonor90GtFiles() {
+        return "MAG-AN00".equalsIgnoreCase(Build.MODEL)
+                && DEVICE_FILES_FINGERPRINT_90GT.equals(Build.FINGERPRINT);
+    }
+
+    private static int deviceImageFileCount(String[][] files) {
+        int n = 0;
+        for (String[] f : files) {
+            if (!"通用".equals(f[1])) n++;
+        }
+        return n;
+    }
+
+    private static double deviceImageSizeMb(String size) {
+        try {
+            String t = size.trim();
+            if (t.endsWith("MB")) return Double.parseDouble(t.substring(0, t.length() - 2).trim());
+            if (t.endsWith("KB")) return Double.parseDouble(t.substring(0, t.length() - 2).trim()) / 1024.0;
+        } catch (Throwable ignored) {}
+        return 0;
+    }
+
+    private static double deviceImageTotalMb(String[][] files) {
+        double sum = 0;
+        for (String[] f : files) {
+            if (!"通用".equals(f[1])) sum += deviceImageSizeMb(f[2]);
+        }
+        return sum;
+    }
+
     private boolean deviceFilesMatchBuild() {
         return DEVICE_FILES_FINGERPRINT.equals(Build.FINGERPRINT)
                 && HONEY_REL.equals(currentKernel());
@@ -3130,26 +3215,44 @@ public class MainActivity extends Activity {
         String currentSlot = currentBootSlotLabel();
         if (!"A".equals(currentSlot) && !"B".equals(currentSlot)) currentSlot = "B";
         String otherSlot = "A".equals(currentSlot) ? "B" : "A";
+        boolean is90gt = hasHonor90GtFiles();
+        final String[][] files = is90gt ? DEVICE_IMAGE_FILES_90GT : DEVICE_IMAGE_FILES;
+        final String tag = is90gt ? DEVICE_FILES_TAG_90GT : DEVICE_FILES_TAG;
+        final String fingerprint = is90gt
+                ? DEVICE_FILES_FINGERPRINT_90GT : DEVICE_FILES_FINGERPRINT;
+        final String modelLabel = is90gt
+                ? "荣耀 90 GT (MAG-AN00)" : "荣耀 WIN (AAP-AN00)";
+        int imageCount = deviceImageFileCount(files);
+        int totalMb = (int) Math.round(deviceImageTotalMb(files));
         addCallout(content, tr(
                 "当前机型启动的是 " + currentSlot + " 槽；" + otherSlot + " 槽为备用槽。\n"
-                        + "共有 A/B 两槽 6 个镜像（共约 400 MB），当前两槽镜像内容一致。\n"
+                        + "共有 A/B 两槽 " + imageCount + " 个镜像（共约 " + totalMb
+                        + " MB），当前两槽镜像内容一致。\n"
                         + "另附两槽共用的 vmlinux.btf 和 kernel-config.gz 内核适配资料，不是可刷写镜像。\n"
                         + "点击文件名打开下载；刷写前请核对槽位和 SHA-256。",
                 "This device currently boots from slot " + currentSlot
                         + "; slot " + otherSlot + " is the backup slot.\n"
-                        + "There are 6 images across slots A/B (about 400 MB); the two slots "
-                        + "currently contain identical images.\n"
+                        + "There are " + imageCount + " images across slots A/B (about "
+                        + totalMb + " MB); the two slots currently contain identical images.\n"
                         + "Two shared kernel adaptation files (vmlinux.btf and kernel-config.gz) "
                         + "are also provided; they are not flashable images.\n"
                         + "Tap a file to download it; verify the slot and SHA-256 before flashing."),
                 C_MUTED);
-        if (!deviceFilesMatchBuild()) {
+        if (is90gt) {
             addCallout(content, tr(
-                    "注意：这些镜像对应另一系统版本的指纹（" + DEVICE_FILES_FINGERPRINT
+                    "本机镜像参考：以下文件对应当前 荣耀 90 GT（MAG-AN00 / 11.0.0.125 / "
+                            + "SP1C00E125R8P2），已检测到匹配的系统版本与内核。",
+                    "Local image reference: these files match the current Honor 90 GT "
+                            + "(MAG-AN00 / 11.0.0.125 / SP1C00E125R8P2). The system version "
+                            + "and kernel were detected as matching."), C_MUTED);
+        }
+        if (!is90gt && !deviceFilesMatchBuild()) {
+            addCallout(content, tr(
+                    "注意：这些镜像对应另一系统版本的指纹（" + fingerprint
                             + "），与当前系统指纹/内核不一致。只可用于对应版本设备的备份或研究，"
                             + "不要在当前系统直接刷入。",
                     "Note: these images belong to another system fingerprint ("
-                            + DEVICE_FILES_FINGERPRINT + ") and do not match the current "
+                            + fingerprint + ") and do not match the current "
                             + "system/kernel. They are only for backups or research on the "
                             + "matching build; do not flash them on the current system."),
                     C_WARN);
@@ -3167,7 +3270,7 @@ public class MainActivity extends Activity {
             boolean isCurrent = slot.equals(currentSlot);
             addSection(content, tr(slot + " 槽 · " + (isCurrent ? "当前启动" : "备用槽"),
                     "Slot " + slot + " · " + (isCurrent ? "current boot" : "backup")));
-            for (final String[] file : DEVICE_IMAGE_FILES) {
+            for (final String[] file : files) {
                 if (!slot.equals(file[1])) continue;
                 final String name = file[0];
                 final String size = file[2];
@@ -3179,19 +3282,19 @@ public class MainActivity extends Activity {
                         C_MUTED, null, C_MUTED, "",
                         new View.OnClickListener() {
                             public void onClick(View v) {
-                                openDownloadUrl(Sources.releaseAssetUrl(MainActivity.this, "device-resources-6.12.81", name), name);
+                                openDownloadUrl(Sources.releaseAssetUrl(MainActivity.this, tag, name), name);
                             }
                 });
             }
         }
         boolean hasCommon = false;
-        for (String[] file : DEVICE_IMAGE_FILES) {
+        for (String[] file : files) {
             if ("通用".equals(file[1])) hasCommon = true;
         }
         if (hasCommon) {
             addSection(content, tr("两槽共用 · 内核适配资料",
                     "Shared by both slots · kernel adaptation files"));
-            for (final String[] file : DEVICE_IMAGE_FILES) {
+            for (final String[] file : files) {
                 if (!"通用".equals(file[1])) continue;
                 final String name = file[0];
                 final String size = file[2];
@@ -3203,19 +3306,18 @@ public class MainActivity extends Activity {
                         C_MUTED, null, C_MUTED, "",
                         new View.OnClickListener() {
                             public void onClick(View v) {
-                                openDownloadUrl(Sources.releaseAssetUrl(MainActivity.this, "device-resources-6.12.81", name), name);
+                                openDownloadUrl(Sources.releaseAssetUrl(MainActivity.this, tag, name), name);
                             }
                         });
             }
         }
         showCardDialog("DEVICE FILES", tr("本机镜像文件", "Device image files"),
-                tr("荣耀 WIN (AAP-AN00) · 当前启动：" + currentSlot + " 槽",
-                        "Honor WIN (AAP-AN00) · Current boot: slot " + currentSlot),
+                modelLabel + " · " + tr("当前启动：", "Current boot: ") + currentSlot + " 槽",
                 content, tr("点击文件下载", "Tap a file to download"),
                 Sources.sourceLabel(this),
                 holder, new Runnable() {
                     public void run() {
-                        openDownloadUrl(Sources.releasePageUrl(MainActivity.this, "device-resources-6.12.81"), "device files");
+                        openDownloadUrl(Sources.releasePageUrl(MainActivity.this, tag), "device files");
                     }
                 }, 0.62f);
     }
@@ -3249,6 +3351,7 @@ public class MainActivity extends Activity {
                 "boot_x.img：boot 分区镜像，包含内核和启动数据。\n"
                         + "init_boot_x.img：init_boot 镜像，包含通用 ramdisk；部分设备的永久 root 方案会修改它。\n"
                         + "vendor_boot_x.img：vendor_boot 镜像，包含厂商 ramdisk/DTB 等；通常不是 root 目标，主要用于恢复和分析。\n"
+                        + "dtbo_x.img：设备树叠加镜像；vbmeta*.img：验证启动元数据。它们通常不是临时 root 目标，主要用于恢复和分析。\n"
                         + "vmlinux.btf：当前内核的 BTF 类型信息，不是可刷写镜像；用于生成临时 root 的 profile 等适配资料。\n"
                         + "kernel-config.gz：当前内核配置，不是可刷写镜像；用于生成适配资料时判断内核配置项。",
                 "boot_x.img: boot image with the kernel and boot data.\n"
@@ -3256,6 +3359,8 @@ public class MainActivity extends Activity {
                         + "permanent root methods patch this partition.\n"
                         + "vendor_boot_x.img: vendor_boot image with vendor ramdisk/DTB; "
                         + "usually not a root target, mainly for restore and analysis.\n"
+                        + "dtbo_x.img: device tree overlay; vbmeta*.img: verified boot metadata. "
+                        + "They are usually not temporary-root targets, mainly for restore and analysis.\n"
                         + "vmlinux.btf: BTF type information for the current kernel; not a "
                         + "flashable image, used to generate temporary-root adaptation data.\n"
                         + "kernel-config.gz: current kernel configuration; not a flashable "
@@ -3781,7 +3886,7 @@ public class MainActivity extends Activity {
     }
 
     private void addDeviceFilesButton(LinearLayout content, final Dialog[] holder) {
-        if (!hasAapAn00Files()) return;
+        if (!hasAapAn00Files() && !hasHonor90GtFiles()) return;
         Button files = makeButton(tr("本机镜像文件", "Device image files"),
                 C_BTN, C_TEXT);
         files.setOnClickListener(new View.OnClickListener() {
@@ -3999,15 +4104,20 @@ public class MainActivity extends Activity {
     }
 
     private boolean fetchDeviceBtf(final String btfPath, final TextView status) {
-        if (!"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k".equals(currentKernel())) {
+        boolean is90gt = hasHonor90GtFiles();
+        if (!is90gt && !"6.12.81-android16-6-g890797cbdad4-abogki586174351-4k".equals(currentKernel())) {
             return false;
         }
+        String[][] files = is90gt ? DEVICE_IMAGE_FILES_90GT : DEVICE_IMAGE_FILES;
+        String tag = is90gt ? DEVICE_FILES_TAG_90GT : DEVICE_FILES_TAG;
         String sha = "";
-        for (String[] f : DEVICE_IMAGE_FILES) {
+        for (String[] f : files) {
             if ("vmlinux.btf".equals(f[0])) sha = f[4];
         }
-        updateAdaptProgress(status, tr("正在从 device-resources 下载 vmlinux.btf（约 6.8 MB）…",
-                "Downloading vmlinux.btf from device-resources (about 6.8 MB)…"));
+        updateAdaptProgress(status, tr("正在从 device-resources 下载 vmlinux.btf（约 "
+                        + (is90gt ? "6.0 MB" : "6.8 MB") + "）…",
+                "Downloading vmlinux.btf from device-resources (about "
+                        + (is90gt ? "6.0 MB" : "6.8 MB") + ")…"));
         setAdaptProgressPercent(0);
         File part = new File(btfPath + ".part");
         HttpURLConnection conn = null;
@@ -4016,7 +4126,7 @@ public class MainActivity extends Activity {
         try {
             int code = -1;
             for (String candidate : Sources.releaseAssetCandidates(this,
-                    "device-resources-6.12.81", "vmlinux.btf")) {
+                    tag, "vmlinux.btf")) {
                 try {
                     conn = (HttpURLConnection) new URL(candidate).openConnection();
                     conn.setInstanceFollowRedirects(true);
@@ -4034,7 +4144,7 @@ public class MainActivity extends Activity {
             }
             if (conn == null || code != 200) return false;
             long total = conn.getContentLength();
-            if (total <= 0) total = 7131660L;
+            if (total <= 0) total = is90gt ? 6253919L : 7131660L;
             in = new BufferedInputStream(conn.getInputStream());
             out = new FileOutputStream(part);
             MessageDigest md = MessageDigest.getInstance("SHA-256");

@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v3.01 (193)`
+当前版本：`v3.02 (194)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -77,6 +77,7 @@
 - **荣耀 90 / 90 GT**：荣耀 90（REA-NX9，5.10.236-g71f3aedc8b92）接入第 5 条链 **CVE-2026-43499（GhostLock，rtmutex remove_waiter UAF）**，内置 GhostLock 的 exploit_static / kernelsu.ko / ksud 等（来源 cyrrp/honor90-ghostlock，上游已在 REA-NX9 验证；APP 内集成未实机验证），仅支持 KernelSU 官方管理器；荣耀 90 GT（MAG-AN00，5.15.104-gaca42938ab0b）已加入机型/内核条目，标注“需本机适配”（用「适配手机」生成 5.15 的 profile/ko-syms 后走 99491 链）。
 - 无线调试：配对成功后无障碍服务会自动关闭配对弹窗；页面没有连接端口时会自动开关一次无线调试（最多 3 次）并确认“允许无线调试”提示后读取端口。**已有配对记录时**，点「一键配对」或「连接无线调试 → 用已配对记录连接」会跳过配对码，直接打开无线调试页：IP 未变时只读取/开关取端口，IP 变化时会重新获取无线调试页/当前 Wi-Fi 的 IP 并更新后再取端口（需已开启无障碍服务）。需要重新配对时仍可用通知栏输入配对码或手动填写 IP/端口/配对码。
 - USB 调试电脑版已更新：支持 5 条链 **99491 / 98260 / 53361 / 143204 / 43499**，脚本会先识别设备/内核，再按当前内核只显示可用的漏洞链，并支持已安装管理器菜单；适配机型覆盖 6.12.58(g142/g3a7ac)、6.12.38(gfde)、6.12.81(g890797)、5.10.236(g71，荣耀90)；143204 与 43499 已打包进电脑端 ZIP。
+- 本机镜像文件：新增 **荣耀 90 GT（MAG-AN00 / 11.0.0.125 / SP1C00E125R8P2，内核 5.15.194 gd1cdcc28f0f7）** 的设备资源；当 APP 检测到当前机型为 荣耀 90 GT 且系统指纹匹配该版本时，“适配手机”里显示 **“本机镜像文件”**（本机镜像参考），包含 A/B 两个槽的 boot / init_boot / vendor_boot / dtbo / vbmeta / vbmeta_system / vbmeta_vendor 共 14 个镜像，以及两槽共用的 vmlinux.btf 和 kernel-config.gz；文件从 GitHub release `device-resources-90gt-11.0.0.125` 下载。
 - 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125，8 个 HAPT 内核使用 99491 HAPT 引擎（key=value profile + 226 符号表），6.1.157 g12ec 使用 99491 JSON 引擎（ExtractKit profile + 379 符号表）；提权前校验所选版本是否等于当前设备实际内核。CVE-2026-143204 作为第四条漏洞链可手动选择，支持 6.12.81（g890797，SukiSU Nova 已验证成功）与 6.12.58（g142，未测），不会自动成为首选链；143204 链下不再限制管理器选择（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选），运行时会按当前所选管理器传入 UAR_MANAGER，且每次开机只允许运行一次。
 - HOneClick 125 内核自动选择 SukiSU Nova；HAPT 内核使用所选管理器（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选，静态 profile，未实机验证）；其余未内置载荷的内核仍可通过“适配手机”尝试本机适配。
 - 顶部“02 管理器”卡片右侧标签可切换管理器；已安装时点击卡片直接打开管理器，未安装时点击卡片调用内置管理器 APK 并打开系统安装页。
