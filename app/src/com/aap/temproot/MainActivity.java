@@ -982,17 +982,6 @@ public class MainActivity extends Activity {
         return list;
     }
 
-    /* Kernel "内核列表" tab: version ascending (oldest/smallest at top). */
-    private static List<String[]> kernelsSortedAsc() {
-        List<String[]> list = new ArrayList<>();
-        for (String[] k : KERNELS) list.add(k);
-        java.util.Collections.sort(list, new java.util.Comparator<String[]>() {
-            public int compare(String[] x, String[] y) {
-                return -compareKernelVersionDesc(x[0], y[0]);
-            }
-        });
-        return list;
-    }
 
     private void loadTargetSelection() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
@@ -2292,7 +2281,7 @@ public class MainActivity extends Activity {
             }
         } else if (!vulnerabilityView) {
             String actual = currentKernel();
-            for (String[] k : kernelsSortedAsc()) {
+            for (String[] k : kernelsSortedDesc()) {
                 final String release = k[0];
                 String version = kernelVersionForRelease(release);
                 String[] mapped = firstModelEntryForRelease(release);
