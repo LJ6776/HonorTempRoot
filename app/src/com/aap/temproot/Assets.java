@@ -39,6 +39,11 @@ public final class Assets {
     private static final String[] FILES_BUILTIN = {
         "profile.json", "syms.txt", "LICENSE", "README.txt"
     };
+    private static final String[] FILES_43499 = {
+        "setup.sh", "ksu_loader.tmpl", "ksu_rules", "kernelsu.ko",
+        "load_ko", "magiskpolicy", "ksud", "kmsg_dumper",
+        "manifest", "LICENSE", "README.txt"
+    };
     private static final String[] FILES_HONEY125 = {
         "ko_patch", "ksu_grant", "ksu_grant.sh",
         "ksud", "root_stage.sh"
@@ -120,6 +125,18 @@ public final class Assets {
                 new File(d, "ksu-template-125.ko"));
         copy(ctx, "honeclick125/syms/" + label + ".txt",
                 new File(d, "ko_syms-125.txt"));
+        return d.getAbsolutePath();
+    }
+
+    /** Extract the CVE-2026-43499 GhostLock bundle for HONOR 90 (REA-NX9). */
+    public static String extract43499(Context ctx) throws IOException {
+        File d = binDir(ctx, "bin43499");
+        for (String n : FILES_43499) {
+            copy(ctx, "cve43499/" + n, new File(d, n));
+        }
+        File ex = new File(d, "exploits/9.0.0.211");
+        if (!ex.exists() && !ex.mkdirs()) throw new IOException("mkdir " + ex);
+        copy(ctx, "cve43499/exploits/9.0.0.211/exploit", new File(ex, "exploit"));
         return d.getAbsolutePath();
     }
 

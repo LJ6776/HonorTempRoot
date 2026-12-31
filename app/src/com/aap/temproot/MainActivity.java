@@ -217,7 +217,11 @@ public class MainActivity extends Activity {
             {"6.1.99-android14-11-g5859fbdbad8c",
                     "荣耀 GT / AMG-AN00", "实验适配", "0"},
             {"6.1.99-android14-11-gce84935796c9",
-                    "荣耀 Magic6 / BVL-AN00", "实验适配", "0"}
+                    "荣耀 Magic6 / BVL-AN00", "实验适配", "0"},
+            {"5.10.236-android12-9-00006-g71f3aedc8b92-ab14427738",
+                    "荣耀 90 / REA-NX9", "实验适配", "0"},
+            {"5.15.104-android13-8-gaca42938ab0b",
+                    "荣耀 90 GT / MAG-AN00", "需本机适配", "0"}
     };
 
     // device name, model code, verification note, kernel short build
@@ -292,17 +296,21 @@ public class MainActivity extends Activity {
             {"荣耀 X70", "MTN-AN00", "g8ad5"},
             {"荣耀 X70", "MTN-AN00", "g12ec16899c1d"},
             {"荣耀 Magic9", "MLY-AN00", "gcd85666d7884"},
-            {"荣耀 X70i", "ABR-AN00", "gfde7767f6ef6"}
+            {"荣耀 X70i", "ABR-AN00", "gfde7767f6ef6"},
+            {"荣耀 90", "REA-NX9", "g71f3aedc8b92"},
+            {"荣耀 90 GT", "MAG-AN00", "gaca42938ab0b"}
     };
     private static final String AAP_MODEL = "AAP-AN00";
     private static final String CHAIN_99491 = "cve99491";
     private static final String CHAIN_53361 = "cve53361";
     private static final String CHAIN_98260 = "cve98260";
     private static final String CHAIN_143204 = "cve143204";
+    private static final String CHAIN_43499 = "cve43499";
     private static final String CVE_DATE_99491 = "2026-11-19";
     private static final String CVE_DATE_98260 = "2026-10-06";
     private static final String CVE_DATE_53361 = "2026-07-04";
     private static final String CVE_DATE_143204 = "2026-12-28";
+    private static final String CVE_DATE_43499 = "—";
     private static final String UPDATE_REPO = "LJ6776/HonorTempRoot";
     private static final String GITHUB_URL = "https://github.com/LJ6776/HonorTempRoot";
     private static final String DEVICE_FILES_PAGE =
@@ -351,6 +359,9 @@ public class MainActivity extends Activity {
     private static final String[] KERNELS_143204 = {
             "6.12.81-android16-6-g890797cbdad4-abogki586174351-4k",
             "6.12.58-android16-6-g142ddad31e60-abogki576095858-4k"
+    };
+    private static final String[] KERNELS_43499 = {
+            "5.10.236-android12-9-00006-g71f3aedc8b92-ab14427738"
     };
     // HOneClick 2.1 Beta 2 kernels that route through the 99491 exp125 chain.
     // Each label maps to exp/<label>, lkm/<label>.ko and syms/<label>.txt.
@@ -692,7 +703,8 @@ public class MainActivity extends Activity {
         selectedChain = getSharedPreferences("temp_root", Context.MODE_PRIVATE)
                 .getString("chain", CHAIN_99491);
         if (!CHAIN_53361.equals(selectedChain) && !CHAIN_98260.equals(selectedChain)
-                && !CHAIN_143204.equals(selectedChain)) {
+                && !CHAIN_143204.equals(selectedChain)
+                && !CHAIN_43499.equals(selectedChain)) {
             selectedChain = CHAIN_99491;
         }
         loadTargetSelection();
@@ -2199,9 +2211,9 @@ public class MainActivity extends Activity {
         if (n.contains("Play")) return "Play";
         if (n.contains("畅玩")) return "畅玩";
         if (n.matches("荣耀\\s*X.*")) return "X";
+        if (n.matches("荣耀\\s*[0-9].*")) return "数字";
         if (n.contains("GT")) return "GT";
         if (n.contains("Power")) return "Power";
-        if (n.matches("荣耀\\s*[0-9].*")) return "数字";
         return "其他";
     }
 
@@ -2353,6 +2365,7 @@ public class MainActivity extends Activity {
                                 || supportsKernel(CHAIN_98260, release)
                                 || supportsKernel(CHAIN_53361, release)
                                 || supportsKernel(CHAIN_143204, release)
+                                || supportsKernel(CHAIN_43499, release)
                                 ? C_ACCENT : C_RED,
                         release, C_MUTED, "",
                         new View.OnClickListener() {
@@ -2418,9 +2431,12 @@ public class MainActivity extends Activity {
                     int[] local = loadRootStats();
                     if (local[0] > 0) stats = local;
                 }
+                String noChainText = "需本机适配".equals(status)
+                        ? tr("需用「适配手机」生成本机 profile / ko-syms",
+                                "Use Self-adapt to generate profile / ko-syms")
+                        : tr("未内置载荷", "no bundled payload");
                 String subtitle = trStatus(status) + " · "
-                        + (hasChains ? tr("支持 ", "chains ") + chains
-                        : tr("未内置载荷", "no bundled payload"))
+                        + (hasChains ? tr("支持 ", "chains ") + chains : noChainText)
                         + "\n" + tr("成功率：", "Success rate: ")
                         + ((stats != null && stats.length >= 2 && stats[0] > 0)
                         ? rateShort(stats) : "—");
@@ -2450,7 +2466,7 @@ public class MainActivity extends Activity {
         } else {
             addNote(rows, tr("当前使用：" + cveIdForChain(selectedChain),
                     "Active: " + cveIdForChain(selectedChain)));
-            final String[] chains = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204};
+            final String[] chains = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204, CHAIN_43499};
             final String expanded = vulnerabilityViewChain;
             for (int i = 0; i < chains.length; i++) {
                 final String chain = chains[i];
@@ -2465,9 +2481,12 @@ public class MainActivity extends Activity {
                 } else if (CHAIN_53361.equals(chain)) {
                     tag = tr("备用 · 公开 " + CVE_DATE_53361,
                             "Fallback · published " + CVE_DATE_53361);
-                } else {
+                } else if (CHAIN_143204.equals(chain)) {
                     tag = tr("已验证 · 荣耀 6.12.81（SukiSU Nova）/ g142",
                             "Verified · Honor 6.12.81 (SukiSU Nova) / g142");
+                } else {
+                    tag = tr("GhostLock · 荣耀 90（5.10.236）",
+                            "GhostLock · Honor 90 (5.10.236)");
                 }
                 addSelectorRow(rows, open, cveIdForChain(chain), tag,
                         C_MUTED, "", C_MUTED, open ? "▾" : "▸",
@@ -2917,6 +2936,7 @@ public class MainActivity extends Activity {
         if (supportsKernel(CHAIN_53361, release)) return CHAIN_53361;
         if (supportsKernel(CHAIN_99491, release)) return CHAIN_99491;
         if (supportsKernel(CHAIN_143204, release)) return CHAIN_143204;
+        if (supportsKernel(CHAIN_43499, release)) return CHAIN_43499;
         return null;
     }
 
@@ -2926,6 +2946,7 @@ public class MainActivity extends Activity {
         if (supportsKernel(CHAIN_98260, release)) appendChainName(sb, "98260");
         if (supportsKernel(CHAIN_53361, release)) appendChainName(sb, "53361");
         if (supportsKernel(CHAIN_143204, release)) appendChainName(sb, "143204");
+        if (supportsKernel(CHAIN_43499, release)) appendChainName(sb, "43499");
         return sb.toString();
     }
 
@@ -2937,6 +2958,7 @@ public class MainActivity extends Activity {
     private String trStatus(String status) {
         if ("已验证".equals(status)) return tr("已验证", "verified");
         if ("实验适配".equals(status)) return tr("实验适配", "experimental");
+        if ("需本机适配".equals(status)) return tr("需本机适配", "needs on-device adaptation");
         return tr(status, "not in database");
     }
 
@@ -4951,11 +4973,13 @@ public class MainActivity extends Activity {
         boolean vuln98260 = supportsKernel(CHAIN_98260, actualKernel);
         boolean vuln53361 = supportsKernel(CHAIN_53361, actualKernel);
         boolean vuln143204 = supportsKernel(CHAIN_143204, actualKernel);
-        boolean anyVuln = mainVuln || vuln98260 || vuln53361 || vuln143204;
+        boolean vuln43499 = supportsKernel(CHAIN_43499, actualKernel);
+        boolean anyVuln = mainVuln || vuln98260 || vuln53361 || vuln143204 || vuln43499;
         if (mainVuln) addVulnLine(payloadBox, "CVE-2026-99491", C_ACCENT);
         if (vuln98260) addVulnLine(payloadBox, "CVE-2026-98260", C_WARN);
         if (vuln53361) addVulnLine(payloadBox, "CVE-2026-53361", C_WARN);
         if (vuln143204) addVulnLine(payloadBox, "CVE-2026-143204", C_ACCENT);
+        if (vuln43499) addVulnLine(payloadBox, "CVE-2026-43499", C_WARN);
         if (!anyVuln) {
             addNote(payloadBox, tr("当前内核暂无已适配漏洞",
                     "No adapted vulnerability for the current kernel"));
@@ -5131,15 +5155,18 @@ public class MainActivity extends Activity {
             return;
         }
         chainList.removeAllViews();
-        final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204};
+        final String[] keys = {CHAIN_99491, CHAIN_98260, CHAIN_53361, CHAIN_143204,
+                CHAIN_43499};
         final String[] titles = {"CVE-2026-99491", "CVE-2026-98260", "CVE-2026-53361",
-                "CVE-2026-143204"};
+                "CVE-2026-143204", "CVE-2026-43499"};
         final String[] subtitles = {
                 tr("主链 · 公开 2026-11-19", "Main · published 2026-11-19"),
                 tr("备用 · 公开 2026-10-06", "Fallback · published 2026-10-06"),
                 tr("备用 · 公开 2026-07-04", "Fallback · published 2026-07-04"),
                 tr("已验证 · 荣耀 6.12.81（SukiSU Nova）/ g142 未测",
-                        "Verified · Honor 6.12.81 (SukiSU Nova) / g142 untested")
+                        "Verified · Honor 6.12.81 (SukiSU Nova) / g142 untested"),
+                tr("GhostLock · 荣耀 90（5.10.236）/ 未实机验证",
+                        "GhostLock · Honor 90 (5.10.236) / not verified here")
         };
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
@@ -5255,6 +5282,7 @@ public class MainActivity extends Activity {
         if (CHAIN_98260.equals(chain)) return "CVE-2026-98260";
         if (CHAIN_53361.equals(chain)) return "CVE-2026-53361";
         if (CHAIN_143204.equals(chain)) return "CVE-2026-143204";
+        if (CHAIN_43499.equals(chain)) return "CVE-2026-43499";
         return "CVE-2026-99491";
     }
 
@@ -5262,6 +5290,7 @@ public class MainActivity extends Activity {
         if (CHAIN_98260.equals(chain)) return CVE_DATE_98260;
         if (CHAIN_53361.equals(chain)) return CVE_DATE_53361;
         if (CHAIN_143204.equals(chain)) return CVE_DATE_143204;
+        if (CHAIN_43499.equals(chain)) return CVE_DATE_43499;
         return CVE_DATE_99491;
     }
 
@@ -5379,6 +5408,13 @@ public class MainActivity extends Activity {
                         : tr("当前内核未匹配 98260 支持的版本",
                                 "Current kernel is not supported by 98260"));
                 vulnValue.setTextColor(matched ? C_WARN : C_RED);
+            } else if (CHAIN_43499.equals(selectedChain)) {
+                vulnValue.setText(matched
+                        ? tr("CVE-2026-43499（GhostLock）",
+                                "CVE-2026-43499 (GhostLock)")
+                        : tr("当前内核未匹配 43499 支持的 5.10.236",
+                                "Current kernel is not 5.10.236 supported by 43499"));
+                vulnValue.setTextColor(matched ? C_WARN : C_RED);
             } else {
                 vulnValue.setText(matched
                         ? tr("CVE-2026-99491（KASLR 辅助 CVE-2026-98499）",
@@ -5399,6 +5435,10 @@ public class MainActivity extends Activity {
             } else if (CHAIN_98260.equals(selectedChain)) {
                 modeValue.setText(tr("timerqueue UAF → cred → LKM（实验）",
                         "timerqueue UAF → cred → LKM (experimental)"));
+                modeValue.setTextColor(C_WARN);
+            } else if (CHAIN_43499.equals(selectedChain)) {
+                modeValue.setText(tr("rtmutex UAF → cred → 自带 KernelSU LKM",
+                        "rtmutex UAF → cred → bundled KernelSU LKM"));
                 modeValue.setTextColor(C_WARN);
             } else {
                 if (honeyLabelForKernel(currentKernel()) != null) {
@@ -5442,6 +5482,12 @@ public class MainActivity extends Activity {
     }
 
     private static boolean supportsKernel(String chain, String kernel) {
+        if (CHAIN_43499.equals(chain)) {
+            for (String k : KERNELS_43499) {
+                if (k.equals(kernel)) return true;
+            }
+            return false;
+        }
         if (CHAIN_143204.equals(chain)) {
             for (String k : KERNELS_143204) {
                 if (k.equals(kernel)) return true;
@@ -5474,6 +5520,15 @@ public class MainActivity extends Activity {
                             + "g142 未实测。\n\n"
                             + "每个开机只能运行一次；失败可能触发内核 panic 或重启，需完整重启手机后再试。\n\n"
                             + "确认启用？");
+            return;
+        }
+        if (CHAIN_43499.equals(key)) {
+            confirmChain(key, "启用 CVE-2026-43499（GhostLock）",
+                    "GhostLock（CVE-2026-43499，rtmutex remove_waiter UAF）链。\n\n"
+                            + "仅支持荣耀 90（REA-NX9）5.10.236-android12-9-00006-g71f3aedc8b92；"
+                            + "GhostLock 上游已在该机型验证，但本 APP 内集成未实机验证。\n\n"
+                            + "需要 KernelSU 官方管理器；会加载 GhostLock 自带的 kernelsu.ko/ksud。"
+                            + "失败可能触发内核 panic 或重启，失败后必须完整重启手机。\n\n确认启用？");
             return;
         }
         if (CHAIN_53361.equals(key)) {
@@ -5515,7 +5570,8 @@ public class MainActivity extends Activity {
 
     private void applyChain(String key) {
         if (!CHAIN_99491.equals(key) && !CHAIN_53361.equals(key)
-                && !CHAIN_98260.equals(key) && !CHAIN_143204.equals(key)) return;
+                && !CHAIN_98260.equals(key) && !CHAIN_143204.equals(key)
+                && !CHAIN_43499.equals(key)) return;
         selectedChain = key;
         getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
                 .putString("chain", key).apply();
@@ -5523,6 +5579,9 @@ public class MainActivity extends Activity {
         if (CHAIN_143204.equals(key)) {
             setStatus("状态：CVE-2026-143204 已启用（SukiSU Nova 已验证）", "#D8B36C");
             append("[*] 漏洞链: CVE-2026-143204（已验证）\n");
+        } else if (CHAIN_43499.equals(key)) {
+            setStatus("状态：CVE-2026-43499（GhostLock）已启用", "#D8B36C");
+            append("[*] 漏洞链: CVE-2026-43499（GhostLock，荣耀 90 / 5.10.236）\n");
         } else if (CHAIN_53361.equals(key)) {
             setStatus("状态：CVE-2026-53361 备用链已启用（实验）", "#D8B36C");
             append("[*] 漏洞链: CVE-2026-53361（实验备用）\n");
@@ -5967,11 +6026,13 @@ public class MainActivity extends Activity {
         if (CHAIN_98260.equals(selectedChain)) return "98260";
         if (CHAIN_53361.equals(selectedChain)) return "53361";
         if (CHAIN_143204.equals(selectedChain)) return "143204";
+        if (CHAIN_43499.equals(selectedChain)) return "43499";
         return "99491";
     }
 
     private static String supportedKernelVersionsForChain(String chain) {
         if (CHAIN_143204.equals(chain)) return "6.12.81 / 6.12.58 (g142)";
+        if (CHAIN_43499.equals(chain)) return "5.10.236 (荣耀 90 / REA-NX9)";
         if (CHAIN_98260.equals(chain)) return "6.12.58 / 6.12.38";
         return "6.12.58";
     }
@@ -9356,10 +9417,13 @@ public class MainActivity extends Activity {
                     + "（支持 5.15 / 6.1 / 6.6 / 6.12 / 6.18 内核），生成后 99491 链会自动使用。");
             return;
         }
-        if ((CHAIN_98260.equals(selectedChain) || CHAIN_53361.equals(selectedChain))
+        if ((CHAIN_98260.equals(selectedChain) || CHAIN_53361.equals(selectedChain)
+                || CHAIN_43499.equals(selectedChain))
                 && !isKernelSuReady()) {
             String chainName = CHAIN_98260.equals(selectedChain)
-                    ? "CVE-2026-98260" : "CVE-2026-53361";
+                    ? "CVE-2026-98260"
+                    : CHAIN_43499.equals(selectedChain)
+                    ? "CVE-2026-43499" : "CVE-2026-53361";
             setStatus("状态：" + chainName + " 备用链需要 KernelSU 官方管理器", "#D88F8F");
             showDialog("备用链需要 KernelSU",
                     chainName + " 当前只支持 KernelSU 官方管理器。\n\n"
@@ -9930,6 +9994,64 @@ public class MainActivity extends Activity {
                         String su53361 = Shell.exec("su -c id 2>&1");
                         append("[*] su 检测: " + firstLine(su53361) + "\n");
                         ok = su53361.contains("uid=0");
+                        return;
+                    }
+
+                    // CVE-2026-43499: GhostLock (rtmutex UAF) for HONOR 90 (REA-NX9).
+                    if (CHAIN_43499.equals(selectedChain)) {
+                        if (!KERNELSU_PKG.equals(chosen.pkg)) {
+                            append("[-] CVE-2026-43499（GhostLock）需要 KernelSU 官方管理器\n");
+                            setStatus("状态：CVE-2026-43499 需要 KernelSU 官方管理器", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        append("[*] 使用 CVE-2026-43499 GhostLock（荣耀 90 / 5.10.236）\n");
+                        setStatus("状态：正在运行 CVE-2026-43499 GhostLock…", "#D8B36C");
+                        String src43499 = Assets.extract43499(MainActivity.this);
+                        append("[*] 43499 资源已解出\n");
+                        String bootNow = firstLine(Shell.exec(
+                                "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
+                        if (!bootNow.isEmpty()) {
+                            String mark = Shell.exec("mkdir -p " + WORK
+                                    + " && printf '%s\\n' '" + bootNow + "' > "
+                                    + WORK + "/exp.bootid 2>&1");
+                            if (mark.contains("Permission denied") || mark.contains("__ERR__")) {
+                                append(mark);
+                                setStatus("状态：写入本次开机标记失败", "#D88F8F");
+                                handled = true;
+                                return;
+                            }
+                        }
+                        String cmd43499 = "rm -rf /data/local/tmp/cve43499"
+                                + " && mkdir -p /data/local/tmp/cve43499"
+                                + " && cp -r '" + src43499 + "'/. /data/local/tmp/cve43499/"
+                                + " && chmod 755 /data/local/tmp/cve43499/setup.sh"
+                                + " /data/local/tmp/cve43499/exploits/9.0.0.211/exploit"
+                                + " /data/local/tmp/cve43499/load_ko"
+                                + " /data/local/tmp/cve43499/magiskpolicy"
+                                + " /data/local/tmp/cve43499/ksud"
+                                + " /data/local/tmp/cve43499/kmsg_dumper"
+                                + " && echo __43499_DEPLOY_OK__";
+                        String cmd43499Out = Shell.exec(cmd43499, 90000L);
+                        if (!cmd43499Out.contains("__43499_DEPLOY_OK__")) {
+                            append(cmd43499Out);
+                            setStatus("状态：43499 资源部署失败", "#D88F8F");
+                            handled = true;
+                            return;
+                        }
+                        append("[*] 执行 CVE-2026-43499 GhostLock…\n");
+                        setStatus("状态：正在提权，正在运行 CVE-2026-43499…", "#D8B36C");
+                        ui.post(new Runnable() {
+                            public void run() { showExecDialog(); }
+                        });
+                        attempted = true;
+                        String out43499 = execWithProgress(
+                                "cd /data/local/tmp/cve43499 && sh setup.sh 2>&1");
+                        append(out43499);
+                        setExecStage(4);
+                        String su43499 = Shell.exec("su -c id 2>&1");
+                        append("[*] su 检测: " + firstLine(su43499) + "\n");
+                        ok = su43499.contains("uid=0");
                         return;
                     }
 
