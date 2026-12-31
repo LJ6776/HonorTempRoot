@@ -958,6 +958,30 @@ public class MainActivity extends Activity {
         return dash > 0 ? release.substring(0, dash) : release;
     }
 
+    private static int compareKernelVersionDesc(String a, String b) {
+        String va = kernelVersionForRelease(a), vb = kernelVersionForRelease(b);
+        String[] pa = va.split("\\."), pb = vb.split("\\.");
+        int n = Math.max(pa.length, pb.length);
+        for (int i = 0; i < n; i++) {
+            int ia = 0, ib = 0;
+            try { if (i < pa.length) ia = Integer.parseInt(pa[i]); } catch (Throwable ignored) {}
+            try { if (i < pb.length) ib = Integer.parseInt(pb[i]); } catch (Throwable ignored) {}
+            if (ia != ib) return ia > ib ? -1 : 1;
+        }
+        return vb.compareTo(va);
+    }
+
+    private static List<String[]> kernelsSortedDesc() {
+        List<String[]> list = new ArrayList<>();
+        for (String[] k : KERNELS) list.add(k);
+        java.util.Collections.sort(list, new java.util.Comparator<String[]>() {
+            public int compare(String[] x, String[] y) {
+                return compareKernelVersionDesc(x[0], y[0]);
+            }
+        });
+        return list;
+    }
+
     private void loadTargetSelection() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         String savedName = sp.getString("target_model_name", null);
@@ -2256,7 +2280,7 @@ public class MainActivity extends Activity {
             }
         } else if (!vulnerabilityView) {
             String actual = currentKernel();
-            for (String[] k : KERNELS) {
+            for (String[] k : kernelsSortedDesc()) {
                 final String release = k[0];
                 String version = kernelVersionForRelease(release);
                 String[] mapped = firstModelEntryForRelease(release);
@@ -2333,7 +2357,7 @@ public class MainActivity extends Activity {
                         });
                 if (!open) continue;
                 int supported = 0;
-                for (String[] k : KERNELS) {
+                for (String[] k : kernelsSortedDesc()) {
                     if (!supportsKernel(chain, k[0])) continue;
                     addVulnerabilityKernelRow(rows, k[0]);
                     supported++;
@@ -2404,28 +2428,31 @@ public class MainActivity extends Activity {
     }
 
     private void showKernelChooser(final String modelName) {
-        final List<String> shorts = new ArrayList<>();
-        final List<String> releases = new ArrayList<>();
+        final List<String[]> pairs = new ArrayList<>();
         for (String[] r : MODEL_VERSIONS) {
             if (!r[0].equals(modelName)) continue;
-            shorts.add(r[2]);
-            releases.add(kernelReleaseForShort(r[2]));
+            pairs.add(new String[]{r[2], kernelReleaseForShort(r[2])});
         }
+        java.util.Collections.sort(pairs, new java.util.Comparator<String[]>() {
+            public int compare(String[] x, String[] y) {
+                return compareKernelVersionDesc(x[1], y[1]);
+            }
+        });
         final Dialog[] holder = new Dialog[1];
         LinearLayout rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         rows.setPadding(p, dp(4), p, dp(8));
         String actual = currentKernel();
-        for (int i = 0; i < shorts.size(); i++) {
-            final String shortCode = shorts.get(i);
-            String release = releases.get(i);
+        for (int i = 0; i < pairs.size(); i++) {
+            final String shortCode = pairs.get(i)[0];
+            String release = pairs.get(i)[1];
             String status = kernelStatus(release);
             String chains = chainListForKernel(release);
             String version = kernelVersionForRelease(release);
             int sameVersion = 0;
-            for (String other : releases) {
-                if (kernelVersionForRelease(other).equals(version)) sameVersion++;
+            for (String[] p2 : pairs) {
+                if (kernelVersionForRelease(p2[1]).equals(version)) sameVersion++;
             }
             String rowTitle = sameVersion > 1 ? version + " · " + shortCode : version;
             boolean selected = shortCode.equals(targetKernelShort)
@@ -5046,7 +5073,7 @@ public class MainActivity extends Activity {
         if (chainKernelList == null) return;
         chainKernelList.removeAllViews();
         List<TextView> chips = new ArrayList<>();
-        for (String[] k : KERNELS) {
+        for (String[] k : kernelsSortedDesc()) {
             String release = k[0];
             if (!supportsKernel(selectedChain, release)) continue;
             String label = kernelVersionForRelease(release);

@@ -1,6 +1,6 @@
 {
-  "version": "2.91",
-  "tag": "v2.91",
-  "name": "HonorTempRoot v2.91",
-  "note": "去掉 CVE-2026-143204 的“实验/尚未打通”字样并标为已验证；修复启动时系统状态误报“当前内核未匹配内置载荷”（改为按 preferredChainForKernel 判断，HOneClick 等内核也识别）"
+  "version": "2.92",
+  "tag": "v2.92",
+  "name": "HonorTempRoot v2.92",
+  "note": "内核列表（内核列表页、机型内核列表、按漏洞查看支持内核、当前链内核 chips）按内核版本从大到小排序（如 6.12.81 在 6.12.58 上）；包含 v2.91 去实验文案 + 修复启动状态误报"
 }
