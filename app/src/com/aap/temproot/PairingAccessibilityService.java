@@ -336,7 +336,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
         if (now - lastScanElapsed < 600) return;
         lastScanElapsed = now;
-        if (LocalAdb.isConnected()) {
+        boolean forceToggle = sp.getBoolean("connect_force_toggle", false);
+        if (LocalAdb.isConnected() && !forceToggle) {
             // The APP already connected on its own (mDNS / saved port / 5555);
             // nothing left for the accessibility service to read or toggle.
             sp.edit().putBoolean("connect_port_auto_armed", false).apply();
@@ -369,13 +370,19 @@ public final class PairingAccessibilityService extends AccessibilityService {
         // Auto/manual "already paired" flow: explicitly cycle the Wireless
         // debugging switch OFF -> ON so the connection port appears in the
         // page, then connect. Do not toggle while an ADB session is active.
-        if (sp.getBoolean("connect_force_toggle", false) && settingsWindow
-                && text != null && !LocalAdb.isConnected()) {
+        if (forceToggle && settingsWindow && text != null) {
+            if (LocalAdb.isConnected()) {
+                // Explicit auto/manual pair request: drop the old session so the
+                // switch cycle can reveal the new port, then reconnect.
+                try { LocalAdb.disconnect(); } catch (Throwable ignored) {}
+            }
             AccessibilityNodeInfo rootF = getRootInActiveWindow();
             if (rootF != null) {
                 if (confirmWirelessDebuggingDialog(rootF, text)) return;
                 boolean wdPageF = text.contains("IP 地址和端口")
                         || text.contains("IP address")
+                        || text.contains("使用配对码配对设备")
+                        || text.contains("Pair device with pairing code")
                         || text.contains("已配对的设备")
                         || text.contains("Paired devices");
                 if (!wdPageF) {

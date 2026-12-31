@@ -6546,6 +6546,19 @@ public class MainActivity extends Activity {
                         + "Wireless debugging page. Pairing finds the connection port automatically; "
                         + "the already-paired mode connects with the port you enter."),
                 C_MUTED);
+        Button autoWd = makeButton(tr(
+                "自动关开无线调试，显示 IP / 端口",
+                "Cycle wireless debugging to show IP / port"), C_BTN, C_TEXT);
+        autoWd.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                startPairedReconnect(true);
+            }
+        });
+        LinearLayout.LayoutParams autoWdLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        autoWdLp.bottomMargin = dp(6);
+        content.addView(autoWd, autoWdLp);
         String savedHost = sp.getString("adb_host", "");
         if (savedHost.isEmpty()) {
             String ip = currentWifiIPv4();
@@ -8255,7 +8268,13 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     public void onClick(View v) {
                         if (holder[0] != null) holder[0].dismiss();
-                        startOneClickPairing();
+                        if (hasSavedWirelessPairing(getSharedPreferences(
+                                "temp_root", Context.MODE_PRIVATE))
+                                || LocalAdb.isConnected()) {
+                            startPairedReconnect(true);
+                        } else {
+                            startOneClickPairing();
+                        }
                     }
                 });
         addSelectorRow(content, false,
@@ -8267,7 +8286,7 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     public void onClick(View v) {
                         if (holder[0] != null) holder[0].dismiss();
-                        startPairedReconnect();
+                        startPairedReconnect(true);
                     }
                 });
         addSelectorRow(content, false,
@@ -8308,17 +8327,34 @@ public class MainActivity extends Activity {
     /** Already-paired reconnect: skip pairing code, open Wireless debugging and
      *  let the accessibility service cycle the switch once to reveal the port. */
     private void startPairedReconnect() {
+        startPairedReconnect(false);
+    }
+
+    private void startPairedReconnect(boolean forceRefresh) {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        if (Shell.isAdb() && LocalAdb.isConnected()) {
+        if (Shell.isAdb() && LocalAdb.isConnected() && !forceRefresh) {
             append("[*] 无线调试已连接，无需重复配对\n");
             setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
             return;
         }
         if (!isPairingA11yBound()) {
-            append("[!] 已配对记录存在，但无障碍服务「无线调试一键配对」未开启，无法自动开关无线调试\n");
-            append("[*] 先改用自动发现连接端口；如需开关取端口请开启无障碍后重试\n");
-            beginConnectDiscovery();
+            append("[!] 自动关闭/打开无线调试开关需要无障碍服务「无线调试一键配对」，当前未开启\n");
+            append("[!] 正在打开无障碍设置；开启后返回 APP 会自动继续（受限设置需先允许受限设置）\n");
+            sp.edit().putBoolean("pair_auto_enable_pending", true).apply();
+            setStatus("状态：请开启无障碍服务「无线调试一键配对」", "#D8B36C");
+            Toast.makeText(this,
+                    "请开启无障碍服务「无线调试一键配对」，返回后自动继续",
+                    Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Throwable t) {
+                append("[-] 无法打开无障碍设置: " + t + "\n");
+            }
             return;
+        }
+        if (Shell.isAdb() && LocalAdb.isConnected() && forceRefresh) {
+            append("[*] 按要求先断开当前连接，自动关闭→打开无线调试开关刷新端口后再重连\n");
+            try { LocalAdb.disconnect(); } catch (Throwable ignored) {}
         }
         stopPairDiscovery();
         String pairedIp = sp.getString("adb_host", "");
