@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v3.14 (206)`
+当前版本：`v3.15 (207)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -77,6 +77,7 @@
 - **荣耀 90 / 90 GT**：荣耀 90（REA-NX9，5.10.236-g71f3aedc8b92）接入第 5 条链 **CVE-2026-43499（GhostLock，rtmutex remove_waiter UAF）**，内置 GhostLock 的 exploit_static / kernelsu.ko / ksud 等（来源 cyrrp/honor90-ghostlock，上游已在 REA-NX9 验证；APP 内集成未实机验证），仅支持 KernelSU 官方管理器；荣耀 90 GT（MAG-AN00，5.15.104-gaca42938ab0b）已加入机型/内核条目，标注“需本机适配”（用「适配手机」生成 5.15 的 profile/ko-syms 后走 99491 链）。
 - 无线调试：配对成功后无障碍服务会自动关闭配对弹窗；页面没有连接端口时会自动开关一次无线调试（最多 3 次）并确认“允许无线调试”提示后读取端口。**已有配对记录时**，点「一键配对」或「连接无线调试 → 用已配对记录连接」会跳过配对码，直接打开无线调试页：IP 未变时只读取/开关取端口，IP 变化时会重新获取无线调试页/当前 Wi-Fi 的 IP 并更新后再取端口（需已开启无障碍服务）。需要重新配对时仍可用通知栏输入配对码或手动填写 IP/端口/配对码。
 - USB 调试电脑版已更新：支持 5 条链 **99491 / 98260 / 53361 / 143204 / 43499**，脚本会先识别设备/内核，再按当前内核只显示可用的漏洞链，并支持已安装管理器菜单；适配机型覆盖 6.12.58(g142/g3a7ac)、6.12.38(gfde)、6.12.81(g890797)、5.10.236(g71，荣耀90)；143204 与 43499 已打包进电脑端 ZIP。
+- 荣耀 90 GT（gd1cdcc）143204 改用研究验证的优化载荷 `pwn_stage_c24t2`（scan_total=1、combo {2,3,4,7}、timing {0,2000}）并加 `REBIRTH_DELAYS=48 REBIRTH_SCAN_PASSES=128`，减少无效扫描/尝试；只对 gd1cdcc 使用，其他机型仍用通用 pwn_stage。
 - 修复 APP 无法真正启动 pwn_stage：不再用 `&` 后台启动（ADB stream 关闭会杀掉子进程），改为独立线程保持 ADB Shell 通道在前台运行 pwn；用本机 Shell 读取 pwn_auto.log 监控（不再依赖易掉线的无线 ADB）；PWN_SUCCESS 后 kallsyms/ko_patch/insmod/root_stage 全部走本地 root socket。
 - 修复 90 GT 误报“pwn_stage 仍在运行”：pidof 结果再用 /proc/<pid>/comm 确认进程名，只有确实叫 pwn_stage 才拦截，避免 pidof 误报导致 5 分钟后无法继续提权。
 - 修复 90 GT 提权重试误报“已有 pwn_stage 在运行”：检测到已有 pwn 任务时不再先删除 pwn_auto.log，也不再启动第二个，只提示“任务仍在运行，请等待；超时/失败后完整重启”，避免抹掉正在跑的任务日志；提权/倒计时期间保持屏幕常亮并提示等待。

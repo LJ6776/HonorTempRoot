@@ -1,6 +1,6 @@
 {
-  "version": "3.14",
-  "tag": "v3.14",
-  "name": "HonorTempRoot v3.14",
-  "note": "修复 APP 后台启动 pwn_stage 被 ADB stream 关闭杀掉：改为独立线程保持 ADB Shell 通道在前台运行 pwn（umask 000），用本机 Shell 读日志监控，不再用 ADB 读日志/pidof；PWN_SUCCESS 后所有 root 初始化都走本地 root socket；firstLine 自动忽略 __EXIT__ 包装标记；保留 v3.13/v3.12/v3.11 修复。"
+  "version": "3.15",
+  "tag": "v3.15",
+  "name": "HonorTempRoot v3.15",
+  "note": "荣耀 90 GT（gd1cdcc）143204 改用研究验证的优化载荷 pwn_stage_c24t2（scan_total=1, combo {2,3,4,7}, timing {0,2000}）并设置 REBIRTH_DELAYS=48 REBIRTH_SCAN_PASSES=128；修复后台 pwn 被 ADB 流关闭杀掉（前台保持流）与本地监控/本地 root socket；保留 v3.14 修复。"
 }
