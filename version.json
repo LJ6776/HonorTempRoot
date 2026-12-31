@@ -1,6 +1,6 @@
 {
-  "version": "3.05",
-  "tag": "v3.05",
-  "name": "HonorTempRoot v3.05",
-  "note": "管理器更新与同步：管理器按包名识别并刷新版本，管理器选择器新增“管理器更新/已安装版本同步”，可更新内置 APK 或打开官方更新页；143204（含 90 GT）与 HOneClick125 优先从已安装管理器提取 ksud，LKO UAPI 按 ksud --version 动态读取，失败回退内置；保留 v3.04 的适配提取修复。"
+  "version": "3.06",
+  "tag": "v3.06",
+  "name": "HonorTempRoot v3.06",
+  "note": "成功率改为仓库汇总：不再显示本机成功率；临时 root 成功后自动把尝试/成功增量直接合并更新到 community/stats/root-rate.json（GitHub/Gitee，SHA 更新，失败下次成功重试）；APP 读取仓库文件显示“仓库成功率”，无数据时显示 —；保留 v3.05 管理器更新同步。"
 }

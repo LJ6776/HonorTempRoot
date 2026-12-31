@@ -620,6 +620,10 @@ public class MainActivity extends Activity {
     private String targetKernelRelease = REL;
     private static String generatedAdaptKernel = "";
     private static String generatedAdaptDir = "";
+    private final java.util.Map<String, int[]> repoRootRate =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private boolean repoRateFetching;
+    private long repoRateLastFetch;
     private static String bootSlotSuffixCache;
     private LinearLayout managerList, channelList, chainList;
     private String vulnerabilityViewChain = null;
@@ -842,6 +846,7 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (!managers.isEmpty()) refreshInstalledManagers();
+        refreshRemoteRootRate();
         a11yReopenCount = 0;
         lastA11yReopenElapsed = SystemClock.elapsedRealtime();
         syncA11yLogs();
@@ -2056,12 +2061,8 @@ public class MainActivity extends Activity {
     }
 
     private int[] loadRootStats() {
-        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
-        String key = rootStatsKey();
-        return new int[]{
-                sp.getInt("root_attempts_" + key, 0),
-                sp.getInt("root_successes_" + key, 0)
-        };
+        int[] stats = repoRootRate.get(Build.MODEL + "|" + currentKernel());
+        return stats == null ? new int[]{0, 0} : stats;
     }
 
     private void recordRootAttempt(boolean success) {
@@ -2073,6 +2074,244 @@ public class MainActivity extends Activity {
                 .putInt("root_attempts_" + key, attempts)
                 .putInt("root_successes_" + key, successes)
                 .apply();
+    }
+
+    private void refreshRemoteRootRate() {
+        long now = SystemClock.elapsedRealtime();
+        if (repoRateFetching || now - repoRateLastFetch < 60000L) return;
+        repoRateFetching = true;
+        repoRateLastFetch = now;
+        new Thread(new Runnable() {
+            public void run() {
+                String[] urls = {
+                        "https://raw.githubusercontent.com/" + UploadTokens.GITHUB_REPO
+                                + "/main/community/stats/root-rate.json",
+                        "https://gitee.com/" + UploadTokens.GITEE_REPO
+                                + "/raw/main/community/stats/root-rate.json"
+                };
+                for (String url : urls) {
+                    try {
+                        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                        c.setConnectTimeout(15000);
+                        c.setReadTimeout(20000);
+                        int code = c.getResponseCode();
+                        if (code == 200) {
+                            BufferedReader br = new BufferedReader(new InputStreamReader(
+                                    c.getInputStream(), StandardCharsets.UTF_8));
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line).append('\n');
+                            br.close();
+                            c.disconnect();
+                            org.json.JSONObject obj = new org.json.JSONObject(sb.toString());
+                            java.util.Iterator<String> it = obj.keys();
+                            while (it.hasNext()) {
+                                String k = it.next();
+                                org.json.JSONObject v = obj.optJSONObject(k);
+                                if (v == null) continue;
+                                int a = v.optInt("attempts", 0);
+                                int sc = v.optInt("successes", 0);
+                                if (a > 0) repoRootRate.put(k, new int[]{a, sc});
+                            }
+                            break;
+                        }
+                        c.disconnect();
+                    } catch (Throwable ignored) {}
+                }
+                repoRateFetching = false;
+                ui.post(new Runnable() {
+                    public void run() { refreshRootStatsCard(); }
+                });
+            }
+        }).start();
+    }
+
+    private void uploadRootStatsAsync(final String chain, final String managerPkg) {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+                    String key = rootStatsKey();
+                    int attempts = sp.getInt("root_attempts_" + key, 0);
+                    int successes = sp.getInt("root_successes_" + key, 0);
+                    int upA = sp.getInt("root_upload_attempts_" + key, 0);
+                    int upS = sp.getInt("root_upload_successes_" + key, 0);
+                    int da = attempts - upA;
+                    int ds = successes - upS;
+                    if (da <= 0 || ds <= 0) return;
+                    String ghTok = UploadTokens.GITHUB_TOKEN == null
+                            ? "" : UploadTokens.GITHUB_TOKEN.trim();
+                    String gyTok = UploadTokens.GITEE_TOKEN == null
+                            ? "" : UploadTokens.GITEE_TOKEN.trim();
+                    final String ghRes = ghTok.isEmpty() ? "no-token"
+                            : updateRootRateGitHub(ghTok, da, ds);
+                    final String gyRes = gyTok.isEmpty() ? "no-token"
+                            : updateRootRateGitee(gyTok, da, ds);
+                    boolean anyOk = "OK".equals(ghRes) || "OK".equals(gyRes);
+                    if (anyOk) {
+                        sp.edit()
+                                .putInt("root_upload_attempts_" + key, upA + da)
+                                .putInt("root_upload_successes_" + key, upS + ds)
+                                .apply();
+                    }
+                    append("[*] 成功率统计" + (anyOk ? "已自动上传" : "上传失败")
+                            + "（+" + da + " 次尝试 / +" + ds + " 成功，"
+                            + "GitHub=" + ghRes + "，Gitee=" + gyRes + "）\n");
+                    if (anyOk) {
+                        ui.postDelayed(new Runnable() {
+                            public void run() {
+                                repoRateLastFetch = 0;
+                                refreshRemoteRootRate();
+                            }
+                        }, 8000L);
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }).start();
+    }
+
+    private static void mergeRootRate(org.json.JSONObject obj, String key, int da, int ds) {
+        try {
+            org.json.JSONObject e = obj.optJSONObject(key);
+            int a = e == null ? 0 : e.optInt("attempts", 0);
+            int sc = e == null ? 0 : e.optInt("successes", 0);
+            a += da;
+            sc += ds;
+            org.json.JSONObject n = new org.json.JSONObject();
+            n.put("attempts", a);
+            n.put("successes", sc);
+            n.put("rate", a > 0 ? Math.round(sc * 100f / a) : 0);
+            obj.put(key, n);
+        } catch (Throwable ignored) {}
+    }
+
+    private String updateRootRateGitHub(String token, int da, int ds) {
+        String api = "https://api.github.com/repos/" + UploadTokens.GITHUB_REPO
+                + "/contents/community/stats/root-rate.json";
+        for (int attempt = 0; attempt < 4; attempt++) {
+            HttpURLConnection g = null;
+            try {
+                g = (HttpURLConnection) new URL(api + "?ref=main").openConnection();
+                g.setConnectTimeout(20000);
+                g.setReadTimeout(30000);
+                g.setRequestProperty("Authorization", "Bearer " + token);
+                g.setRequestProperty("Accept", "application/vnd.github+json");
+                int gc = g.getResponseCode();
+                String sha = "";
+                org.json.JSONObject obj = new org.json.JSONObject();
+                if (gc == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(
+                            g.getInputStream(), StandardCharsets.UTF_8));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line).append('\n');
+                    br.close();
+                    org.json.JSONObject r = new org.json.JSONObject(sb.toString());
+                    sha = r.optString("sha", "");
+                    String content = r.optString("content", "").replaceAll("\\s+", "");
+                    if (!content.isEmpty()) {
+                        byte[] raw = Base64.decode(content, Base64.DEFAULT);
+                        obj = new org.json.JSONObject(new String(raw, StandardCharsets.UTF_8));
+                    }
+                } else if (gc != 404) {
+                    g.disconnect();
+                    return "HTTP " + gc;
+                }
+                g.disconnect();
+                g = null;
+                mergeRootRate(obj, Build.MODEL + "|" + currentKernel(), da, ds);
+                String content = Base64.encodeToString(
+                        obj.toString(2).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                String payload = "{\"message\":\"stats: update root-rate.json\","
+                        + "\"content\":\"" + content + "\",\"branch\":\"main\""
+                        + (sha.isEmpty() ? "" : ",\"sha\":\"" + sha + "\"") + "}";
+                HttpURLConnection p = (HttpURLConnection) new URL(api).openConnection();
+                p.setRequestMethod("PUT");
+                p.setConnectTimeout(20000);
+                p.setReadTimeout(60000);
+                p.setDoOutput(true);
+                p.setRequestProperty("Authorization", "Bearer " + token);
+                p.setRequestProperty("Accept", "application/vnd.github+json");
+                p.setRequestProperty("Content-Type", "application/json");
+                OutputStream os = p.getOutputStream();
+                os.write(payload.getBytes(StandardCharsets.UTF_8));
+                os.close();
+                int code = p.getResponseCode();
+                if (code == 200 || code == 201) { p.disconnect(); return "OK"; }
+                String err = readHttpError(p);
+                p.disconnect();
+                if (code != 409 && code != 422) return "HTTP " + code + " " + err;
+            } catch (Throwable t) {
+                if (g != null) { try { g.disconnect(); } catch (Throwable ignored) {} }
+                return "failed: " + t;
+            }
+        }
+        return "conflict";
+    }
+
+    private String updateRootRateGitee(String token, int da, int ds) {
+        String api = "https://gitee.com/api/v5/repos/" + UploadTokens.GITEE_REPO
+                + "/contents/community/stats/root-rate.json";
+        String encTok;
+        try { encTok = java.net.URLEncoder.encode(token, "UTF-8"); }
+        catch (Throwable t) { return "failed: " + t; }
+        for (int attempt = 0; attempt < 4; attempt++) {
+            HttpURLConnection g = null;
+            try {
+                g = (HttpURLConnection) new URL(api + "?access_token=" + encTok).openConnection();
+                g.setConnectTimeout(20000);
+                g.setReadTimeout(30000);
+                int gc = g.getResponseCode();
+                String sha = "";
+                org.json.JSONObject obj = new org.json.JSONObject();
+                if (gc == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(
+                            g.getInputStream(), StandardCharsets.UTF_8));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line).append('\n');
+                    br.close();
+                    org.json.JSONObject r = new org.json.JSONObject(sb.toString());
+                    sha = r.optString("sha", "");
+                    String content = r.optString("content", "").replaceAll("\\s+", "");
+                    if (!content.isEmpty()) {
+                        byte[] raw = Base64.decode(content, Base64.DEFAULT);
+                        obj = new org.json.JSONObject(new String(raw, StandardCharsets.UTF_8));
+                    }
+                } else if (gc != 404) {
+                    g.disconnect();
+                    return "HTTP " + gc;
+                }
+                g.disconnect();
+                g = null;
+                mergeRootRate(obj, Build.MODEL + "|" + currentKernel(), da, ds);
+                String content = Base64.encodeToString(
+                        obj.toString(2).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                String body = "access_token=" + encTok
+                        + "&content=" + java.net.URLEncoder.encode(content, "UTF-8")
+                        + "&message=" + java.net.URLEncoder.encode(
+                                "stats: update root-rate.json", "UTF-8")
+                        + (sha.isEmpty() ? "" : "&sha=" + java.net.URLEncoder.encode(sha, "UTF-8"));
+                HttpURLConnection p = (HttpURLConnection) new URL(api).openConnection();
+                p.setRequestMethod(sha.isEmpty() ? "POST" : "PUT");
+                p.setConnectTimeout(20000);
+                p.setReadTimeout(60000);
+                p.setDoOutput(true);
+                p.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                OutputStream os = p.getOutputStream();
+                os.write(body.getBytes(StandardCharsets.UTF_8));
+                os.close();
+                int code = p.getResponseCode();
+                if (code == 200 || code == 201) { p.disconnect(); return "OK"; }
+                String err = readHttpError(p);
+                p.disconnect();
+                if (code != 409 && code != 422) return "HTTP " + code + " " + err;
+            } catch (Throwable t) {
+                if (g != null) { try { g.disconnect(); } catch (Throwable ignored) {} }
+                return "failed: " + t;
+            }
+        }
+        return "conflict";
     }
 
     private static String rateShort(int[] stats) {
@@ -2090,12 +2329,13 @@ public class MainActivity extends Activity {
     private void refreshQuickRate() {
         if (quickModelRate == null) return;
         int[] stats = localStatsForTarget();
-        int rate = 0;
         if (stats != null && stats.length >= 2 && stats[0] > 0) {
-            rate = Math.round(stats[1] * 100f / stats[0]);
+            quickModelRate.setText(tr(
+                    "仓库成功率：" + Math.round(stats[1] * 100f / stats[0]) + "%",
+                    "Repo success rate: " + Math.round(stats[1] * 100f / stats[0]) + "%"));
+        } else {
+            quickModelRate.setText(tr("仓库成功率：—", "Repo success rate: —"));
         }
-        quickModelRate.setText(tr("成功率：" + rate + "%",
-                "Success rate: " + rate + "%"));
         equalizeQuickCards();
     }
 
@@ -2450,7 +2690,7 @@ public class MainActivity extends Activity {
                         int[] local = loadRootStats();
                         if (local[0] > 0) stats = local;
                     }
-                    modelSubtitle += "\n" + tr("成功率：", "Success rate: ")
+                    modelSubtitle += "\n" + tr("仓库成功率：", "Repo success rate: ")
                             + ((stats != null && stats.length >= 2 && stats[0] > 0)
                             ? rateShort(stats) : "—");
                     addSelectorRow(rows, selected, name, modelSubtitle,
@@ -2487,7 +2727,7 @@ public class MainActivity extends Activity {
                         : tr("未内置载荷", "no bundled payload");
                 String subtitle = trStatus(status) + " · "
                         + (hasChains ? tr("支持 ", "chains ") + chains : noChainText)
-                        + "\n" + tr("成功率：", "Success rate: ")
+                        + "\n" + tr("仓库成功率：", "Repo success rate: ")
                         + ((stats != null && stats.length >= 2 && stats[0] > 0)
                         ? rateShort(stats) : "—");
                 String badge = selected && currentDevice ? tr("当前", "Current")
@@ -2659,7 +2899,7 @@ public class MainActivity extends Activity {
                 int[] local = loadRootStats();
                 if (local[0] > 0) stats = local;
             }
-            subtitle += "\n" + tr("成功率：", "Success rate: ")
+            subtitle += "\n" + tr("仓库成功率：", "Repo success rate: ")
                     + ((stats != null && stats.length >= 2 && stats[0] > 0)
                     ? rateShort(stats) : "—");
             String badge;
@@ -10936,6 +11176,10 @@ public class MainActivity extends Activity {
                             runBtn.setEnabled(true);
                             if (wasAttempted && !wasAlready) {
                                 recordRootAttempt(success);
+                                if (success) {
+                                    uploadRootStatsAsync(selectedChain,
+                                            chosen == null ? "" : chosen.pkg);
+                                }
                             }
                             refreshRootStatsCard();
                             if (success) {
