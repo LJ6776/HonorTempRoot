@@ -7422,12 +7422,17 @@ public class MainActivity extends Activity {
                         "Close this window, then use “2. Copy Windows command” or "
                                 + "“Copy Linux/macOS command” on the main screen."));
         addCallout(content, tr(
-                "命令会自动从手机拉取电脑端提权包，完成当前所选漏洞链的提权。"
+                "命令会自动从手机拉取电脑端提权包。脚本会先识别机型/内核，"
+                        + "只允许选择当前内核支持的漏洞链（99491 / 98260 / 53361 / 143204 / 43499）；"
+                        + "不带参数运行时还会显示当前内核支持的漏洞链与已安装管理器菜单。"
                         + "要求：电脑已安装 adb、手机已安装所选管理器；"
                         + "同一开机周期只能执行一次；开机超过 15 分钟需要重启；"
                         + "失败后也请重启并等待 5 分钟。",
-                "The command pulls the PC package from the phone and runs the selected "
-                        + "exploit chain. Requirements: adb on the PC and the selected manager "
+                "The command pulls the PC package from the phone. The script detects the "
+                        + "model/kernel first and only allows a chain supported by this kernel "
+                        + "(99491/98260/53361/143204/43499); with no arguments it also shows "
+                        + "the supported chains and installed-manager menu. Requirements: "
+                        + "adb on the PC and the selected manager "
                         + "on the phone. Only one attempt per boot; reboot if uptime exceeds "
                         + "15 minutes; after failure reboot and wait 5 minutes."),
                 C_WARN);
@@ -7456,10 +7461,11 @@ public class MainActivity extends Activity {
                             + "\n\n" + tr("当前设备内核：", "Current kernel: ") + currentKernel());
             return;
         }
-        if (!CHAIN_99491.equals(selectedChain) && !isKernelSuReady()) {
+        if ((CHAIN_98260.equals(selectedChain) || CHAIN_53361.equals(selectedChain)
+                || CHAIN_43499.equals(selectedChain)) && !isKernelSuReady()) {
             String chainName = cveIdForChain(selectedChain);
-            setStatus("状态：" + chainName + " 备用链需要 KernelSU 官方管理器", "#D88F8F");
-            showMessageCard("USB", tr("备用链需要 KernelSU", "KernelSU required"),
+            setStatus("状态：" + chainName + " 需要 KernelSU 官方管理器", "#D88F8F");
+            showMessageCard("USB", tr("此漏洞链需要 KernelSU", "KernelSU required"),
                     chainName + " " + tr("当前只支持 KernelSU 官方管理器。", 
                     "requires official KernelSU.") + "\n\n"
                             + tr("请先在「临时 root 管理工具」里选择 KernelSU。",

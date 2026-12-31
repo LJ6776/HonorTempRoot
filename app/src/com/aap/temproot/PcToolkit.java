@@ -39,6 +39,16 @@ final class PcToolkit {
             "hb-manager.ko", "ko_patch", "ksud-cleanroom",
             "syms_kernel.txt", "run_53361.sh"
     };
+    private static final String[] FILES_143204 = {
+            "uar", "profile-aap-6.12.81.json", "profile-g142-6.12.58.json",
+            "ksyms_raw-aap-6.12.81.txt", "ksyms_raw-g142-6.12.58.txt",
+            "LICENSE", "NOTICE"
+    };
+    private static final String[] FILES_43499 = {
+            "setup.sh", "ksu_loader.tmpl", "ksu_rules", "kernelsu.ko",
+            "load_ko", "magiskpolicy", "ksud", "kmsg_dumper",
+            "manifest", "LICENSE", "README.txt"
+    };
 
     static File buildZip(Context ctx) throws IOException {
         File dir = ctx.getExternalFilesDir(null);
@@ -64,6 +74,16 @@ final class PcToolkit {
                 addAsset(zos, am, "cve53361/" + name,
                         TOP_DIR + "/payload/cve53361/" + name);
             }
+            for (String name : FILES_143204) {
+                addAsset(zos, am, "cve143204/" + name,
+                        TOP_DIR + "/payload/cve143204/" + name);
+            }
+            for (String name : FILES_43499) {
+                addAsset(zos, am, "cve43499/" + name,
+                        TOP_DIR + "/payload/cve43499/" + name);
+            }
+            addAsset(zos, am, "cve43499/exploits/9.0.0.211/exploit",
+                    TOP_DIR + "/payload/cve43499/exploits/9.0.0.211/exploit");
             zos.finish();
         } finally {
             if (zos != null) {
