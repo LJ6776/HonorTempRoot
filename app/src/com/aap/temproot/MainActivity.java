@@ -4988,8 +4988,8 @@ public class MainActivity extends Activity {
                 tr("主链 · 公开 2026-11-19", "Main · published 2026-11-19"),
                 tr("备用 · 公开 2026-10-06", "Fallback · published 2026-10-06"),
                 tr("备用 · 公开 2026-07-04", "Fallback · published 2026-07-04"),
-                tr("实验 · 荣耀 6.12.81 已到 uid=0（收尾验证中）/ g142 未测",
-                        "Experimental · Honor 6.12.81 reached uid=0 (tail under test) / g142 untested")
+                tr("实验 · 荣耀 6.12.81 已验证（SukiSU Nova）/ g142 未测",
+                        "Experimental · Honor 6.12.81 verified (SukiSU Nova) / g142 untested")
         };
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
@@ -5212,8 +5212,8 @@ public class MainActivity extends Activity {
         if (vulnValue != null) {
             if (CHAIN_143204.equals(selectedChain)) {
                 vulnValue.setText(matched
-                        ? tr("CVE-2026-143204（实验，Stage A/uid0 已通）",
-                                "CVE-2026-143204 (experimental, Stage A/uid0 works)")
+                        ? tr("CVE-2026-143204（实验，SukiSU Nova 已验证）",
+                                "CVE-2026-143204 (experimental, verified with SukiSU Nova)")
                         : tr("当前内核未匹配 143204 支持的版本",
                                 "Current kernel is not supported by 143204"));
                 vulnValue.setTextColor(matched ? C_WARN : C_RED);
@@ -5300,10 +5300,11 @@ public class MainActivity extends Activity {
         if (CHAIN_143204.equals(key)) {
             confirmChain(key, "启用 CVE-2026-143204 实验链",
                     "这是一条实验链（TCP OOO 队列 UAF）。\n\n"
-                            + "荣耀 AAP-AN00 6.12.81 已通过 timerfd storm 打通 KASLR 泄漏、cred 写入并达到 uid=0；"
-                            + "SukiSU Nova 的 ksud late-load 收尾仍在验证中。g142 未实测。\n\n"
-                            + "运行时可能触发内核 panic 或重启，失败后必须完整重启手机；每次开机只能运行一次。\n\n"
-                            + "正常提权请使用 CVE-2026-99491 主链。\n\n确认启用？");
+                            + "荣耀 AAP-AN00 6.12.81 已验证可用（SukiSU Nova）：timerfd storm → "
+                            + "KASLR 泄漏/cred 写入 → uid=0 → SukiSU Nova ksud late-load + 管理器用户态初始化 → su 可用。"
+                            + "g142 未实测；其他管理器未实测。\n\n"
+                            + "每个开机只能运行一次；失败可能触发内核 panic 或重启，需完整重启手机后再试。\n\n"
+                            + "确认启用？");
             return;
         }
         if (CHAIN_53361.equals(key)) {
@@ -5351,8 +5352,8 @@ public class MainActivity extends Activity {
                 .putString("chain", key).apply();
         refreshChainRows();
         if (CHAIN_143204.equals(key)) {
-            setStatus("状态：CVE-2026-143204 实验链已启用（收尾验证中）", "#D8B36C");
-            append("[*] 漏洞链: CVE-2026-143204（实验，Stage A/uid0 已通）\n");
+            setStatus("状态：CVE-2026-143204 实验链已启用（SukiSU Nova 已验证）", "#D8B36C");
+            append("[*] 漏洞链: CVE-2026-143204（实验，SukiSU Nova 已验证）\n");
         } else if (CHAIN_53361.equals(key)) {
             setStatus("状态：CVE-2026-53361 备用链已启用（实验）", "#D8B36C");
             append("[*] 漏洞链: CVE-2026-53361（实验备用）\n");
@@ -9533,7 +9534,7 @@ public class MainActivity extends Activity {
 
                     // Experimental: CVE-2026-143204 (Honor 6.12.81 / g142, under research).
                     if (CHAIN_143204.equals(selectedChain)) {
-                        append("[*] 使用 CVE-2026-143204 实验链（Stage A 已打通，收尾验证中）\n");
+                        append("[*] 使用 CVE-2026-143204 实验链（SukiSU Nova 已验证）\n");
                         setStatus("状态：正在运行 CVE-2026-143204 实验链…", "#D8B36C");
                         try {
                             String boot143204 = firstLine(Shell.exec(

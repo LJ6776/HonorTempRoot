@@ -1,6 +1,6 @@
 {
-  "version": "2.88",
-  "tag": "v2.88",
-  "name": "HonorTempRoot v2.88",
-  "note": "143204 链在 late-load live=1 后补做管理器用户态初始化（ksud 安装、su/ksud 链接、su_compat、mark refresh），解决模块已加载但现有临时 root 管理工具无法使用/su 不可用的问题"
+  "version": "2.89",
+  "tag": "v2.89",
+  "name": "HonorTempRoot v2.89",
+  "note": "CVE-2026-143204 + SukiSU Nova 在荣耀 AAP-AN00 6.12.81 上实测临时 root 成功；更新为“已验证”文案，保留 g142/其他管理器未测说明"
 }
