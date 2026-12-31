@@ -269,6 +269,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
                         .putBoolean("pair_auto_armed", false).apply();
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", true)
+                            .putBoolean("connect_force_toggle", true)
                             .putLong("connect_port_auto_armed_time",
                                     System.currentTimeMillis()).apply();
                     startLoop();
@@ -319,7 +320,8 @@ public final class PairingAccessibilityService extends AccessibilityService {
             lastWdRestartElapsed = 0;
         }
         if (armedAt > 0 && System.currentTimeMillis() - armedAt > CONNECT_ARM_TIMEOUT_MS) {
-            sp.edit().putBoolean("connect_port_auto_armed", false).apply();
+            sp.edit().putBoolean("connect_port_auto_armed", false)
+                    .putBoolean("connect_force_toggle", false).apply();
             main.post(new Runnable() {
                 public void run() {
                     Toast.makeText(getApplicationContext(),
@@ -364,6 +366,49 @@ public final class PairingAccessibilityService extends AccessibilityService {
                 ? PairingCodeParser.parseConnectionPort(text, excludePort) : null;
         int uiPort = (info != null && info.port >= 1024 && info.port <= 65535)
                 ? info.port : -1;
+        // Auto/manual "already paired" flow: explicitly cycle the Wireless
+        // debugging switch OFF -> ON so the connection port appears in the
+        // page, then connect. Do not toggle while an ADB session is active.
+        if (sp.getBoolean("connect_force_toggle", false) && settingsWindow
+                && text != null && !LocalAdb.isConnected()) {
+            AccessibilityNodeInfo rootF = getRootInActiveWindow();
+            if (rootF != null) {
+                if (confirmWirelessDebuggingDialog(rootF, text)) return;
+                boolean wdPageF = text.contains("IP 地址和端口")
+                        || text.contains("IP address")
+                        || text.contains("已配对的设备")
+                        || text.contains("Paired devices");
+                if (!wdPageF) {
+                    navigateToWirelessDebuggingIfNeeded(text);
+                    return;
+                }
+                AccessibilityNodeInfo swF = findSwitchNode(rootF, 0);
+                if (swF == null) return;
+                boolean checkedF = false;
+                try { checkedF = swF.isChecked(); } catch (Throwable ignored) {}
+                long nowF = SystemClock.elapsedRealtime();
+                if (checkedF) {
+                    if (nowF - lastNavElapsed >= 1500L) {
+                        lastNavElapsed = nowF;
+                        boolean okF = swF.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                        A11yLog.log(getApplicationContext(), okF
+                                ? "自动关闭无线调试开关，下一步重新打开以刷新端口"
+                                : "关闭无线调试开关失败");
+                    }
+                    return;
+                } else {
+                    if (nowF - lastNavElapsed >= 1500L) {
+                        lastNavElapsed = nowF;
+                        boolean okF = swF.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                        sp.edit().putBoolean("connect_force_toggle", false).apply();
+                        A11yLog.log(getApplicationContext(), okF
+                                ? "自动重新打开无线调试开关，等待端口显示"
+                                : "打开无线调试开关失败");
+                    }
+                    return;
+                }
+            }
+        }
         if (uiPort > 0) wdRestartCount = 0;
         if (settingsWindow && text != null && uiPort <= 0) {
             AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -474,6 +519,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
                 }
                 if (ok) {
                     sp.edit().putBoolean("connect_port_auto_armed", false)
+                            .putBoolean("connect_force_toggle", false)
                             .putString("adb_connect_port", String.valueOf(okPort))
                             .putLong("adb_auto_connect_time", System.currentTimeMillis())
                             .apply();

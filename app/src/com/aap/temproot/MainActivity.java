@@ -6437,7 +6437,7 @@ public class MainActivity extends Activity {
         if (checkBtn == null || permBtn == null) return;
         if (Shell.isAdb()) {
             permBtn.setVisibility(View.GONE);
-            checkBtn.setText(tr("无线调试", "Wireless debugging"));
+            checkBtn.setText(tr("开启配对", "Start pairing"));
             if (runBtn != null) runBtn.setText(tr("开始提权", "Start root"));
         } else if (Shell.isUsb()) {
             permBtn.setVisibility(View.VISIBLE);
@@ -8221,17 +8221,36 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
+        SharedPreferences spWireless = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        boolean paired = hasSavedWirelessPairing(spWireless);
         if (LocalAdb.isConnected()) {
             addCallout(content, tr(
                     "无线调试已连接，可直接开始提权；重新配对仅在通道断开时需要。",
                     "Wireless debugging is connected; you can start rooting. "
                             + "Re-pair only if the channel drops."), C_ACCENT);
         }
+        addCallout(content, tr(
+                paired
+                        ? "检测到已有无线配对记录：自动/手动都会自动关闭→打开无线调试开关，"
+                        + "让连接端口显示后再连接，不需要配对码。"
+                        : "未检测到保存的配对记录：首次配对请用「自动配对」或「手动输入 IP/端口/配对码」；"
+                        + "如果系统无线调试里已经有配对设备，也可以直接试「手动配对」。",
+                paired
+                        ? "Saved pairing found: both auto and manual will cycle the Wireless "
+                        + "debugging switch off/on to show the connection port, then connect "
+                        + "without a pairing code."
+                        : "No saved pairing found: for the first pairing use Auto or manual "
+                        + "IP/port/code input. If the system already has a paired device, "
+                        + "Manual may connect by cycling the switch."), C_MUTED);
         addSelectorRow(content, false,
-                tr("1. 自动配对（推荐）", "1. Auto-pair (recommended)"),
-                tr("无障碍读取系统配对页，配对后自动连接",
-                        "Accessibility reads the system pairing page, then connects "
-                                + "automatically"),
+                tr("1. 自动配对 / 连接", "1. Auto pair / connect"),
+                tr(paired
+                                ? "已配对：自动开关无线调试、读取端口并连接"
+                                : "无障碍读取系统配对页，配对后自动开关无线调试并连接",
+                        paired
+                                ? "Paired: auto-cycle Wireless debugging, read the connection port, then connect"
+                                : "Accessibility reads the system pairing page, pairs, then cycles "
+                                + "Wireless debugging and connects"),
                 C_ACCENT, null, C_MUTED, "",
                 new View.OnClickListener() {
                     public void onClick(View v) {
@@ -8240,7 +8259,34 @@ public class MainActivity extends Activity {
                     }
                 });
         addSelectorRow(content, false,
-                tr("2. 通知栏输入配对码", "2. Enter code from notification"),
+                tr("2. 手动配对（开关无线调试）", "2. Manual (cycle Wireless debugging)"),
+                tr("自动关闭→打开无线调试开关，获取连接端口后直接连接；适用于已有配对记录，无需配对码",
+                        "Cycle Wireless debugging off/on, read the connection port and connect; "
+                                + "for an existing pairing record, no code"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        startPairedReconnect();
+                    }
+                });
+        addSelectorRow(content, false,
+                tr("3. 手动输入 IP / 端口 / 配对码（保底）",
+                        "3. Enter IP / port / code manually (fallback)"),
+                tr("在系统配对弹窗查看 IP、配对端口和 6 位配对码，自己在 APP 内填写；"
+                        + "已配对时配对码可留空，端口填连接端口",
+                        "Enter IP, pairing port and 6-digit code from the system pairing dialog; "
+                                + "when already paired leave the code empty and enter the "
+                                + "connection port"),
+                C_MUTED, null, C_MUTED, "",
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (holder[0] != null) holder[0].dismiss();
+                        showPairDialog();
+                    }
+                });
+        addSelectorRow(content, false,
+                tr("4. 通知栏输入配对码（备用）", "4. Enter code from notification (backup)"),
                 tr("自动发现配对服务，在通知栏输入 6 位配对码",
                         "Discover the pairing service, then enter the 6-digit code "
                                 + "from the notification"),
@@ -8251,25 +8297,24 @@ public class MainActivity extends Activity {
                         startNotificationPairing();
                     }
                 });
-        addSelectorRow(content, false,
-                tr("3. 手动输入 IP / 端口 / 配对码", "3. Enter IP / port / code manually"),
-                tr("在系统配对弹窗查看 IP、配对端口和 6 位配对码，自己在 APP 内填写",
-                        "Read the IP, pairing port and 6-digit code from the system pairing "
-                                + "dialog and enter them in the app"),
-                C_MUTED, null, C_MUTED, "",
-                new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (holder[0] != null) holder[0].dismiss();
-                        showPairDialog();
-                    }
-                });
         addNote(content, tr(
                 "自动方式失败时，可在日志里按提示重试；配对码页面请保持在前台。",
                 "If the automatic methods fail, retry as prompted in the log; keep "
                         + "the system pairing page in the foreground."));
-        showChoiceDialog("WIRELESS", tr("无线调试", "Wireless debugging"),
-                tr("选择配对 / 连接方式", "Choose a pairing / connection method"),
+        showChoiceDialog("WIRELESS", tr("开启配对 / 连接", "Start pairing / connect"),
+                tr(paired ? "检测到已配对记录" : "检测到首次配对",
+                        paired ? "Saved pairing detected" : "First-time pairing detected"),
                 content, tr("取消", "Cancel"), holder, null);
+    }
+
+    private boolean hasSavedWirelessPairing(SharedPreferences sp) {
+        if (sp.getLong("pair_last_success_time", 0) > 0) return true;
+        try {
+            int port = Integer.parseInt(sp.getString("adb_connect_port", "-1"));
+            return port >= 1024 && port <= 65535;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /** Already-paired reconnect: skip pairing code, open Wireless debugging and
@@ -8307,12 +8352,14 @@ public class MainActivity extends Activity {
                 .putBoolean("pair_prompt_pending", false)
                 .putBoolean("connect_port_auto_armed", true)
                 .putLong("connect_port_auto_armed_time", System.currentTimeMillis())
+                .putBoolean("connect_force_toggle", true)
                 .apply();
-        append("[*] 检测到已配对记录：跳过配对码，正在打开无线调试页，必要时开关一次无线调试读取连接端口…\n");
-        setStatus("状态：已配对，正在开关无线调试读取连接端口…", "#D8B36C");
+        append("[*] 已配对模式：跳过配对码，正在打开无线调试页并自动关闭→打开无线调试开关，"
+                + "让连接端口显示后读取…\n");
+        setStatus("状态：正在自动关开无线调试开关，获取连接端口…", "#D8B36C");
         openDeveloperOptions();
         Toast.makeText(this,
-                "已配对：正在自动开关无线调试并读取连接端口",
+                "正在自动关闭/打开无线调试开关以显示端口",
                 Toast.LENGTH_LONG).show();
     }
 
@@ -8334,8 +8381,8 @@ public class MainActivity extends Activity {
                     Toast.LENGTH_LONG).show();
             return;
         }
-        if (sp.getLong("pair_last_success_time", 0) > 0) {
-            append("[*] 检测到已配对记录：跳过配对码，改为开关无线调试读取连接端口\n");
+        if (hasSavedWirelessPairing(sp)) {
+            append("[*] 检测到已配对记录：跳过配对码，改为自动关开无线调试开关读取连接端口\n");
             startPairedReconnect();
             return;
         }
@@ -10467,6 +10514,57 @@ public class MainActivity extends Activity {
                 final boolean[] generatedUsed = {false};
                 try {
                     append("\n=== 开始 ===\n");
+                    // 3) Check boot uptime. If below 5 minutes, show a live
+                    //    countdown and continue automatically once it elapses.
+                    String upStr = firstLine(Shell.execLocal("cut -d. -f1 /proc/uptime 2>/dev/null", 10000L));
+                    long up = -1;
+                    try { up = Long.parseLong(upStr); } catch (Throwable ignored) {}
+                    if (up >= 0) {
+                        append("[*] 已开机 " + formatDuration(up) + "（" + up + " 秒）\n");
+                    } else {
+                        append("[*] 未读取到开机时间，直接继续\n");
+                    }
+                    if (up >= 0 && up < MIN_UPTIME_SEC) {
+                        long remain = MIN_UPTIME_SEC - up;
+                        append("[*] 开机时间不足 5 分钟，倒计时 "
+                                + formatDuration(remain) + " 后自动开始…\n");
+                        setStatus("状态：开机时间不足 5 分钟，等待倒计时", "#D8B36C");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                Toast.makeText(MainActivity.this,
+                                        "开机不足 5 分钟，正在等待倒计时，请保持屏幕开启",
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        });
+                        boolean cont = waitForUptime(up, remain);
+                        if (!cont) {
+                            append("[*] 已取消等待\n");
+                            setStatus("状态：已取消提权", "#D8B36C");
+                            handled = true;
+                            return;
+                        }
+                        if (isHonor90Gt143204Kernel()) {
+                            append("[*] 这个时间最合适。\n");
+                            setStatus("状态：已开机约 5 分钟，这个时间最合适。继续提权…",
+                                    "#D8B36C");
+                        } else {
+                            append("[*] 开机时间已满 5 分钟，继续提权\n");
+                        }
+                    } else if (up >= MIN_UPTIME_SEC) {
+                        if (isHonor90GtBestUptime(up)) {
+                            append("[*] 这个时间最合适。\n");
+                            setStatus("状态：已开机 " + formatDuration(up)
+                                    + "，这个时间最合适。立即开始提权…", "#D8B36C");
+                        } else if (isHonor90Gt143204Kernel()) {
+                            setStatus("状态：已开机 " + formatDuration(up)
+                                    + "，已过最佳 5～10 分钟窗口，仍在 15 分钟内，立即提权…",
+                                    "#D8B36C");
+                        } else {
+                            setStatus("状态：已开机 " + formatDuration(up) + "，立即开始提权…",
+                                    "#D8B36C");
+                        }
+                    }
+
                     if (Shell.isAdb() && !ensureWirelessAliveForRun()) {
                         append("[-] 无线调试仍未连接，请重新配对/连接后再提权\n");
                         setStatus("状态：无线调试未连接，请先配对并连接", "#D88F8F");
@@ -10540,57 +10638,6 @@ public class MainActivity extends Activity {
                         });
                         handled = true;
                         return;
-                    }
-
-                    // 3) Check boot uptime. If below 5 minutes, show a live
-                    //    countdown and continue automatically once it elapses.
-                    String upStr = firstLine(Shell.exec("cut -d. -f1 /proc/uptime 2>/dev/null"));
-                    long up = -1;
-                    try { up = Long.parseLong(upStr); } catch (Throwable ignored) {}
-                    if (up >= 0) {
-                        append("[*] 已开机 " + formatDuration(up) + "（" + up + " 秒）\n");
-                    } else {
-                        append("[*] 未读取到开机时间，直接继续\n");
-                    }
-                    if (up >= 0 && up < MIN_UPTIME_SEC) {
-                        long remain = MIN_UPTIME_SEC - up;
-                        append("[*] 开机时间不足 5 分钟，倒计时 "
-                                + formatDuration(remain) + " 后自动开始…\n");
-                        setStatus("状态：开机时间不足 5 分钟，等待倒计时", "#D8B36C");
-                        ui.post(new Runnable() {
-                            public void run() {
-                                Toast.makeText(MainActivity.this,
-                                        "开机不足 5 分钟，正在等待倒计时，请保持屏幕开启",
-                                        Toast.LENGTH_LONG).show();
-                            }
-                        });
-                        boolean cont = waitForUptime(up, remain);
-                        if (!cont) {
-                            append("[*] 已取消等待\n");
-                            setStatus("状态：已取消提权", "#D8B36C");
-                            handled = true;
-                            return;
-                        }
-                        if (isHonor90Gt143204Kernel()) {
-                            append("[*] 这个时间最合适。\n");
-                            setStatus("状态：已开机约 5 分钟，这个时间最合适。继续提权…",
-                                    "#D8B36C");
-                        } else {
-                            append("[*] 开机时间已满 5 分钟，继续提权\n");
-                        }
-                    } else if (up >= MIN_UPTIME_SEC) {
-                        if (isHonor90GtBestUptime(up)) {
-                            append("[*] 这个时间最合适。\n");
-                            setStatus("状态：已开机 " + formatDuration(up)
-                                    + "，这个时间最合适。立即开始提权…", "#D8B36C");
-                        } else if (isHonor90Gt143204Kernel()) {
-                            setStatus("状态：已开机 " + formatDuration(up)
-                                    + "，已过最佳 5～10 分钟窗口，仍在 15 分钟内，立即提权…",
-                                    "#D8B36C");
-                        } else {
-                            setStatus("状态：已开机 " + formatDuration(up) + "，立即开始提权…",
-                                    "#D8B36C");
-                        }
                     }
 
                     // Experimental: CVE-2026-143204 (Honor 6.12.81 / g142, under research).
