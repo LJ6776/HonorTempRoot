@@ -38,6 +38,11 @@ public final class Shell {
         return exec(cmd, 0L);
     }
 
+    /** Run on this device without needing the Shizuku/ADB shell channel. */
+    public static String execLocal(String cmd, long timeoutMs) {
+        return localExec(cmd, timeoutMs);
+    }
+
     public static String exec(String cmd, long timeoutMs) {
         if (isUsb()) return "__ERR__ USB 模式需要由电脑端 ADB 执行\n";
         if (isAdb()) {

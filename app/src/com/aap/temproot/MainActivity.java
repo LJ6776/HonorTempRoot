@@ -3468,6 +3468,36 @@ public class MainActivity extends Activity {
                 && uptimeSec <= HONOR90GT_BEST_UPTIME_SEC;
     }
 
+    /** Send a command to root_payload's local root socket without ADB/Shizuku. */
+    private String rootSocketExec(String cmd) {
+        String escaped = cmd == null ? "" : cmd.replace("'", "'\\''");
+        return Shell.execLocal("cd /data/local/tmp/cve143204 && printf '%s\\n' '"
+                + escaped + "' | ./root_socket_client 2>&1", 60000L);
+    }
+
+    /** pidof can be polluted/empty oddly in some shells; verify /proc/<pid>/comm. */
+    private boolean pwnStageRunningNow() {
+        try {
+            String raw = firstLine(Shell.exec("pidof pwn_stage 2>/dev/null"));
+            if (raw == null) return false;
+            raw = raw.trim();
+            if (raw.isEmpty()) return false;
+            for (String p : raw.split("\\s+")) {
+                if (p.isEmpty()) continue;
+                String comm = firstLine(Shell.exec("cat /proc/" + p + "/comm 2>/dev/null"));
+                if (comm != null && "pwn_stage".equals(comm.trim())) {
+                    append("[*] 当前 pwn_stage 正在运行，PID=" + p + "\n");
+                    return true;
+                }
+            }
+            append("[!] pidof pwn_stage 返回可疑值 [" + raw
+                    + "] 但 /proc/<pid>/comm 不是 pwn_stage，按误报忽略\n");
+            return false;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static int deviceImageFileCount(String[][] files) {
         int n = 0;
         for (String[] f : files) {
@@ -6130,7 +6160,7 @@ public class MainActivity extends Activity {
     private int managerUapiFromKsud(String ksudPath, String mgrPkg) {
         int fallback = KERNELSU_PKG.equals(mgrPkg) ? 5 : 6;
         try {
-            String out = Shell.exec("'" + ksudPath + "' --version 2>&1");
+            String out = Shell.execLocal("'" + ksudPath + "' --version 2>&1", 15000L);
             java.util.regex.Matcher mm = java.util.regex.Pattern
                     .compile("(?i)uapi\\s*[:=]\\s*(\\d+)")
                     .matcher(out == null ? "" : out);
@@ -10005,8 +10035,12 @@ public class MainActivity extends Activity {
 
     private static String firstLine(String s) {
         if (s == null) return "";
-        int i = s.indexOf('\n');
-        return (i >= 0 ? s.substring(0, i) : s).trim();
+        for (String raw : s.split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith("__EXIT__")) continue;
+            return line;
+        }
+        return "";
     }
 
     private void refreshShizukuPermissionStatus() {
@@ -10559,7 +10593,7 @@ public class MainActivity extends Activity {
                                 // If a previous attempt (e.g. the 5-minute auto-start)
                                 // is still running, do NOT delete pwn_auto.log and do NOT
                                 // start a second pwn_stage. Wait for the existing task.
-                                if (!firstLine(Shell.exec("pidof pwn_stage 2>/dev/null")).isEmpty()) {
+                                if (pwnStageRunningNow()) {
                                     append("[!] 检测到当前开机的提权任务（pwn_stage）仍在运行。\n");
                                     append("[!] 请等待它完成，不要重复点击；如果已超时/失败，请完整重启后再试。\n");
                                     setStatus("状态：提权任务仍在运行，请等待（不要重复点击）", "#D8B36C");
@@ -10582,17 +10616,27 @@ public class MainActivity extends Activity {
                                     handled = true;
                                     return;
                                 }
-                                Shell.exec("cd /data/local/tmp && (setsid env REBIRTH_SCAN=1 REBIRTH_TIMING=1 ./pwn_stage > pwn_auto.log 2>&1 < /dev/null &)");
+                                // Keep the ADB shell stream OPEN while pwn_stage runs:
+                                // backgrounding it with "&" made adbd/the stream close kill it.
+                                final String pwnRun = "cd /data/local/tmp && umask 000 && env REBIRTH_SCAN=1 REBIRTH_TIMING=1 ./pwn_stage > pwn_auto.log 2>&1";
+                                Thread pwnRunner = new Thread(new Runnable() {
+                                    public void run() {
+                                        Shell.exec(pwnRun, 600000L);
+                                    }
+                                }, "pwn_stage");
+                                pwnRunner.setDaemon(true);
+                                pwnRunner.start();
+                                append("[*] pwn_stage 已启动（保持 ADB Shell 通道直到 PWN 结束）\n");
                                 if (!boot143204.isEmpty()) {
-                                    Shell.exec("printf '%s\\n' '" + boot143204
-                                            + "' > /data/local/tmp/cve143204/exp.bootid 2>&1");
+                                    Shell.execLocal("printf '%s\\n' '" + boot143204
+                                            + "' > /data/local/tmp/cve143204/exp.bootid", 10000L);
                                 }
                                 String pgsLog = "";
                                 boolean pgsOk = false;
                                 long pgsStart = SystemClock.elapsedRealtime();
                                 while (SystemClock.elapsedRealtime() - pgsStart < 420000L) {
                                     try { Thread.sleep(2000L); } catch (Throwable ignored) {}
-                                    pgsLog = Shell.exec("cat /data/local/tmp/pwn_auto.log 2>/dev/null");
+                                    pgsLog = Shell.execLocal("cat /data/local/tmp/pwn_auto.log 2>/dev/null", 15000L);
                                     if (pgsLog == null) pgsLog = "";
                                     if (pgsLog.contains("PWN_SUCCESS")) { pgsOk = true; break; }
                                     if (pgsLog.contains("PWN_FAILED") || pgsLog.contains("STEP_ALL_FAILED")
@@ -10600,8 +10644,9 @@ public class MainActivity extends Activity {
                                             || pgsLog.contains("QUARANTINE")) {
                                         break;
                                     }
-                                    if (pgsLog.length() > 0
-                                            && firstLine(Shell.exec("pidof pwn_stage 2>/dev/null")).isEmpty()) {
+                                    if (!pwnRunner.isAlive() && pgsLog.isEmpty()
+                                            && SystemClock.elapsedRealtime() - pgsStart > 10000L) {
+                                        append("[-] pwn_stage 启动后立即退出且日志为空（ADB Shell 通道可能不可用）\n");
                                         break;
                                     }
                                 }
@@ -10614,23 +10659,22 @@ public class MainActivity extends Activity {
                                     return;
                                 }
                                 append("[*] 143204 PGS PWN_SUCCESS\n");
-                                String rootId = Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' 'id' | ./root_socket_client 2>&1");
+                                String rootId = rootSocketExec("id");
                                 append("[*] root socket: " + firstLine(rootId) + "\n");
                                 if (!rootId.contains("uid=0")) {
                                     setStatus("状态：143204 root socket 未取得 root", "#D88F8F");
                                     return;
                                 }
-                                String mgrKsudPgs = Shell.exec("cd /data/local/tmp/cve143204 && sh extract_manager_ksud.sh '" + mgrPgs + "' /data/local/tmp/cve143204/manager-ksud 2>&1");
+                                String mgrKsudPgs = rootSocketExec("cd /data/local/tmp/cve143204; sh extract_manager_ksud.sh '" + mgrPgs + "' /data/local/tmp/cve143204/manager-ksud");
                                 if (mgrKsudPgs != null && mgrKsudPgs.contains("KSUD_OK")) {
-                                    Shell.exec("cp /data/local/tmp/cve143204/manager-ksud /data/local/tmp/cve143204/ksud && chmod 755 /data/local/tmp/cve143204/ksud 2>&1");
+                                    rootSocketExec("cp /data/local/tmp/cve143204/manager-ksud /data/local/tmp/cve143204/ksud && chmod 755 /data/local/tmp/cve143204/ksud");
                                     append("[*] 已从已安装管理器提取 ksud（" + firstLine(mgrKsudPgs) + "）\n");
                                 } else {
                                     append("[!] 已安装管理器 ksud 提取失败，回退内置 ksud（"
                                             + firstLine(mgrKsudPgs) + "）\n");
                                 }
                                 String dumpCmd = "echo 0 > /proc/sys/kernel/kptr_restrict; cat /proc/kallsyms > /data/local/tmp/hc_ks_live.txt; chmod 666 /data/local/tmp/hc_ks_live.txt; echo KSMEM_LINES=$(wc -l < /data/local/tmp/hc_ks_live.txt)";
-                                String dumpOut = Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' '"
-                                        + dumpCmd + "' | ./root_socket_client 2>&1");
+                                String dumpOut = rootSocketExec(dumpCmd);
                                 if (!dumpOut.contains("KSMEM_LINES=")) {
                                     append(dumpOut);
                                     setStatus("状态：143204 导出 kallsyms 失败", "#D88F8F");
@@ -10643,8 +10687,7 @@ public class MainActivity extends Activity {
                                         + "（按已安装管理器动态读取）\n");
                                 String patCmd = "cd /data/local/tmp/cve143204; ./ko_patch ksu-uar.ko ksu-uar-patched.ko /data/local/tmp/hc_ks_live.txt \"5.15.194-android13-8-gd1cdcc28f0f7 SMP preempt mod_unload modversions aarch64\" "
                                         + uapiPgs + "; echo __RC=$?";
-                                String patOut = Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' '"
-                                        + patCmd + "' | ./root_socket_client 2>&1");
+                                String patOut = rootSocketExec(patCmd);
                                 append("[*] ko_patch: " + firstLine(patOut) + "\n");
                                 if (!patOut.contains("__RC=0")) {
                                     append(patOut);
@@ -10652,10 +10695,9 @@ public class MainActivity extends Activity {
                                     return;
                                 }
                                 String insCmd = "echo 0 > /proc/sys/kernel/panic_on_oops 2>/dev/null; echo 0 > /proc/sys/kernel/hung_task_panic 2>/dev/null; echo 0 > /sys/module/module/parameters/sig_enforce 2>/dev/null; (setsid sh -c \"insmod /data/local/tmp/cve143204/ksu-uar-patched.ko allow_shell=1\" > /data/local/tmp/hc_insmod.out 2>&1 < /dev/null &); echo INSMOD_STARTED";
-                                Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' '"
-                                        + insCmd + "' | ./root_socket_client 2>&1");
+                                rootSocketExec(insCmd);
                                 try { Thread.sleep(5000L); } catch (Throwable ignored) {}
-                                String pgsMods = Shell.exec("grep -E '^kernelsu ' /proc/modules 2>/dev/null");
+                                String pgsMods = rootSocketExec("grep -E '^kernelsu ' /proc/modules 2>/dev/null");
                                 if (pgsMods == null || !pgsMods.contains("kernelsu")) {
                                     append("[-] 143204 模块未加载："
                                             + firstLine(Shell.exec("cat /data/local/tmp/hc_insmod.out 2>/dev/null"))
@@ -10664,12 +10706,15 @@ public class MainActivity extends Activity {
                                     return;
                                 }
                                 String rsCmd = "HONOR_WORK=/data/local/tmp/cve143204 sh /data/local/tmp/cve143204/root_stage.sh /data/local/tmp/cve143204; echo __RC=$?";
-                                String rsOut = Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' '"
-                                        + rsCmd + "' | ./root_socket_client 2>&1");
+                                String rsOut = rootSocketExec(rsCmd);
                                 append("[*] root_stage: " + firstLine(rsOut) + "\n");
-                                Shell.exec("cd /data/local/tmp/cve143204 && printf '%s\\n' 'echo 1 > /sys/fs/selinux/enforce' | ./root_socket_client 2>&1");
+                                rootSocketExec("echo 1 > /sys/fs/selinux/enforce");
                                 setExecStage(4);
-                                String suPgs = Shell.exec("su -c id 2>&1");
+                                String suPgs = Shell.execLocal("su -c id 2>&1", 15000L);
+                                if (!suPgs.contains("uid=0")) {
+                                    String alt = rootSocketExec("su -c id 2>&1");
+                                    if (alt.contains("uid=0")) suPgs = alt;
+                                }
                                 append("[*] su 检测: " + firstLine(suPgs) + "\n");
                                 ok = suPgs.contains("uid=0");
                                 setStatus(ok ? "状态：143204 荣耀 90 GT 提权成功（su uid=0）"
