@@ -762,6 +762,14 @@ public class MainActivity extends Activity {
             setTargetToCurrentKernel();
         }
         loadGeneratedAdaptCache();
+        if (!supportsKernel(selectedChain, currentKernel())) {
+            String bootPreferred = preferredChainForKernel(currentKernel());
+            if (bootPreferred != null) {
+                selectedChain = bootPreferred;
+                getSharedPreferences("temp_root", Context.MODE_PRIVATE).edit()
+                        .putString("chain", selectedChain).apply();
+            }
+        }
         SharedPreferences bootPrefs = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         if (bootPrefs.getInt("adb_cleanup_v13", 0) < 1) {
             // Remove stale test pairing endpoints left by the development harness.
@@ -3218,6 +3226,7 @@ public class MainActivity extends Activity {
     }
 
     private static String preferredChainForKernel(String release) {
+        if ("5.15.194-android13-8-gd1cdcc28f0f7".equals(release)) return CHAIN_143204;
         if (REL.equals(release)) return CHAIN_99491;
         if (generatedAdaptKernel.equals(release) && !generatedAdaptDir.isEmpty()) {
             return CHAIN_99491;
@@ -5960,6 +5969,7 @@ public class MainActivity extends Activity {
             return false;
         }
         if (CHAIN_99491.equals(chain)) {
+            if ("5.15.194-android13-8-gd1cdcc28f0f7".equals(kernel)) return false;
             if (REL.equals(kernel) || builtinJsonNameForKernel(kernel) != null
                     || honeyLabelForKernel(kernel) != null
                     || haptTokenForKernel(kernel) != null) return true;
