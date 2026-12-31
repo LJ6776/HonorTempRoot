@@ -6538,36 +6538,43 @@ public class MainActivity extends Activity {
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
         addCallout(content, tr(
-                "先在系统设置 → 开发者选项 → 无线调试 →「使用配对码配对设备」，"
-                        + "把弹窗中的 IP、配对端口和 6 位配对码填入。\n"
-                        + "配对完成后会自动查找连接端口并连接；若失败，连接端口在无线调试主页，"
-                        + "也可用「连接无线调试」手动连接。",
-                "Open Settings → Developer options → Wireless debugging → "
-                        + "Pair device with pairing code, then enter its IP, pairing port, "
-                        + "and 6-digit code. The connection port is on the wireless debugging "
-                        + "screen; it is found automatically after pairing, or connect "
-                        + "manually if needed."),
+                "两种方式：① 输入 6 位配对码：IP 和端口填系统「使用配对码配对设备」弹窗里的信息；"
+                        + "② 配对码留空：表示已经保存过配对记录，直接连接，此时端口填无线调试主页显示的【连接端口】。\n"
+                        + "配对成功后会自动查找连接端口；手动已配对模式会直接使用你填写的连接端口。",
+                "Two ways: ① enter the 6-digit code and the IP/pairing port from the system pairing dialog; "
+                        + "② leave the code empty if already paired and enter the connection port shown on the "
+                        + "Wireless debugging page. Pairing finds the connection port automatically; "
+                        + "the already-paired mode connects with the port you enter."),
                 C_MUTED);
+        String savedHost = sp.getString("adb_host", "");
+        if (savedHost.isEmpty()) {
+            String ip = currentWifiIPv4();
+            if (ip != null && !ip.isEmpty()) savedHost = ip;
+        }
+        if (savedHost.isEmpty()) savedHost = "127.0.0.1";
+        String savedConn = sp.getString("adb_connect_port", "");
+        String savedPair = sp.getString("adb_pair_port", "");
+        String portDefault = !savedConn.isEmpty() ? savedConn : savedPair;
         final EditText host = addDialogField(content,
                 tr("IP 地址 / 主机", "IP address / host"),
-                sp.getString("adb_host", "127.0.0.1"),
+                savedHost,
                 "例如 192.168.1.20 或 127.0.0.1",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         final EditText port = addDialogField(content,
-                tr("配对端口", "Pairing port"),
-                sp.getString("adb_pair_port", ""), "配对弹窗显示的端口",
+                tr("端口（配对端口 / 连接端口）", "Port (pairing / connection)"),
+                portDefault, "有配对码填配对端口；留空配对码填连接端口",
                 InputType.TYPE_CLASS_NUMBER);
         final EditText code = addDialogField(content,
-                tr("6 位配对码", "6-digit pairing code"), "", "配对码",
-                InputType.TYPE_CLASS_NUMBER);
-        addFormButtons(content, holder, tr("配对", "Pair"), new Runnable() {
+                tr("6 位配对码（可留空）", "6-digit code (optional)"), "",
+                "已配对可留空，直接连接", InputType.TYPE_CLASS_NUMBER);
+        addFormButtons(content, holder, tr("配对 / 连接", "Pair / Connect"), new Runnable() {
             public void run() {
                 submitPairInputs(holder, host, port, code, sp);
             }
         });
         showCardDialog("WIRELESS", tr("配对无线调试", "Pair wireless debugging"),
-                tr("填写系统显示的配对信息", "Enter the pairing details shown by Android"),
-                content, "", null, holder, null, 0.74f);
+                tr("已配对可留空配对码直接连接", "Leave the code empty if already paired"),
+                content, "", null, holder, null, 0.78f);
     }
 
     private void submitPairInputs(final Dialog[] holder, final EditText host,
@@ -6576,51 +6583,77 @@ public class MainActivity extends Activity {
         final String hIn = host.getText().toString().trim();
         final String psIn = port.getText().toString().trim();
         final String c = code.getText().toString().trim();
-        if (hIn.isEmpty()) {
+        final boolean connectOnly = c.isEmpty();
+        String hTarget = hIn;
+        String psTarget = psIn;
+        if (connectOnly) {
+            // Already paired: allow using the saved host/connection port.
+            if (hTarget.isEmpty()) hTarget = sp.getString("adb_host", "");
+            if (psTarget.isEmpty()) psTarget = sp.getString("adb_connect_port", "");
+        }
+        if (hTarget.isEmpty()) {
             showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
-                    tr("请输入系统配对码页面显示的 IP 地址或主机名。",
-                            "Enter the IP address or host shown by the system pairing page."));
+                    tr("请输入 IP 地址或主机名；已配对模式也可使用之前保存的 IP。",
+                            "Enter the IP address or host; the saved IP can be used when already paired."));
             return;
         }
         int psVal = -1;
-        try { psVal = Integer.parseInt(psIn); } catch (Throwable ignored) {}
+        try { psVal = Integer.parseInt(psTarget); } catch (Throwable ignored) {}
         if (psVal <= 0 || psVal > 65535) {
             showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
-                    tr("请输入系统配对码页面显示的配对端口。",
-                            "Enter the pairing port shown by the system pairing page."));
+                    tr("请输入端口：有配对码时填配对弹窗的配对端口；配对码留空时填无线调试主页的连接端口。",
+                            "Enter the pairing port with a code, or the connection port when the code is empty."));
             return;
         }
-        if (c.length() != 6) {
-            showMessageCard("WIRELESS", tr("输入不完整", "Incomplete input"),
-                    tr("请输入系统配对码页面显示的 6 位配对码。",
-                            "Enter the 6-digit code shown by the system pairing page."));
+        if (!connectOnly && (c.length() != 6 || !c.matches("\\d{6}"))) {
+            showMessageCard("WIRELESS", tr("配对码格式不对", "Invalid pairing code"),
+                    tr("配对码必须是 6 位数字；不输入则按“已配对”直接连接（此时端口填连接端口）。",
+                            "The code must be 6 digits; leave it empty to connect as already paired "
+                                    + "(enter the connection port)."));
             return;
         }
         if (holder[0] != null) holder[0].dismiss();
-        sp.edit().putString("adb_host", hIn).putString("adb_pair_port", psIn).apply();
-        sp.edit().putBoolean("pair_prompt_pending", false).apply();
-        setStatus("状态：正在配对无线调试…", "#D8B36C");
-        append("[*] 正在配对无线调试…\n");
+        final String hFinal = hTarget;
+        final String psFinal = psTarget;
+        if (connectOnly) {
+            sp.edit().putString("adb_host", hFinal)
+                    .putString("adb_connect_port", psFinal)
+                    .putBoolean("pair_prompt_pending", false).apply();
+            setStatus("状态：正在连接无线调试（已配对，无需配对码）…", "#D8B36C");
+            append("[*] 已配对模式：不输入配对码，直接连接 " + hFinal + ":" + psFinal + "…\n");
+        } else {
+            sp.edit().putString("adb_host", hFinal).putString("adb_pair_port", psFinal)
+                    .putBoolean("pair_prompt_pending", false).apply();
+            setStatus("状态：正在配对无线调试…", "#D8B36C");
+            append("[*] 正在配对无线调试…\n");
+        }
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = false;
                 String err = "";
                 try {
                     LocalAdb.init(MainActivity.this);
-                    String h = sp.getString("adb_host", "");
                     int p2 = -1;
-                    try {
-                        p2 = Integer.parseInt(sp.getString("adb_pair_port", "-1"));
-                    } catch (Throwable ignored) {}
-                    if (h.isEmpty() || p2 <= 0 || p2 > 65535) {
-                        err = "配对信息不完整；请重新填写 IP 和配对端口";
-                    } else {
-                        final String fh = h;
-                        final int fp = p2;
-                        append("[*] 正在配对无线调试 " + fh + ":" + fp + "…\n");
+                    try { p2 = Integer.parseInt(psFinal); } catch (Throwable ignored) {}
+                    if (hFinal.isEmpty() || p2 <= 0 || p2 > 65535) {
+                        err = "信息不完整；请重新填写 IP 和端口";
+                    } else if (connectOnly) {
+                        append("[*] 正在连接无线调试 " + hFinal + ":" + p2
+                                + "（已配对，无需配对码）…\n");
                         for (int attempt = 0; attempt < 3 && !ok; attempt++) {
                             try {
-                                ok = LocalAdb.pair(fh, fp, c);
+                                ok = LocalAdb.connect(hFinal, p2);
+                                if (!ok) err = "ADB 未接受连接（IP/连接端口可能已变化，或配对记录已失效）";
+                            } catch (Throwable t) {
+                                err = t.toString();
+                            }
+                            if (!ok && attempt < 2) Thread.sleep(1200L);
+                        }
+                    } else {
+                        append("[*] 正在配对无线调试 " + hFinal + ":" + p2 + "…\n");
+                        for (int attempt = 0; attempt < 3 && !ok; attempt++) {
+                            try {
+                                ok = LocalAdb.pair(hFinal, p2, c);
                                 if (!ok) err = "ADB 未接受配对（配对码或端口可能已失效）";
                             } catch (Throwable t) {
                                 err = t instanceof java.net.ConnectException
@@ -6640,14 +6673,26 @@ public class MainActivity extends Activity {
                             .putLong("pair_last_success_time",
                                     System.currentTimeMillis())
                             .putLong("pair_result_time",
-                                    System.currentTimeMillis()).apply();
-                    append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
-                    setStatus("状态：配对成功，正在自动查找连接端口…", "#D8B36C");
-                    ui.post(new Runnable() {
-                        public void run() {
-                            maybeAutoConnectAfterPair();
-                        }
-                    });
+                                    System.currentTimeMillis())
+                            .putBoolean("connect_port_auto_armed", false).apply();
+                    if (connectOnly) {
+                        sp.edit().putString("adb_connect_port", psFinal).apply();
+                        append("[+] 已配对模式：无线调试已连接（无需配对码）\n");
+                        setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+                    } else {
+                        append("[*] 无线调试配对成功，正在自动查找连接端口…\n");
+                        setStatus("状态：配对成功，正在自动查找连接端口…", "#D8B36C");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                maybeAutoConnectAfterPair();
+                            }
+                        });
+                    }
+                } else if (connectOnly) {
+                    append("[-] 已配对连接失败: " + fErr + "\n");
+                    append("[-] 请确认：无线调试已配对本机，且端口填的是无线调试主页的【连接端口】，"
+                            + "不是配对弹窗里的配对端口；必要时先用配对码配对一次。\n");
+                    setStatus("状态：已配对连接失败，请检查连接端口", "#D88F8F");
                 } else {
                     long lastSuccess = sp.getLong("pair_last_success_time", 0);
                     long now2 = System.currentTimeMillis();

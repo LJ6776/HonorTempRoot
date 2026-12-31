@@ -1,6 +1,6 @@
 {
-  "version": "3.15",
-  "tag": "v3.15",
-  "name": "HonorTempRoot v3.15",
-  "note": "荣耀 90 GT（gd1cdcc）143204 改用研究验证的优化载荷 pwn_stage_c24t2（scan_total=1, combo {2,3,4,7}, timing {0,2000}）并设置 REBIRTH_DELAYS=48 REBIRTH_SCAN_PASSES=128；修复后台 pwn 被 ADB 流关闭杀掉（前台保持流）与本地监控/本地 root socket；保留 v3.14 修复。"
+  "version": "3.16",
+  "tag": "v3.16",
+  "name": "HonorTempRoot v3.16",
+  "note": "手动配对无线调试：6 位配对码可留空（已配对时直接连接，端口填连接端口），填配对码时正常配对并自动查找连接端口；复用已保存 IP/连接端口；保留 v3.15 优化载荷与全部修复。"
 }
