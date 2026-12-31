@@ -3,7 +3,7 @@
 荣耀手机的临时 root 研究工具。基于匹配内核的公开漏洞链获取本次开机有效的 root，并可加载 KernelSU 系管理器。
 
 当前应用包名：`com.aap.temproot`  
-当前版本：`v2.94 (186)`
+当前版本：`v2.95 (187)`
 
 项目地址：<https://github.com/LJ6776/HonorTempRoot>
 
@@ -16,7 +16,7 @@
   - 无线调试（免 Shizuku）
   - USB 调试（电脑命令，支持 CVE-2026-99491 / 98260 / 53361）
 - 漏洞：
-  - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：g142 tracefs 主链；14 个 HOneClick 125 内核使用 exp125。
+  - **CVE-2026-99491**（主链，NVD 公开日期 2026-11-19）：g142 tracefs 主链；14 个 HOneClick 125 内核使用 exp125；另有 8 个 HAPT 内置 profile/syms 内核（6.18.21 gfee/g928、6.12.38 g4b36/gfde、6.12.23 gcd、6.6.89 g082e5、6.1.157 g19a/g264）。
   - **CVE-2026-98260**（实验备用，NVD 公开日期 2026-10-06）：支持 g142 / g3a7ac / gfde。
   - **CVE-2026-53361**（实验备用，NVD 公开日期 2026-07-04）：当前仅 g142。
   - **CVE-2026-143204**（2026-12-28）：TCP OOO 队列 UAF 提权链；荣耀 6.12.81（AAP-AN00 g890797）已验证可用（SukiSU Nova）：timerfd storm → KASLR/cred → uid=0 → SukiSU Nova ksud late-load + 管理器用户态初始化。KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择（SukiSU Nova 已实测）；g142 未实测。每次开机只能运行一次，失败可能触发内核 panic/重启。目前只在 APP 内提供。
@@ -32,7 +32,7 @@
 - 机型/内核选择器为自定义悬浮卡片，顶部可切换“品牌型号 / 内核”两种视图；品牌型号视图列出支持的荣耀机型，点进去查看该机型的内核；内核视图直接列出全部已支持内核。数据库和本机镜像文件入口合并在此。
 - 内核视图的“按漏洞查看”改为纵向手风琴列表：默认只显示各漏洞名称（主链/备用/实验标签，不换行），点击一个漏洞名才展开它支持的内核并自动收起其他漏洞；展开后可点“设为当前漏洞链”。
 - 设备状态默认只显示设备、内核、安全补丁、开机时长、Bootloader 状态、Root 状态、系统版本、启动槽位；点击“展开”显示基带、指纹、SELinux 状态。下方只列当前机型适配的 CVE 编号。
-- 电脑版 USB 工具暂支持 99491（g142）/ 98260 / 53361：`tools/pc-usb-root`，发布页同时提供 ZIP 下载；98260 / 53361 需要 KernelSU 官方管理器。HOneClick 125 载荷当前只接入手机 APP；CVE-2026-143204 也只在手机 APP 内提供（SukiSU Nova 已验证），电脑版 USB 工具未接入。
+- 电脑版 USB 工具暂支持 99491（g142）/ 98260 / 53361：`tools/pc-usb-root`，发布页同时提供 ZIP 下载；98260 / 53361 需要 KernelSU 官方管理器。HOneClick 125 与 HAPT 99491 载荷当前只接入手机 APP；CVE-2026-143204 也只在手机 APP 内提供（SukiSU Nova 已验证），电脑版 USB 工具未接入。
 - 电脑版 USB 工具界面直接显示 `6.12.58` / `6.12.38` 内核版本。
 - “检查数据库”入口已删除；不再在选择器里显示数据库概览。
 - “适配手机”改为步骤式卡片：输出目录、三步流程、权限提示和底部操作。
@@ -73,8 +73,8 @@
 - 关于页面内包含检查更新和 GitHub 项目按钮。
 - 顶部卡片横排：01 机型 / 内核、02 管理器；管理器右侧标签可切换；下方“适配手机”弹窗内提供本机镜像文件按钮。
 - 品牌型号视图点击机型后查看该机型支持的内核；内核视图直接列出全部支持内核；选择后自动执行 Shizuku 状态检查。
-- 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125；提权前校验所选版本是否等于当前设备实际内核。CVE-2026-143204 作为第四条漏洞链可手动选择，支持 6.12.81（g890797，SukiSU Nova 已验证成功）与 6.12.58（g142，未测），不会自动成为首选链；143204 链下不再限制管理器选择（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选），运行时会按当前所选管理器传入 UAR_MANAGER，且每次开机只允许运行一次。
-- HOneClick 125 内核自动选择 SukiSU Nova；其余未内置载荷的内核仍可通过“适配手机”尝试本机适配。
+- 选中的内核版本会实际控制漏洞链：g142 使用 99491 主链，3 个 g142/g3a7ac/gfde 内核使用 98260，14 个 HOneClick 125 内核使用 99491 exp125，8 个 HAPT 内核使用 99491 HAPT 引擎（key=value profile + 226 符号表）；提权前校验所选版本是否等于当前设备实际内核。CVE-2026-143204 作为第四条漏洞链可手动选择，支持 6.12.81（g890797，SukiSU Nova 已验证成功）与 6.12.58（g142，未测），不会自动成为首选链；143204 链下不再限制管理器选择（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选），运行时会按当前所选管理器传入 UAR_MANAGER，且每次开机只允许运行一次。
+- HOneClick 125 内核自动选择 SukiSU Nova；HAPT 内核使用所选管理器（KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选，静态 profile，未实机验证）；其余未内置载荷的内核仍可通过“适配手机”尝试本机适配。
 - 顶部“02 管理器”卡片右侧标签可切换管理器；已安装时点击卡片直接打开管理器，未安装时点击卡片调用内置管理器 APK 并打开系统安装页。
 - 运行软件下载页可下载 Shizuku、Shizuku-Next 及 KernelSU 系管理器。
 - 自助适配会尝试读取当前 boot 分区；Shizuku 只有 shell 权限，未获得临时 root 时会提示读取失败。
@@ -127,16 +127,26 @@
 | 荣耀 Magic8 Pro | BKQ-AN10 | 6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k | CVE-2026-98260（备用） |
 | 荣耀 WIN RT2 | BRT-AN00 | 6.12.58-android16-6-g3a7ac1674240-abogki541502914-4k | CVE-2026-98260（备用） |
 
+### HAPT 99491 内置载荷（静态 profile，未实机验证）
+
+来自 hapt-99491 v2.1.2 的每内核 profile 与符号表，APP 内置运行引擎（exp99491，按所选管理器提取 ksud/LKM）：
+
+| 机型 | 型号 | 内核版本 | token |
+|---|---|---|---|
+| 荣耀 Magic9 Pro Max | WKL-AN20 / WKL-AN80 | 6.18.21-android17-5-g928d1bb4f1d7-abogki542339678-4k | g928d1bb4f1d7 |
+| 荣耀 Magic9 Pro Max | WKL-AN20 / WKL-AN80 | 6.18.21-android17-5-gfee2325de189-abogki572422516-4k | gfee2325de189 |
+| 荣耀 Magic8 Pro Air | LDY-AN00 | 6.12.38-android16-5-g4b3671e1f5b7-abogki460618149-4k | g4b3671e1f5b7 |
+| 荣耀 MagicPad 3 Pro 13.3 英寸 | YLP-W00 | 6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k | gfde7767f6ef6 |
+| 荣耀 Magic9 | MLY-AN00 | 6.12.23-android16-5-gcd85666d7884-abogki452537391-4k | gcd85666d7884 |
+| 荣耀 WIN RT | AAK-AN00 | 6.6.89-android15-8-g082e5a98dac1-abogki463734347-4k | g082e5a98dac1 |
+| 荣耀 GT | AMG-AN00 | 6.1.157-android14-11-g2646292297b1 | g2646292297b1 |
+| 荣耀 X70 | MTN-AN00 | 6.1.157-android14-11-g19a495a97bff | g19a495a97bff |
+
 ### 需自助适配的内核
 
 | 机型 | 型号 | 内核版本 | 说明 |
 |---|---|---|---|
-| 荣耀 Magic9 Pro Max | WKL-AN20 / WKL-AN80 | 6.18.21-android17-5-g928d1bb4f1d7-abogki542339678-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
-| 荣耀 Magic9 Pro Max | WKL-AN20 / WKL-AN80 | 6.18.21-android17-5-gfee2325de189-abogki572422516-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
-| 荣耀 Magic8 Pro Air | LDY-AN00 | 6.12.38-android16-5-g4b3671e1f5b7-abogki460618149-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
-| 荣耀 WIN RT | AAK-AN00 | 6.6.89-android15-8-g082e5a98dac1-abogki463734347-4k | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
-| 荣耀 GT | AMG-AN00 | 6.1.157-android14-11-g2646292297b1 | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
-| 荣耀 X70 | MTN-AN00 | 6.1.157-android14-11-g19a495a97bff | 仅登记内核，需先用「适配手机」生成 profile / ko-syms |
+| 荣耀 X70 | MTN-AN00 | 6.1.157-android14-11-g12ec16899c1d | HAPT v2.1.2 未提供该构建 profile/syms，需先用「适配手机」生成 profile / ko-syms |
 
 - 新内核（如 6.1.157-android14-11-gc7dd3fa941b3-ab15371444，HONOR CGA-W00 / MagicPad 3 13.3）可先用「适配手机」生成 `profile.json` / `ko-syms.txt`，再走 CVE-2026-99491 链（实验，未实机验证）。
 - 适配运行时 v2 支持 5.15 / 6.1 / 6.6 / 6.12 / 6.18 内核的符号模板（按 KMI 自动选择）。

@@ -1,0 +1,28 @@
+CVE-2026-99491 component - source offer
+
+This separately distributed plugin ZIP contains the executable
+exp99491 for CVE-2026-99491, derived from
+https://github.com/woshigenm/CVE-2026-99491 (GPL-2.0-only), with the public adaptation snapshot at
+https://github.com/Aoki-Shinshi/CVE-2026-99491 (commit db85108f872ba673291790c0fa72d598abaadc02).
+
+Some kernel profiles are derived from the public fix12 adaptation at
+https://github.com/Aoki-Shinshi/CVE-2026-99491-FANXIAOCHAO (commit a5d970935dac14b7c8b0aff865322c656c8d550e), GPL-2.0-only.
+
+It is NOT bundled inside the HAPT APK; the user imports this ZIP as a
+separate GPL-2.0 plugin. HAPT only executes it and does not link or
+include this source.
+
+Corresponding source:
+  Repository: https://github.com/FatBrother1/hapt-99491
+  Release asset: CVE-2026-99491-source-20261122.tar.gz
+  SHA-256: 8d94d008c5f0c143a2ab9d30e9589be3c7bff197c4a96cdaf4a3f2d73bbba8e7
+
+The source tree contains the complete source used to build exp99491
+(exp.c, ko_patch.c, ksu_boot.c/.h, vuln_precheck.h,
+ko_syms_5.15.178.txt), GPL-2.0 LICENSE, Makefile and BUILD-INFO.
+
+License: GPL-2.0-only. The full license text is in LICENSE in this ZIP.
+
+GPL-2.0 permits copying, modification and redistribution of this plugin
+and its corresponding source. No card key or private server is required
+to build this source.

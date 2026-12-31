@@ -33,6 +33,9 @@ public final class Assets {
         "ksyms_raw-aap-6.12.81.txt", "ksyms_raw-g142-6.12.58.txt",
         "LICENSE", "NOTICE"
     };
+    private static final String[] FILES_HAPT = {
+        "exp99491", "LICENSE", "SOURCE-OFFER.txt"
+    };
     private static final String[] FILES_HONEY125 = {
         "ko_patch", "ksu_grant", "ksu_grant.sh",
         "ksud", "root_stage.sh"
@@ -114,6 +117,17 @@ public final class Assets {
                 new File(d, "ksu-template-125.ko"));
         copy(ctx, "honeclick125/syms/" + label + ".txt",
                 new File(d, "ko_syms-125.txt"));
+        return d.getAbsolutePath();
+    }
+
+    /** Extract the HAPT 99491 engine and the per-kernel profile + syms. */
+    public static String extractHapt99491(Context ctx, String token) throws IOException {
+        File d = binDir(ctx, "hapt99491");
+        for (String n : FILES_HAPT) {
+            copy(ctx, "hapt99491/" + n, new File(d, n));
+        }
+        copy(ctx, "hapt99491/profile-" + token, new File(d, "profile"));
+        copy(ctx, "hapt99491/syms-" + token, new File(d, "syms"));
         return d.getAbsolutePath();
     }
 
