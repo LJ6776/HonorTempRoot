@@ -1,6 +1,6 @@
 {
-  "version": "2.87",
-  "tag": "v2.87",
-  "name": "HonorTempRoot v2.87",
-  "note": "修复 v2.86 的 pipe-user-pages-soft 问题：泄漏管道回到 448，kmalloc-2k 预排空改用 2048 个持有 IPV6_2292PKTOPTIONS(1984B) 的 socket，不再占用 pipe 页预算"
+  "version": "2.88",
+  "tag": "v2.88",
+  "name": "HonorTempRoot v2.88",
+  "note": "143204 链在 late-load live=1 后补做管理器用户态初始化（ksud 安装、su/ksud 链接、su_compat、mark refresh），解决模块已加载但现有临时 root 管理工具无法使用/su 不可用的问题"
 }
