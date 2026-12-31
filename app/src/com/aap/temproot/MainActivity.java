@@ -660,6 +660,20 @@ public class MainActivity extends Activity {
     private boolean execExpanded;
     private Button execExpandBtn;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable uptimeTicker = new Runnable() {
+        public void run() {
+            if (!resumed) return;
+            if (uptimeValue != null) {
+                long up = SystemClock.elapsedRealtime() / 1000;
+                String text = formatUptimeHuman(up);
+                if (isHonor90GtBestUptime(up)) {
+                    text += tr(" · 这个时间最合适", " · this is the ideal time");
+                }
+                uptimeValue.setText(text);
+            }
+            ui.postDelayed(this, 1000L);
+        }
+    };
     private final StringBuilder buf = new StringBuilder();
     private static boolean englishUi;
     private static boolean lightTheme;
@@ -919,6 +933,8 @@ public class MainActivity extends Activity {
                 refreshIfWirelessAutoConnected();
             }
         }, 5000L);
+        ui.removeCallbacks(uptimeTicker);
+        ui.post(uptimeTicker);
     }
 
     private void refreshIfWirelessAutoConnected() {
@@ -940,6 +956,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        ui.removeCallbacks(uptimeTicker);
     }
 
     @Override
@@ -1501,15 +1518,16 @@ public class MainActivity extends Activity {
         long minutes = (sec % 3600) / 60;
         long seconds = sec % 60;
         if (days > 0) {
-            return tr(days + " 天 " + hours + " 小时 " + minutes + " 分",
-                    days + "d " + hours + "h " + minutes + "m");
+            return tr(days + " 天 " + hours + " 小时 " + minutes + " 分 " + seconds + " 秒",
+                    days + "d " + hours + "h " + minutes + "m " + seconds + "s");
         }
         if (hours > 0) {
-            return tr(hours + " 小时 " + minutes + " 分",
-                    hours + "h " + minutes + "m");
+            return tr(hours + " 小时 " + minutes + " 分 " + seconds + " 秒",
+                    hours + "h " + minutes + "m " + seconds + "s");
         }
         if (minutes > 0) {
-            return tr(minutes + " 分", minutes + "m");
+            return tr(minutes + " 分 " + seconds + " 秒",
+                    minutes + "m " + seconds + "s");
         }
         return tr(seconds + " 秒", seconds + "s");
     }
