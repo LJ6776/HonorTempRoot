@@ -1,6 +1,6 @@
 {
-  "version": "2.90",
-  "tag": "v2.90",
-  "name": "HonorTempRoot v2.90",
-  "note": "CVE-2026-143204 链下不再限制管理器选择：KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择；SukiSU Nova 专属限制仅保留在 99491（HOneClick 125）主链；更新 143204 提示文案"
+  "version": "2.91",
+  "tag": "v2.91",
+  "name": "HonorTempRoot v2.91",
+  "note": "去掉 CVE-2026-143204 的“实验/尚未打通”字样并标为已验证；修复启动时系统状态误报“当前内核未匹配内置载荷”（改为按 preferredChainForKernel 判断，HOneClick 等内核也识别）"
 }

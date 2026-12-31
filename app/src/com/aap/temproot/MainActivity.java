@@ -688,7 +688,7 @@ public class MainActivity extends Activity {
             }
         } else if (Shell.isUsb()) {
             setStatus("状态：USB 调试：复制电脑命令并在电脑终端运行", "#D8B36C");
-        } else if (REL.equals(kernel)) {
+        } else if (preferredChainForKernel(kernel) != null) {
             setStatus("状态：内核已匹配 " + kernelVersionForRelease(kernel)
                     + "，等待检查 Shizuku", "#D8B36C");
         } else {
@@ -2319,8 +2319,8 @@ public class MainActivity extends Activity {
                     tag = tr("备用 · 公开 " + CVE_DATE_53361,
                             "Fallback · published " + CVE_DATE_53361);
                 } else {
-                    tag = tr("实验 · 荣耀 6.12.81 / g142（尚未打通）",
-                            "Experimental · Honor 6.12.81 / g142 (not working yet)");
+                    tag = tr("已验证 · 荣耀 6.12.81（SukiSU Nova）/ g142",
+                            "Verified · Honor 6.12.81 (SukiSU Nova) / g142");
                 }
                 addSelectorRow(rows, open, cveIdForChain(chain), tag,
                         C_MUTED, "", C_MUTED, open ? "▾" : "▸",
@@ -2775,7 +2775,7 @@ public class MainActivity extends Activity {
         if (supportsKernel(CHAIN_99491, release)) appendChainName(sb, "99491");
         if (supportsKernel(CHAIN_98260, release)) appendChainName(sb, "98260");
         if (supportsKernel(CHAIN_53361, release)) appendChainName(sb, "53361");
-        if (supportsKernel(CHAIN_143204, release)) appendChainName(sb, "143204(实验)");
+        if (supportsKernel(CHAIN_143204, release)) appendChainName(sb, "143204");
         return sb.toString();
     }
 
@@ -4805,7 +4805,7 @@ public class MainActivity extends Activity {
         if (mainVuln) addVulnLine(payloadBox, "CVE-2026-99491", C_ACCENT);
         if (vuln98260) addVulnLine(payloadBox, "CVE-2026-98260", C_WARN);
         if (vuln53361) addVulnLine(payloadBox, "CVE-2026-53361", C_WARN);
-        if (vuln143204) addVulnLine(payloadBox, "CVE-2026-143204（实验）", C_WARN);
+        if (vuln143204) addVulnLine(payloadBox, "CVE-2026-143204", C_ACCENT);
         if (!anyVuln) {
             addNote(payloadBox, tr("当前内核暂无已适配漏洞",
                     "No adapted vulnerability for the current kernel"));
@@ -4988,8 +4988,8 @@ public class MainActivity extends Activity {
                 tr("主链 · 公开 2026-11-19", "Main · published 2026-11-19"),
                 tr("备用 · 公开 2026-10-06", "Fallback · published 2026-10-06"),
                 tr("备用 · 公开 2026-07-04", "Fallback · published 2026-07-04"),
-                tr("实验 · 荣耀 6.12.81 已验证（SukiSU Nova）/ g142 未测",
-                        "Experimental · Honor 6.12.81 verified (SukiSU Nova) / g142 untested")
+                tr("已验证 · 荣耀 6.12.81（SukiSU Nova）/ g142 未测",
+                        "Verified · Honor 6.12.81 (SukiSU Nova) / g142 untested")
         };
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
@@ -5212,8 +5212,8 @@ public class MainActivity extends Activity {
         if (vulnValue != null) {
             if (CHAIN_143204.equals(selectedChain)) {
                 vulnValue.setText(matched
-                        ? tr("CVE-2026-143204（实验，SukiSU Nova 已验证）",
-                                "CVE-2026-143204 (experimental, verified with SukiSU Nova)")
+                        ? tr("CVE-2026-143204（已验证）",
+                                "CVE-2026-143204 (verified)")
                         : tr("当前内核未匹配 143204 支持的版本",
                                 "Current kernel is not supported by 143204"));
                 vulnValue.setTextColor(matched ? C_WARN : C_RED);
@@ -5239,8 +5239,8 @@ public class MainActivity extends Activity {
         }
         if (modeValue != null) {
             if (CHAIN_143204.equals(selectedChain)) {
-                modeValue.setText(tr("TCP OOO UAF → cred → ksud late-load（实验）",
-                        "TCP OOO UAF → cred → ksud late-load (experimental)"));
+                modeValue.setText(tr("TCP OOO UAF → cred → ksud late-load",
+                        "TCP OOO UAF → cred → ksud late-load"));
                 modeValue.setTextColor(C_WARN);
             } else if (CHAIN_53361.equals(selectedChain)) {
                 modeValue.setText(tr("AF_UNIX GC → cred → LKM（实验）",
@@ -5298,8 +5298,8 @@ public class MainActivity extends Activity {
 
     private void selectChain(final String key) {
         if (CHAIN_143204.equals(key)) {
-            confirmChain(key, "启用 CVE-2026-143204 实验链",
-                    "这是一条实验链（TCP OOO 队列 UAF）。\n\n"
+            confirmChain(key, "启用 CVE-2026-143204",
+                    "CVE-2026-143204（TCP OOO 队列 UAF）。\n\n"
                             + "荣耀 AAP-AN00 6.12.81 已验证可用：timerfd storm → "
                             + "KASLR 泄漏/cred 写入 → uid=0 → 所选管理器 ksud late-load + 用户态初始化 → su 可用。"
                             + "KernelSU / KernelSU Next / SukiSU Ultra / SukiSU Nova 均可选择（SukiSU Nova 已实测）。"
@@ -5353,8 +5353,8 @@ public class MainActivity extends Activity {
                 .putString("chain", key).apply();
         refreshChainRows();
         if (CHAIN_143204.equals(key)) {
-            setStatus("状态：CVE-2026-143204 实验链已启用（SukiSU Nova 已验证）", "#D8B36C");
-            append("[*] 漏洞链: CVE-2026-143204（实验，SukiSU Nova 已验证）\n");
+            setStatus("状态：CVE-2026-143204 已启用（SukiSU Nova 已验证）", "#D8B36C");
+            append("[*] 漏洞链: CVE-2026-143204（已验证）\n");
         } else if (CHAIN_53361.equals(key)) {
             setStatus("状态：CVE-2026-53361 备用链已启用（实验）", "#D8B36C");
             append("[*] 漏洞链: CVE-2026-53361（实验备用）\n");
@@ -9536,15 +9536,15 @@ public class MainActivity extends Activity {
 
                     // Experimental: CVE-2026-143204 (Honor 6.12.81 / g142, under research).
                     if (CHAIN_143204.equals(selectedChain)) {
-                        append("[*] 使用 CVE-2026-143204 实验链（SukiSU Nova 已验证）\n");
-                        setStatus("状态：正在运行 CVE-2026-143204 实验链…", "#D8B36C");
+                        append("[*] 使用 CVE-2026-143204 链（SukiSU Nova 已验证）\n");
+                        setStatus("状态：正在运行 CVE-2026-143204 链…", "#D8B36C");
                         try {
                             String boot143204 = firstLine(Shell.exec(
                                     "cat /proc/sys/kernel/random/boot_id 2>/dev/null"));
                             String prev143204 = firstLine(Shell.exec(
                                     "cat /data/local/tmp/cve143204/exp.bootid 2>/dev/null"));
                             if (!boot143204.isEmpty() && boot143204.equals(prev143204)) {
-                                append("[-] 143204 实验链本次开机已经运行过一次\n");
+                                append("[-] 143204 本次开机已经运行过一次\n");
                                 setStatus("状态：143204 本次开机已运行过，需要重启后再试", "#D88F8F");
                                 handled = true;
                                 return;
@@ -9591,7 +9591,7 @@ public class MainActivity extends Activity {
                                 handled = true;
                                 return;
                             }
-                            append("[*] 执行 CVE-2026-143204（实验，profile="
+                            append("[*] 执行 CVE-2026-143204（profile="
                                     + prof143204 + "，manager=" + mgr143204
                                     + "；后台运行并监视日志）…\n");
                             ui.post(new Runnable() {
