@@ -65,6 +65,7 @@ public final class PairingAccessibilityService extends AccessibilityService {
     private long lastAttemptElapsed;
     private long lastWdRestartElapsed;
     private int wdRestartCount;
+    private long lastArmedAtSeen;
     private long lastNoPortLogElapsed;
     private long lastAttemptLogElapsed;
     private int lastLoggedPort = -1;
@@ -299,6 +300,11 @@ public final class PairingAccessibilityService extends AccessibilityService {
 
     private void scanConnectionPort(SharedPreferences sp) {
         long armedAt = sp.getLong("connect_port_auto_armed_time", 0);
+        if (armedAt > 0 && armedAt != lastArmedAtSeen) {
+            lastArmedAtSeen = armedAt;
+            wdRestartCount = 0;
+            lastWdRestartElapsed = 0;
+        }
         if (armedAt > 0 && System.currentTimeMillis() - armedAt > CONNECT_ARM_TIMEOUT_MS) {
             sp.edit().putBoolean("connect_port_auto_armed", false).apply();
             main.post(new Runnable() {
@@ -378,7 +384,19 @@ public final class PairingAccessibilityService extends AccessibilityService {
             savedPort = 5555;
         }
 
-        final String host = currentWifiIPv4();
+        // The Wireless debugging page shows the current IP:port. Prefer that IP
+        // (it tracks DHCP changes); if only the port is visible, fall back to the
+        // current WiFi IPv4. Keep the saved host in sync so a changed IP is picked
+        // up instead of reusing a stale address from the last pairing.
+        String pageHost = (info != null && info.host != null) ? info.host.trim() : "";
+        final String host = !pageHost.isEmpty() ? pageHost : currentWifiIPv4();
+        String savedHost = sp.getString("adb_host", "");
+        if (!host.isEmpty() && !host.equals(savedHost)) {
+            sp.edit().putString("adb_host", host).apply();
+            A11yLog.log(getApplicationContext(), savedHost.isEmpty()
+                    ? "已获取无线调试 IP: " + host
+                    : "已配对 IP 变化: " + savedHost + " -> " + host + "，已更新 IP");
+        }
         final int primary = uiPort > 0 ? uiPort : savedPort;
         final int fallback = (uiPort > 0 && savedPort > 0) ? savedPort : -1;
         // Throttle repeated attempts against the same port: a wrong cached port
@@ -587,7 +605,9 @@ public final class PairingAccessibilityService extends AccessibilityService {
         // connection: toggling wireless debugging off drops the connection
         // the root run is using (deploy/exploit would then stall).
         if (LocalAdb.isConnected()) return false;
-        if (!(text.contains("IP 地址和端口") || text.contains("IP address"))) return false;
+        boolean wdPage = text.contains("IP 地址和端口") || text.contains("IP address")
+                || text.contains("已配对的设备") || text.contains("Paired devices");
+        if (!wdPage) return false;
         if (!text.contains("无线调试") && !text.contains("Wireless debugging")) return false;
         // Give the page/app 6 s after arming (mDNS probe and page refresh)
         // before cycling the switch. On this ROM toggling wireless debugging

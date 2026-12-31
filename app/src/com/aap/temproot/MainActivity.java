@@ -7567,6 +7567,50 @@ public class MainActivity extends Activity {
                 content, tr("取消", "Cancel"), holder, null);
     }
 
+    /** Already-paired reconnect: skip pairing code, open Wireless debugging and
+     *  let the accessibility service cycle the switch once to reveal the port. */
+    private void startPairedReconnect() {
+        SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (Shell.isAdb() && LocalAdb.isConnected()) {
+            append("[*] 无线调试已连接，无需重复配对\n");
+            setStatus("状态：无线调试已连接，可以提权", "#A8D5BA");
+            return;
+        }
+        if (!isPairingA11yBound()) {
+            append("[!] 已配对记录存在，但无障碍服务「无线调试一键配对」未开启，无法自动开关无线调试\n");
+            append("[*] 先改用自动发现连接端口；如需开关取端口请开启无障碍后重试\n");
+            beginConnectDiscovery();
+            return;
+        }
+        stopPairDiscovery();
+        String pairedIp = sp.getString("adb_host", "");
+        String currentIp = currentWifiIPv4();
+        if (currentIp == null || currentIp.isEmpty()) currentIp = "127.0.0.1";
+        if (!pairedIp.isEmpty() && !pairedIp.equals(currentIp)) {
+            append("[*] 已配对 IP 变化: " + pairedIp + " → " + currentIp + "，将获取新 IP 并读取连接端口\n");
+        } else if (!pairedIp.isEmpty()) {
+            append("[*] 已配对 IP 未变 (" + currentIp + ")，只读取连接端口\n");
+        } else {
+            append("[*] 未记录已配对 IP，使用当前 IP " + currentIp + " 读取连接端口\n");
+        }
+        if (!currentIp.equals(pairedIp)) {
+            sp.edit().putString("adb_host", currentIp).apply();
+        }
+        sp.edit()
+                .putBoolean("pair_auto_armed", false)
+                .putBoolean("pair_manual_nav", false)
+                .putBoolean("pair_prompt_pending", false)
+                .putBoolean("connect_port_auto_armed", true)
+                .putLong("connect_port_auto_armed_time", System.currentTimeMillis())
+                .apply();
+        append("[*] 检测到已配对记录：跳过配对码，正在打开无线调试页，必要时开关一次无线调试读取连接端口…\n");
+        setStatus("状态：已配对，正在开关无线调试读取连接端口…", "#D8B36C");
+        openDeveloperOptions();
+        Toast.makeText(this,
+                "已配对：正在自动开关无线调试并读取连接端口",
+                Toast.LENGTH_LONG).show();
+    }
+
     private void startOneClickPairing() {
         SharedPreferences sp = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
         if (sp.getBoolean("connect_port_auto_armed", false)
@@ -7583,6 +7627,11 @@ public class MainActivity extends Activity {
             Toast.makeText(this,
                     "无线调试已连接，无需重复配对；可直接开始提权",
                     Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (sp.getLong("pair_last_success_time", 0) > 0) {
+            append("[*] 检测到已配对记录：跳过配对码，改为开关无线调试读取连接端口\n");
+            startPairedReconnect();
             return;
         }
         long now = System.currentTimeMillis();
@@ -7933,6 +7982,20 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
         content.setPadding(p, dp(4), p, dp(8));
+        SharedPreferences spWireless = getSharedPreferences("temp_root", Context.MODE_PRIVATE);
+        if (spWireless.getLong("pair_last_success_time", 0) > 0) {
+            addSelectorRow(content, false,
+                    tr("用已配对记录连接", "Connect with saved pairing"),
+                    tr("无需配对码：IP 未变时只开关无线调试取端口；IP 变化时同时更新 IP 并读取端口",
+                            "No pairing code: if the IP is unchanged, only cycle the switch for the port; if the IP changed, refresh the IP too"),
+                    C_ACCENT, null, C_MUTED, "",
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (holder[0] != null) holder[0].dismiss();
+                            startPairedReconnect();
+                        }
+                    });
+        }
         addSelectorRow(content, false,
                 tr("自动发现连接端口", "Auto-discover connection port"),
                 tr("推荐 · 扫描无线调试连接服务",
