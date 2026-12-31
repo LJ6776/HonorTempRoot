@@ -31,7 +31,9 @@ public final class Assets {
     private static final String[] FILES_143204 = {
         "uar", "profile-aap-6.12.81.json", "profile-g142-6.12.58.json",
         "ksyms_raw-aap-6.12.81.txt", "ksyms_raw-g142-6.12.58.txt",
-        "LICENSE", "NOTICE"
+        "pwn_stage", "root_payload", "root_socket_client", "ko_patch",
+        "ksu-uar.ko", "ksud", "root_stage.sh", "ksu_grant", "ksu_grant.sh",
+        "LICENSE", "NOTICE", "LICENSE-HOneClick", "HONECLICK-NOTICE.txt"
     };
     private static final String[] FILES_HAPT = {
         "exp99491", "LICENSE", "SOURCE-OFFER.txt"

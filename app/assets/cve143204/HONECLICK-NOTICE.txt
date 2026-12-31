@@ -1,0 +1,7 @@
+CVE-2026-143204 PGS (HONOR 90 GT / 5.15.194 gd1cdcc28f0f7) assets
+===================================================================
+Source: https://github.com/superboyyy/HOneClick (assets/uar: pwn_stage-5.15.194-PGS,
+root_payload-5.15.194-PGS, root_socket_client, ko_patch, ksu-uar-5.15.194-PGS.ko,
+ksu_grant, root_stage.sh). ksud extracted from SukiSU Ultra v4.3.0-r2.
+CVE-2026-143204 is by AwesomeHyper / woshigenm; see LICENSE/NOTICE for upstream terms.
+HOneClick is licensed under GPL-3.0 (see LICENSE-HOneClick).
