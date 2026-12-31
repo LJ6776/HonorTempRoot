@@ -1,6 +1,6 @@
 {
-  "version": "3.03",
-  "tag": "v3.03",
-  "name": "HonorTempRoot v3.03",
-  "note": "CVE-2026-143204 新增荣耀 90 GT（MAG-AN00 / 5.15.194 gd1cdcc28f0f7）PGS 流程：pwn_stage/root_payload → root socket → ko_patch（SukiSU Ultra/Nova UAPI 6、KernelSU 官方 UAPI 5）→ insmod allow_shell=1 → root_stage → su。同时保留 v3.02 的荣耀 90 GT 本机镜像文件（16 个文件，device-resources-90gt-11.0.0.125）。"
+  "version": "3.04",
+  "tag": "v3.04",
+  "name": "HonorTempRoot v3.04",
+  "note": "修复适配手机提取：Shizuku/ADB 通道未连接但 APP 已获 su 授权时，改用本地 /system/bin/sh + su 兜底，仍可读取 boot/init_boot/vendor_boot 并收集 BTF/config；错误提示按真实原因区分（ADB/Shizuku 未连接 vs 已 root 但 APP 未授权 vs 真未 root）；内置链判断加入 CVE-2026-143204（荣耀 90 GT 5.15.194 gd1cdcc）。"
 }

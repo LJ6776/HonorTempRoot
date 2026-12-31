@@ -3180,6 +3180,10 @@ public class MainActivity extends Activity {
                 && DEVICE_FILES_FINGERPRINT_90GT.equals(Build.FINGERPRINT);
     }
 
+    private boolean isHonor90Gt143204Kernel() {
+        return "5.15.194-android13-8-gd1cdcc28f0f7".equals(currentKernel());
+    }
+
     private static int deviceImageFileCount(String[][] files) {
         int n = 0;
         for (String[] f : files) {
@@ -3762,13 +3766,40 @@ public class MainActivity extends Activity {
         addPair(status, tr("管理器", "Manager"), managerName, C_TEXT);
         content.addView(status, dialogButtonParams());
         addPathBlock(content, tr("适配目录", "Adapt directory"), generatedAdaptDir);
-        addFileRow(content, "profile.json", tr("本机 profile", "local profile"));
-        addFileRow(content, "ko-syms.txt", tr("本机 KernelSU 符号表", "local KernelSU symbol table"));
-        addCallout(content, tr(
-                "未 root 时启动 99491 提权；已 root 时直接打开 root 管理器。",
-                "Root now checks the current boot: if not rooted it starts the 99491 chain; "
-                        + "if already rooted it opens the root manager directly."),
-                C_MUTED);
+        boolean isGt143204 = isHonor90Gt143204Kernel();
+        if (isGt143204) {
+            String slotLabel = currentBootSlotLabel();
+            if (slotLabel.isEmpty()) slotLabel = "B";
+            String suffix = "_" + slotLabel.toLowerCase();
+            addFileRow(content, "boot" + suffix + ".img",
+                    tr("当前槽位 boot 镜像", "current slot boot image"));
+            addFileRow(content, "init_boot" + suffix + ".img",
+                    tr("当前槽位 init_boot 镜像", "current slot init_boot image"));
+            addFileRow(content, "vendor_boot" + suffix + ".img",
+                    tr("当前槽位 vendor_boot 镜像", "current slot vendor_boot image"));
+            addFileRow(content, "vmlinux.btf", tr("当前内核 BTF", "current kernel BTF"));
+            addFileRow(content, "kernel-config.gz",
+                    tr("当前内核配置", "current kernel config"));
+            addFileRow(content, "adapt-info.json",
+                    tr("设备、内核与 SHA-256", "device, kernel and SHA-256"));
+            addFileRow(content, "README.txt", tr("文件说明", "file description"));
+            addCallout(content, tr(
+                    "荣耀 90 GT 的 5.15.194 使用内置 CVE-2026-143204 PGS 链，"
+                            + "不需要 profile.json / ko-syms.txt；本机镜像与 BTF/config 已存在，"
+                            + "可直接开始提权。",
+                    "Honor 90 GT 5.15.194 uses the built-in CVE-2026-143204 PGS chain "
+                            + "and does not need profile.json / ko-syms.txt. The local images "
+                            + "and BTF/config exist; you can root now."),
+                    C_MUTED);
+        } else {
+            addFileRow(content, "profile.json", tr("本机 profile", "local profile"));
+            addFileRow(content, "ko-syms.txt", tr("本机 KernelSU 符号表", "local KernelSU symbol table"));
+            addCallout(content, tr(
+                    "未 root 时启动 99491 提权；已 root 时直接打开 root 管理器。",
+                    "Root now checks the current boot: if not rooted it starts the 99491 chain; "
+                            + "if already rooted it opens the root manager directly."),
+                    C_MUTED);
+        }
         Button action = makeButton(rooted
                         ? tr("打开 root 管理器", "Open root manager")
                         : tr("开始提权", "Root now"),
@@ -4443,8 +4474,7 @@ public class MainActivity extends Activity {
                                             + (gen[0].isEmpty()
                                                     ? "profile/ko-syms not generated: " + gen[2] + "\n"
                                                     : "profile.json / ko-syms.txt: generated temporary-root data.\n")
-                                            + "Note: boot.img must match the current system/kernel; the "
-                                            + "adaptation data is only for temporary root.\n");
+                                            + "Note: boot.img must match the current system/kernel; the adaptation data is only for temporary root.\n");
                             writeShellFile(base + "/README.txt", readme);
                         } catch (Throwable t) {
                             error = t.toString();
@@ -4648,10 +4678,17 @@ public class MainActivity extends Activity {
                         }
                         final boolean hasBtf = btfOk;
                         final boolean hasCfg = cfgOk;
+                        final boolean isGt143204 = isHonor90Gt143204Kernel();
                         String[] genResult = {"", "", ""};
                         if (failed.isEmpty()) {
-                            genResult = generateAdaptFiles(base, fileNames[0],
-                                    hasBtf, hasCfg, progressStatus);
+                            if (isGt143204) {
+                                genResult[2] = tr("荣耀 90 GT 使用内置 143204 PGS 链，无需 profile/ko-syms",
+                                        "Honor 90 GT uses the built-in 143204 PGS chain; "
+                                                + "no profile/ko-syms needed");
+                            } else {
+                                genResult = generateAdaptFiles(base, fileNames[0],
+                                        hasBtf, hasCfg, progressStatus);
+                            }
                         }
                         final String[] gen = genResult;
                         if (failed.isEmpty()) {
@@ -4687,10 +4724,16 @@ public class MainActivity extends Activity {
                                             + "adapt-info.json：设备、内核、目标机型与三个镜像的 SHA-256。\n"
                                             + "README.txt：本说明。\n\n"
                                             + (gen[0].isEmpty()
-                                                    ? "未生成 profile/ko-syms：" + gen[2] + "\n"
+                                                    ? (isGt143204
+                                                            ? "荣耀 90 GT（143204 PGS）无需 profile.json / "
+                                                                    + "ko-syms.txt；本机镜像与 BTF/config 已保存。\n"
+                                                            : "未生成 profile/ko-syms：" + gen[2] + "\n")
                                                     : "profile.json / ko-syms.txt：本次生成的临时 root 适配资料。\n")
-                                            + "注意：生成后 99491 链会自动使用这些本机适配文件；"
-                                            + "提权仍需满足管理器与运行条件。\n",
+                                            + (isGt143204
+                                                    ? "注意：荣耀 90 GT 直接使用内置 CVE-2026-143204 PGS 链；"
+                                                            + "本机镜像/BTF/config 已保存。\n"
+                                                    : "注意：生成后 99491 链会自动使用这些本机适配文件；"
+                                                            + "提权仍需满足管理器与运行条件。\n"),
                                     "Self-adapt files:\n\n"
                                             + fileNames[0] + ": current slot boot image.\n"
                                             + fileNames[1] + ": current slot init_boot image.\n"
@@ -4718,6 +4761,8 @@ public class MainActivity extends Activity {
                                                 .apply();
                                         updateQuickModel();
                                         refreshChainRows();
+                                    } else if (failed.isEmpty() && isGt143204) {
+                                        rememberGeneratedAdapt(currentKernel(), base);
                                     }
                                     if (progress[0] != null) {
                                         try { progress[0].dismiss(); } catch (Throwable ignored) {}
@@ -4769,6 +4814,16 @@ public class MainActivity extends Activity {
                                                         + "files, but the manager and exploit path still "
                                                         + "need to be available."),
                                                 C_MUTED);
+                                    } else if (isGt143204) {
+                                        addCallout(content, tr(
+                                                "荣耀 90 GT 的 5.15.194 使用内置 CVE-2026-143204 PGS 链，"
+                                                        + "不需要 profile.json / ko-syms.txt；本机镜像与 "
+                                                        + "BTF/config 已保存，可直接开始提权。",
+                                                "Honor 90 GT 5.15.194 uses the built-in CVE-2026-143204 PGS "
+                                                        + "chain and does not need profile.json / ko-syms.txt. "
+                                                        + "The local images and BTF/config are saved; you can "
+                                                        + "root now."),
+                                                C_MUTED);
                                     } else {
                                         addCallout(content, tr(
                                                 "未生成 profile/ko-syms：" + gen[2]
@@ -4778,7 +4833,7 @@ public class MainActivity extends Activity {
                                                         + "for a later retry."),
                                                 C_WARN);
                                     }
-                                    if (!gen[0].isEmpty() && !gen[1].isEmpty()) {
+                                    if ((!gen[0].isEmpty() && !gen[1].isEmpty()) || isGt143204) {
                                         Button rootNow = makeButton(
                                                 tr("开始提权", "Root now"), C_BTN, C_TEXT);
                                         rootNow.setOnClickListener(new View.OnClickListener() {
@@ -4802,6 +4857,10 @@ public class MainActivity extends Activity {
                             final String failedText = String.join(", ", failed);
                             final String errorText = String.join("\n", errors);
                             final boolean allFailed = failed.size() == fileNames.length;
+                            final boolean rootActiveNow = isTempRootActive();
+                            final boolean channelErrorNow = errorText.contains("ADB 未连接")
+                                    || errorText.contains("__ERR__ADB")
+                                    || errorText.contains("__ERR__ USB");
                             ui.post(new Runnable() {
                                 public void run() {
                                     if (progress[0] != null) {
@@ -4819,28 +4878,56 @@ public class MainActivity extends Activity {
                                     content.setOrientation(LinearLayout.VERTICAL);
                                     int cp = dp(16);
                                     content.setPadding(cp, dp(4), cp, dp(8));
-                                    addCallout(content, tr(
-                                            "当前 Shizuku 只有 shell 权限，不能读取以下分区：\n"
-                                                    + failedText + "\n\n"
-                                                    + "未 root 时读不了分区，这是系统限制，不是 Shizuku 授权问题。",
-                                            "Shizuku has shell-only privileges and cannot read: "
-                                                    + failedText + "\n\n"
-                                                    + "Without root the partitions are not readable; "
-                                                    + "this is a system restriction, not a Shizuku "
-                                                    + "permission problem."),
-                                            C_WARN);
+                                    if (rootActiveNow) {
+                                        addCallout(content, tr(
+                                                "检测到临时 root 仍生效，但本 APP 仍未能读取以下分区：\n"
+                                                        + failedText + "\n\n"
+                                                        + "请确认已在 SukiSU 超级用户中给本 APP 授权，"
+                                                        + "或连接 Shizuku/无线调试后重试。",
+                                                "Temporary root is still active, but this app could not read: "
+                                                        + failedText + "\n\n"
+                                                        + "Make sure this app is allowed in the SukiSU superuser "
+                                                        + "list, or connect Shizuku/wireless debugging and retry."),
+                                                C_WARN);
+                                    } else if (channelErrorNow) {
+                                        addCallout(content, tr(
+                                                "当前 Shizuku/ADB 运行通道没有连接，命令没有执行"
+                                                        + "（不是分区权限问题）：\n" + failedText
+                                                        + "\n\n请先在主界面连接 Shizuku 或无线调试，"
+                                                        + "或给本 APP 授予 su 权限后重试。",
+                                                "The Shizuku/ADB shell channel is not connected, so the "
+                                                        + "commands were not executed (not a partition permission "
+                                                        + "problem):\n" + failedText
+                                                        + "\n\nConnect Shizuku or wireless debugging in the main "
+                                                        + "screen, or grant this app su access, then retry."),
+                                                C_WARN);
+                                    } else {
+                                        addCallout(content, tr(
+                                                "当前只有 shell 权限，不能读取以下分区：\n"
+                                                        + failedText + "\n\n"
+                                                        + "未 root 时读不了分区，这是系统限制，不是 Shizuku 授权问题。",
+                                                "Shizuku has shell-only privileges and cannot read: "
+                                                        + failedText + "\n\n"
+                                                        + "Without root the partitions are not readable; "
+                                                        + "this is a system restriction, not a Shizuku "
+                                                        + "permission problem."),
+                                                C_WARN);
+                                    }
                                     String curKer = currentKernel();
                                     String honeyLabel = honeyLabelForKernel(curKer);
                                     boolean k98260 = false;
                                     for (String kk : KERNELS_98260) {
                                         if (kk.equals(curKer)) k98260 = true;
                                     }
-                                    boolean builtin = honeyLabel != null || REL.equals(curKer) || k98260;
+                                    boolean k143204 = supportsKernel(CHAIN_143204, curKer);
+                                    boolean builtin = honeyLabel != null || REL.equals(curKer)
+                                            || k98260 || k143204;
                                     if (builtin) {
                                         String chainText = (honeyLabel != null
                                                 ? "HOneClick 125 / " + honeyLabel : "")
                                                 + (REL.equals(curKer) ? " CVE-2026-99491" : "")
-                                                + (k98260 ? " CVE-2026-98260" : "");
+                                                + (k98260 ? " CVE-2026-98260" : "")
+                                                + (k143204 ? " CVE-2026-143204" : "");
                                         addCallout(content, tr(
                                                 "本内核在内置支持列表中（" + chainText.trim()
                                                         + "）。可以先点下方“继续提权”完成一次临时 root，"
@@ -4879,17 +4966,28 @@ public class MainActivity extends Activity {
                                         addCallout(content,
                                                 tr("错误信息：", "Error: ") + errorText, C_RED);
                                     }
-                                    showCardDialog("SELF-ADAPT",
-                                            allFailed
-                                                    ? tr("需要临时 root", "Temporary root required")
-                                                    : tr("提取不完整", "Partial extraction"),
-                                            tr("无法读取全部三个分区", "Cannot read all three partitions"),
-                                            content, "", tr("继续提权", "Continue rooting"),
-                                            holder, new Runnable() {
+                                    final Runnable footerAction = rootActiveNow
+                                            ? new Runnable() {
+                                                public void run() {
+                                                    startSelfAdapt();
+                                                }
+                                            }
+                                            : new Runnable() {
                                                 public void run() {
                                                     MainActivity.this.run();
                                                 }
-                                            }, 0.62f);
+                                            };
+                                    showCardDialog("SELF-ADAPT",
+                                            allFailed
+                                                    ? (rootActiveNow || channelErrorNow
+                                                            ? tr("无法读取分区", "Cannot read partitions")
+                                                            : tr("需要临时 root", "Temporary root required"))
+                                                    : tr("提取不完整", "Partial extraction"),
+                                            tr("无法读取全部三个分区", "Cannot read all three partitions"),
+                                            content, "", rootActiveNow
+                                                    ? tr("重试提取", "Retry extraction")
+                                                    : tr("继续提权", "Continue rooting"),
+                                            holder, footerAction, 0.62f);
                                 }
                             });
                         }
