@@ -25,8 +25,8 @@
     "rate": 75
   },
   "BRM-AN00|6.18.21-android17-5-gd8d5fa48deb7-abogki586114169-4k": {
-    "attempts": 2,
-    "successes": 1,
-    "rate": 50
+    "attempts": 3,
+    "successes": 2,
+    "rate": 67
   }
 }
