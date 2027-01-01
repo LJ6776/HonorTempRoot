@@ -33,5 +33,10 @@
     "attempts": 1,
     "successes": 1,
     "rate": 100
+  },
+  "BSN-AN00|6.12.81-android16-6-g890797cbdad4-abogki586174351-4k": {
+    "attempts": 1,
+    "successes": 1,
+    "rate": 100
   }
 }
