@@ -18,5 +18,10 @@
     "attempts": 1,
     "successes": 1,
     "rate": 100
+  },
+  "MBH-N49|6.6.118-android15-8-gc901ea41aa32-ab15981388-4k": {
+    "attempts": 8,
+    "successes": 6,
+    "rate": 75
   }
 }
