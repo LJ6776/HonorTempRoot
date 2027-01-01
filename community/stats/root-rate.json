@@ -10,8 +10,8 @@
     "rate": 89
   },
   "BKQ-AN00|6.12.81-android16-6-g890797cbdad4-abogki586174351-4k": {
-    "attempts": 2,
-    "successes": 2,
-    "rate": 100
+    "attempts": 4,
+    "successes": 3,
+    "rate": 75
   }
 }
