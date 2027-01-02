@@ -48,5 +48,10 @@
     "attempts": 1,
     "successes": 1,
     "rate": 100
+  },
+  "ABR-AN00|6.12.81-android16-6-g52d15df5db87-abogki576042287-4k": {
+    "attempts": 1,
+    "successes": 1,
+    "rate": 100
   }
 }
